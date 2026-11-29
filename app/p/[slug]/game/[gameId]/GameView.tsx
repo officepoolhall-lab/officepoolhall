@@ -91,7 +91,7 @@ export async function GameView({
           <table className="w-full text-sm tabular-nums">
             <thead>
               <tr className="text-xs text-muted">
-                <th className="py-1 text-left font-medium" />
+                <th className="w-10 py-1 text-left font-medium"><span className="sr-only">Team</span></th>
                 {Array.from({ length: periods }, (_, i) => (
                   <th key={i} className="w-10 py-1 text-center font-medium">{summary.periodLabel(i + 1).replace(" Half", "")}</th>
                 ))}
@@ -101,11 +101,10 @@ export async function GameView({
             <tbody>
               {[away, home].map((t) => (
                 <tr key={t.homeAway}>
-                  <td className="py-1.5">
-                    <span className="flex items-center gap-2">
-                      <TeamLogo src={t.logo} abbr={t.abbreviation} className="size-6" />
-                      <span className="font-semibold">{t.name}</span>
-                    </span>
+                  {/* Just the logo, so long names never crowd the line score; the name is for screen readers. */}
+                  <td className="w-10 py-1.5" title={t.name}>
+                    <TeamLogo src={t.logo} abbr={t.abbreviation} className="size-8" />
+                    <span className="sr-only">{t.name}</span>
                   </td>
                   {Array.from({ length: periods }, (_, i) => (
                     <td key={i} className="text-center text-muted">{t.linescores[i] ?? ""}</td>
