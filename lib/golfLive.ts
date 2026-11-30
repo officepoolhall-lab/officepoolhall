@@ -1,6 +1,7 @@
 import "server-only";
 import { fresh } from "./microCache";
 import { DEMO_LIVE_ID, getDemoLeaderboard } from "./golfDemo";
+import { espnAmateur, plainGolferName } from "./golfMajors";
 
 // ESPN's PGA Tour leaderboard page, read live for the home page ticker: each golfer's place,
 // score to par, holes played and tee time. Same embedded data the scheduled import reads
@@ -42,6 +43,8 @@ export type LiveGolfer = {
   country: string | null;
   /** ESPN's flag image for the golfer's country, when given. */
   flag: string | null;
+  /** ESPN marks the golfer an amateur (no prize money). */
+  amateur: boolean;
 };
 
 function str(v: unknown): string | null {
@@ -73,7 +76,8 @@ export function parseLiveGolfers(html: string): LiveGolfer[] {
     const thru = str(o.thru);
     byId.set(String(o.id), {
       id: String(o.id),
-      name: o.name,
+      name: plainGolferName(o.name),
+      amateur: espnAmateur(o),
       pos: str(o.pos) ?? "-",
       // A golfer who hasn't started has no score yet ("-" or nothing).
       // No score once out ("CUT", "WD"…), as before a golfer starts ("-"). Even par is "E".
@@ -83,7 +87,7 @@ export function parseLiveGolfers(html: string): LiveGolfer[] {
       tee: teeTime(o.tee),
       status: typeof o.status === "string" ? o.status : "",
       earnings: Number(o["$$"]) || 0,
-      lastName: typeof o.lastNm === "string" && o.lastNm ? o.lastNm : o.name.split(" ").slice(-1)[0],
+      lastName: typeof o.lastNm === "string" && o.lastNm ? plainGolferName(o.lastNm) : plainGolferName(o.name).split(" ").slice(-1)[0],
       order: typeof o.order === "number" ? o.order : null,
       // ESPN marks a missed cut with cut:true and "CUT" where the tee time goes (WD, DQ likewise).
       rounds: [o.r1, o.r2, o.r3, o.r4].map((r) => (typeof r === "number" && r > 0 ? r : null)),

@@ -31,6 +31,8 @@ type Golfer = {
   toPar: number | null;
   out: boolean;
   rounds: (number | null)[];
+  /** ESPN marks the golfer an amateur; null when the page doesn't say (see amateurFromProfile). */
+  amateur: boolean | null;
 };
 type State = { status: "scheduled" | "in_progress" | "final"; firstTee: string | null };
 
@@ -127,9 +129,13 @@ function parseGolfers(html: string): Golfer[] {
     const tp = typeof o.toPar === "string" ? o.toPar.trim() : typeof o.toPar === "number" ? String(o.toPar) : "";
     const pos = o.pos === undefined || o.pos === null || o.pos === "" ? "-" : String(o.pos);
     const round = (v: unknown) => (typeof v === "number" && v > 0 ? v : typeof v === "string" && /^\d+$/.test(v) && Number(v) > 0 ? Number(v) : null);
+    // Amateurs: an amateur flag on the golfer, or "(a)" after the name (kept off the stored name,
+    // which has to match odds and lineups).
+    const am = ["amateur", "isAmateur", "am", "amtr"].some((k) => o[k] === true || o[k] === "true") || /\s*\(a\)\s*$/i.test(o.name);
     byId.set(String(o.id), {
       id: String(o.id),
-      name: o.name,
+      name: o.name.replace(/\s*\(a\)\s*$/i, ""),
+      amateur: am ? true : null,
       pos,
       earnings: Number(o["$$"]) || 0,
       status: typeof o.status === "string" ? o.status : "",
@@ -160,6 +166,23 @@ function deriveState(golfers: Golfer[]): State {
   // played (or a score to par) still means the tournament has started.
   const started = golfers.some((g) => g.status === "post" || g.status === "in" || g.thru > 0 || g.toPar !== null || g.rounds.some((r) => r !== null && r > 0));
   return { status: started ? "in_progress" : "scheduled", firstTee };
+}
+
+/**
+ * Whether ESPN's athlete profile marks the golfer an amateur (its "amateur" field); null when the
+ * profile can't be read or doesn't say.
+ */
+async function amateurFromProfile(golferId: string): Promise<boolean | null> {
+  try {
+    const res = await fetch(`https://sports.core.api.espn.com/v2/sports/golf/leagues/pga/athletes/${golferId}`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { amateur?: unknown };
+    return typeof body.amateur === "boolean" ? body.amateur : null;
+  } catch {
+    return null;
+  }
 }
 
 Deno.serve(async (req) => {
@@ -204,6 +227,13 @@ Deno.serve(async (req) => {
       return pages.get(id)!;
     };
 
+    // Amateur checks from ESPN's athlete profiles, once per golfer per run.
+    const profiles = new Map<string, Promise<boolean | null>>();
+    const profile = (id: string) => {
+      if (!profiles.has(id)) profiles.set(id, amateurFromProfile(id));
+      return profiles.get(id)!;
+    };
+
     const report: Record<string, unknown>[] = [];
     for (const ev of events) {
       let golfers: Golfer[];
@@ -244,6 +274,20 @@ Deno.serve(async (req) => {
           cards = out.length;
         }
       }
+      // Amateurs the page doesn't mark: ask each golfer's profile once (the answer is stored), for
+      // golfers in a place that could pay. Only while it's played: projections need it then.
+      if (state.status !== "scheduled") {
+        const { data: known } = await db.from("golf_results").select("espn_golfer_id, amateur").eq("event_id", ev.id).not("amateur", "is", null);
+        const stored = new Map((known ?? []).map((r) => [r.espn_golfer_id as string, r.amateur as boolean]));
+        const ask = golfers.filter((g) => g.amateur === null && !g.out && /^T?\d+$/.test(g.pos) && Number(g.pos.replace("T", "")) <= 90);
+        for (const g of ask) if (stored.has(g.id)) g.amateur = stored.get(g.id)!;
+        const todo = ask.filter((g) => g.amateur === null);
+        for (let i = 0; i < todo.length; i += 10) {
+          const got = await Promise.all(todo.slice(i, i + 10).map((g) => profile(g.id)));
+          got.forEach((v, k) => (todo[i + k].amateur = v));
+        }
+      }
+
       if (golfers.length > 0) {
         const { error: resultsError } = await db.rpc("ingest_golf_results", {
           p_event_id: ev.id,
@@ -257,6 +301,7 @@ Deno.serve(async (req) => {
             out: g.out,
             thru: g.thru,
             rounds: g.rounds,
+            amateur: g.amateur,
           })),
         });
         if (resultsError) return json({ error: resultsError.message, event: ev.espn_id }, 500);

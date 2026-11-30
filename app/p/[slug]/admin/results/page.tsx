@@ -42,7 +42,7 @@ export default async function ResultsPage({ params, searchParams }: PageProps<"/
         <h2 className="text-base font-bold tracking-[-0.01em] text-ink">Fix a result</h2>
         <p className="mt-0.5 text-sm text-muted">
           Scores come from ESPN every few minutes. If one is wrong, enter the right score: yours replaces ESPN&apos;s and the standings update
-          right away. Void a postponed or cancelled game to score it 0 for everyone.
+          right away. A game ESPN marks postponed or cancelled is voided automatically (0 for everyone); you can also void any game yourself.
         </p>
       </div>
       <ul className="divide-y divide-line rounded-2xl bg-surface px-4 sm:px-5">
@@ -53,7 +53,7 @@ export default async function ResultsPage({ params, searchParams }: PageProps<"/
               <div className="text-xs text-muted tabular-nums">
                 {gameTime(g.startAt, tz)} ·{" "}
                 {g.voided ? (
-                  <span className="font-semibold text-loss">Void</span>
+                  <span className="font-semibold text-loss">{g.voidedByCommissioner ? "Void" : `${g.status === "postponed" ? "Postponed" : "Cancelled"} · Void`}</span>
                 ) : g.overridden ? (
                   <span className="font-semibold text-ink">Your score</span>
                 ) : (
@@ -83,9 +83,13 @@ export default async function ResultsPage({ params, searchParams }: PageProps<"/
                 )}
               </ActionForm>
               <span className="ml-auto">
-                <ActionButton action={setVoided.bind(null, slug, slate.id, g.id, !g.voided)} kind={g.voided ? "secondary" : "danger"} className="!h-10 !bg-bg !px-4 !text-sm ring-1 ring-line">
-                  {g.voided ? "Restore game" : "Void game"}
-                </ActionButton>
+                {g.voided && !g.voidedByCommissioner ? (
+                  <span className="inline-flex h-10 items-center text-sm text-muted">Voided automatically</span>
+                ) : (
+                  <ActionButton action={setVoided.bind(null, slug, slate.id, g.id, !g.voided)} kind={g.voided ? "secondary" : "danger"} className="!h-10 !bg-bg !px-4 !text-sm ring-1 ring-line">
+                    {g.voided ? "Restore game" : "Void game"}
+                  </ActionButton>
+                )}
               </span>
             </div>
           </li>

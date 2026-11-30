@@ -6,10 +6,10 @@ import { GolfEventSelect } from "@/components/GolfEventSelect";
 import { GolfLeaderboard, type LeaderRow } from "@/components/GolfLeaderboard";
 import { Empty, PageTitle } from "@/components/ui";
 import { tzAbbrev } from "@/lib/format";
-import { getGolfContext, getGolfEvents, getGolfMyPicks, getGolfResults, getGolfVisiblePicks, golfFormat, golfWeek } from "@/lib/golf";
+import { getAmateurKeys, getGolfContext, getGolfEvents, getGolfMyPicks, getGolfResults, getGolfVisiblePicks, golfFormat, golfWeek } from "@/lib/golf";
 import { getVisibleLineups } from "@/lib/golfMajorsData";
 import { getEventInfo } from "@/lib/golfEventInfo";
-import { projectedEarnings } from "@/lib/golfMajors";
+import { projectedEarnings, withAmateurMark } from "@/lib/golfMajors";
 import { currentRound, espnTournamentId, getLiveLeaderboard, posRank } from "@/lib/golfLive";
 import { getCoursePar, getRoundProgress, type RoundProgress } from "@/lib/golfScorecard";
 
@@ -56,7 +56,8 @@ export default async function GolfLeaderboardPage({ params, searchParams }: Page
   // final needs round 4 and prize money too (between rounds everyone can show finished).
   const espnState = live && /^\d+$/.test(event.espn_id) ? (live.every((g) => g.status === "post") && live.some((g) => g.rounds[3] !== null) && live.some((g) => g.earnings > 0) ? "final" : live.some((g) => g.status === "in" || g.status === "post" || (g.thru !== null && g.thru !== "0")) ? "live" : null) : null;
   const state: "scheduled" | "live" | "final" = dbState === "final" ? "final" : (espnState ?? dbState);
-  const stored = live ? [] : await getGolfResults(ctx, event.id);
+  const [stored, amateurKeys] = await Promise.all([live ? [] : getGolfResults(ctx, event.id), getAmateurKeys(ctx, [event.id])]);
+  const isAmateur = (id: string) => amateurKeys.has(`${event.id}|${id}`);
   // While a round is being played: which one, and the course's par, to give each golfer on the
   // course their score for the round so far (total to par less the finished rounds' scores).
   const [round, coursePar] = state === "live" && live && tournamentId ? await Promise.all([currentRound(tournamentId, live), getCoursePar(tournamentId)]) : [null, null];
@@ -123,7 +124,8 @@ export default async function GolfLeaderboardPage({ params, searchParams }: Page
         const waiting = (!!n && !started && !!n.tee) || (!!teeAt && Date.parse(teeAt) > now);
         return {
           id: g.id,
-          name: g.name,
+          name: withAmateurMark(g.name, g.amateur || isAmateur(g.id)),
+          amateur: g.amateur || isAmateur(g.id),
           country: g.country,
           flag: g.flag,
           // A withdrawal or disqualification shows as WD / DQ even where ESPN still lists a place;
@@ -154,7 +156,8 @@ export default async function GolfLeaderboardPage({ params, searchParams }: Page
       })
     : stored.map((r) => ({
         id: r.espn_golfer_id,
-        name: r.golfer_name,
+        name: withAmateurMark(r.golfer_name, isAmateur(r.espn_golfer_id)),
+        amateur: isAmateur(r.espn_golfer_id),
         country: null,
         flag: null,
         pos: r.pos && r.pos !== "-" ? r.pos : state === "final" ? "MC" : "",
@@ -184,7 +187,7 @@ export default async function GolfLeaderboardPage({ params, searchParams }: Page
   if (state === "live") {
     const purse = (await getEventInfo([event], ctx.pool.slug)).get(event.id)?.purse ?? null;
     const proj = projectedEarnings(
-      rows.map((r) => ({ espn_golfer_id: r.id, pos: r.pos, out: /^(MC|CUT|WD|DQ)$/.test(r.pos), to_par: null, thru: null, earnings: 0, rounds: null, scorecard: null })),
+      rows.map((r) => ({ espn_golfer_id: r.id, pos: r.pos, out: /^(MC|CUT|WD|DQ)$/.test(r.pos), to_par: null, thru: null, earnings: 0, rounds: null, scorecard: null, amateur: r.amateur })),
       purse,
       false,
     );

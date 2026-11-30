@@ -51,7 +51,8 @@ export async function getSurvivor(ctx: PoolBase, revealFor?: string) {
       startAt: g.start_at,
       started: hasStarted({ startAt: g.start_at, timeTbd: g.time_tbd, status: g.status }, now),
       final: g.status === "final",
-      voided: r.voided,
+      // ESPN calling a game postponed or cancelled voids it, as the commissioner can by hand.
+      voided: r.voided || g.status === "postponed" || g.status === "cancelled",
       homeScore: r.override_home_score ?? g.home_score,
       awayScore: r.override_away_score ?? g.away_score,
       home: g.home,

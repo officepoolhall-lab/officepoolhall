@@ -137,7 +137,10 @@ export async function getSlateGames(ctx: PoolContext, slateId: string) {
         homeRank: fromPoll(sg.game.start_at) ? (pollRank.get(sg.game.home.espn_id ?? "") ?? null) : sg.game.home_rank,
         awayRank: fromPoll(sg.game.start_at) ? (pollRank.get(sg.game.away.espn_id ?? "") ?? null) : sg.game.away_rank,
         spread: sg.locked_home_spread === null ? null : Number(sg.locked_home_spread),
-        voided: sg.voided,
+        // ESPN calling a game postponed or cancelled voids it (grade_slate scores it 0 for everyone);
+        // the commissioner can also void any game by hand (voidedByCommissioner).
+        voided: sg.voided || sg.game.status === "postponed" || sg.game.status === "cancelled",
+        voidedByCommissioner: sg.voided,
         espnId: sg.game.espn_id,
         /** Live games only: ESPN's game clock and period ("8:44 2nd Half"), filled by getLiveClocks. */
         clock: null as string | null,

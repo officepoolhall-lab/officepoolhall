@@ -259,6 +259,8 @@ export type MajorResult = {
   earnings: number;
   rounds: (number | null)[] | null;
   scorecard: Scorecard | null;
+  /** An amateur (no prize money; "(a)" after the name). */
+  amateur?: boolean | null;
 };
 export type Scorecard = { rounds: { round: number; holes: { hole: number; par: number | null; strokes: number | null }[] }[] };
 
@@ -447,13 +449,24 @@ export const PAYOUT_PCT = [
  * Prize money per golfer: the real amounts once the major is final; until then a projection
  * from where each golfer stands now (ties split), given the purse. A golfer out of the event, or
  * beyond the paid places, projects $0. Without a purse, everyone projects $0.
+ *
+ * Amateurs can't take prize money: they project $0 and don't take up a paid place. Each pro's
+ * place counts only the pros ahead of them, so a pro tied with or behind an amateur in 5th is
+ * paid as if the amateur weren't there (the PGA Tour's rule).
  */
 export function projectedEarnings(results: MajorResult[], purse: number | null, final: boolean): Map<string, number> {
   if (final || !purse) return new Map(results.map((r) => [r.espn_golfer_id, final ? r.earnings : 0]));
-  const byPlace = new Map<number, string[]>();
+  // ESPN's place for every pro still in it.
+  const pros: { id: string; place: number }[] = [];
   for (const r of results) {
-    const p = r.out ? null : placeNumber(r.pos);
-    if (p) byPlace.set(p, [...(byPlace.get(p) ?? []), r.espn_golfer_id]);
+    const p = r.out || r.amateur ? null : placeNumber(r.pos);
+    if (p) pros.push({ id: r.espn_golfer_id, place: p });
+  }
+  // A pro's place among pros: 1 + the pros strictly ahead.
+  const byPlace = new Map<number, string[]>();
+  for (const g of pros) {
+    const place = 1 + pros.filter((o) => o.place < g.place).length;
+    byPlace.set(place, [...(byPlace.get(place) ?? []), g.id]);
   }
   const out = new Map<string, number>(results.map((r) => [r.espn_golfer_id, 0]));
   for (const [place, ids] of byPlace) {
@@ -464,15 +477,21 @@ export function projectedEarnings(results: MajorResult[], purse: number | null, 
   return out;
 }
 
-/** Results with prize money replaced by the projection (live) or kept (final). */
-/**
- * A golfer's place as shown in a lineup: "T7"; for one who's out, ESPN's reason ("WD", "DQ")
- * or "MC". ESPN's "-" (no place: out, or not started) never shows.
- */
-export function posLabel(r: { pos: string | null; out: boolean } | null | undefined): string {
-  if (!r) return "";
-  if (r.out) return r.pos && /^[A-Z]+$/i.test(r.pos) ? r.pos.toUpperCase() : "MC";
-  return r.pos && r.pos !== "-" ? r.pos : "";
+/** "(a)" after an amateur's name, the usual leaderboard mark. */
+export function withAmateurMark(name: string, amateur: boolean | null | undefined) {
+  return amateur ? `${name} (a)` : name;
+}
+
+/** ESPN's amateur mark on a golfer object: an amateur flag, or "(a)" after the name. */
+export function espnAmateur(o: Record<string, unknown>): boolean {
+  const flag = (v: unknown) => v === true || v === "true" || v === 1;
+  if (["amateur", "isAmateur", "am", "amtr"].some((k) => flag(o[k]))) return true;
+  return typeof o.name === "string" && /\s*\(a\)\s*$/i.test(o.name);
+}
+
+/** A golfer's name without ESPN's "(a)" (names match odds and lineups without it). */
+export function plainGolferName(name: string) {
+  return name.replace(/\s*\(a\)\s*$/i, "");
 }
 
 export function withProjectedEarnings(results: MajorResult[], purse: number | null, final: boolean): MajorResult[] {

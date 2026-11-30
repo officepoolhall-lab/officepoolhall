@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { allRows, type GolfEvent } from "./golf";
+import { allRows, getAmateurKeys, type GolfEvent } from "./golf";
 import type { PoolBase } from "./pool";
 import { getEventInfo } from "./golfEventInfo";
 import { espnTournamentId, getLiveLeaderboard } from "./golfLive";
@@ -57,8 +57,14 @@ export const getMajorResults = cache(async (ctx: PoolBase, eventIds: string[]): 
       .order("espn_golfer_id")
       .range(from, to),
   );
+  const amateurs = await getAmateurKeys(ctx, eventIds);
   for (const r of rows) {
-    out.get(r.event_id)?.push({ ...r, earnings: Number(r.earnings), scorecard: (r.scorecard as Scorecard | null) ?? null });
+    out.get(r.event_id)?.push({
+      ...r,
+      earnings: Number(r.earnings),
+      scorecard: (r.scorecard as Scorecard | null) ?? null,
+      amateur: amateurs.has(`${r.event_id}|${r.espn_golfer_id}`),
+    });
   }
   return out;
 });
@@ -117,6 +123,7 @@ export async function withLiveScores(
         earnings: r?.earnings ?? 0,
         rounds: g.rounds?.some((x) => x !== null) ? g.rounds : (r?.rounds ?? null),
         scorecard: r?.scorecard ?? null,
+        amateur: g.amateur || (r?.amateur ?? false),
       };
     });
     // Anyone stored but missing from ESPN's page keeps their stored row.

@@ -33,7 +33,7 @@ import {
 import { tzAbbrev } from "@/lib/format";
 import { getNews } from "@/lib/news";
 import { getWorldRankings } from "@/lib/worldRankings";
-import { formatShown, formatToPar, golferShown, hasStarted, isSingleTournament, posLabel } from "@/lib/golfMajors";
+import { formatShown, formatToPar, golferShown, hasStarted, isSingleTournament, posLabel, withAmateurMark } from "@/lib/golfMajors";
 import { getMajorsScoreboard, getVisibleLineups } from "@/lib/golfMajorsData";
 
 export const metadata: Metadata = { title: "Home" };
@@ -400,7 +400,7 @@ async function MajorsHome({ slug, ctx }: { slug: string; ctx: GolfContext }) {
                             <span className="w-10 shrink-0 text-[11px] tabular-nums text-muted">
                               {s.contest === "salary" ? `$${((l.salary ?? 0) / 1000).toFixed(1)}K` : `T${l.tier}`}
                             </span>
-                            <span className={`min-w-0 flex-1 truncate ${started && g?.counts ? "font-semibold" : "font-medium"}`}>{l.golfer_name}</span>
+                            <span className={`min-w-0 flex-1 truncate ${started && g?.counts ? "font-semibold" : "font-medium"}`}>{withAmateurMark(l.golfer_name, r?.amateur)}</span>
                             {started && (
                               <>
                                 <span className="w-9 shrink-0 text-right text-[11px] tabular-nums text-muted">{posLabel(r)}</span>

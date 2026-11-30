@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PRESETS, evenTiers, parseSegmentWeeks, type PoolSettings } from "@/lib/poolSettings";
+import { MAX_POINT_TIERS, PRESETS, defaultTierCount, evenTiers, parseSegmentWeeks, tierValues, type PoolSettings } from "@/lib/poolSettings";
 import { OptionCards, Segmented, SettingRow, SettingsSection, Toggle, settingInput } from "./SettingsUI";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -36,7 +36,8 @@ function summary(s: PoolSettings): string[] {
   const count = `${s.picks_mode === "exact" ? "exactly" : "up to"} ${s.picks_per_slate}`;
   const lines = [`Players make ${count} picks ${what} each week${s.full_card ? ", saved as a full card" : ""}.`];
   if (s.confidence) {
-    const pts = s.confidence.tiers.map((t) => `${t.count}×${t.points}`).join(", ");
+    const t = s.confidence.tiers;
+    const pts = t.every((x) => x.count === 1) ? `${t[0].points} down to ${t[t.length - 1].points}, each used once` : t.map((x) => `${x.count}×${x.points}`).join(", ");
     lines.push(`Confidence points (${pts}); a wrong pick ${s.confidence.wrong_pick === "minus_points" ? "loses its points" : "scores 0"}.`);
   } else {
     lines.push(`Win ${num(s.scoring.win)} · Push ${num(s.scoring.push)} · Loss ${num(s.scoring.loss)}, ranked by ${s.standings_by === "points" ? "points" : "record"}.`);
@@ -55,7 +56,7 @@ function summary(s: PoolSettings): string[] {
  * spread) Lines. Serializes to a hidden `settings` input (JSON) that the server action validates
  * with zod. `lockedCore` locks the settings that can't change once a week has opened.
  */
-export function SettingsFields({ initial, lockedCore = false }: { initial: PoolSettings; lockedCore?: boolean }) {
+export function SettingsFields({ initial, lockedCore = false, sport }: { initial: PoolSettings; lockedCore?: boolean; sport?: string | null }) {
   const [s, setS] = useState<PoolSettings>(initial);
   const [segmentText, setSegmentText] = useState(() => (initial.segments ?? []).map((x) => x.first_week).join(", "));
   const segmentError = parseSegmentWeeks(segmentText).error;
@@ -96,7 +97,13 @@ export function SettingsFields({ initial, lockedCore = false }: { initial: PoolS
             type="number" min={1} max={100} aria-label="Picks each week" className={`${settingInput} w-24 text-center tabular-nums`} value={s.picks_per_slate}
             onChange={(e) => {
               const n = Number(e.target.value);
-              set({ picks_per_slate: n, confidence: s.confidence ? { ...s.confidence, tiers: evenTiers(n, s.confidence.tiers.map((t) => t.points)) } : null });
+              // Point tiers follow the pick count: every pick ranked (one of each value) stays that way;
+              // otherwise the number of tiers stays, as long as each still gets a pick.
+              const tiers = s.confidence?.tiers;
+              const rankAll = !!tiers && tiers.length === s.picks_per_slate && tiers.every((t) => t.count === 1);
+              const count = rankAll ? n : (tiers?.length ?? 5);
+              const fit = Math.max(1, Math.min(MAX_POINT_TIERS, count, Number.isFinite(n) ? n : 1));
+              set({ picks_per_slate: n, confidence: s.confidence ? { ...s.confidence, tiers: evenTiers(n, tierValues(fit)) } : null });
             }}
           />
         </SettingRow>
@@ -121,9 +128,33 @@ export function SettingsFields({ initial, lockedCore = false }: { initial: PoolS
           <Toggle
             label="Confidence points"
             checked={Boolean(s.confidence)}
-            onChange={(v) => set({ confidence: v ? { tiers: evenTiers(s.picks_per_slate), wrong_pick: "zero" } : null })}
+            onChange={(v) => set({ confidence: v ? { tiers: evenTiers(s.picks_per_slate, tierValues(defaultTierCount(sport, s.picks_per_slate))), wrong_pick: "zero" } : null })}
           />
         </SettingRow>
+        {s.confidence && (
+          <SettingRow
+            label="Point tiers"
+            locked={locked}
+            hint={
+              s.confidence.tiers.length === s.picks_per_slate
+                ? `Every pick gets its own value, ${s.confidence.tiers.length} down to 1.`
+                : `Values ${s.confidence.tiers.length} down to 1, shared evenly across the ${s.picks_per_slate} picks.`
+            }
+          >
+            <select
+              aria-label="Point tiers"
+              className={`${settingInput} w-24 cursor-pointer text-center tabular-nums`}
+              value={s.confidence.tiers.length}
+              onChange={(e) => set({ confidence: { ...s.confidence!, tiers: evenTiers(s.picks_per_slate, tierValues(Number(e.target.value))) } })}
+            >
+              {tierValues(Math.max(1, Math.min(MAX_POINT_TIERS, s.picks_per_slate))).reverse().map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </SettingRow>
+        )}
         {s.confidence && (
           <SettingRow
             stack

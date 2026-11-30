@@ -126,6 +126,21 @@ export const getGolfResults = cache(async (ctx: PoolBase, eventId: string): Prom
   return (data ?? []) as GolfResult[];
 });
 
+/**
+ * The golfers marked amateur in these events, keyed "eventId|golferId" (golf_results.amateur,
+ * migration 074; empty before it's run).
+ */
+export const getAmateurKeys = cache(async (ctx: PoolBase, eventIds: string[]): Promise<Set<string>> => {
+  if (!eventIds.length) return new Set();
+  const { data, error } = await ctx.supabase
+    .from("golf_results")
+    .select("event_id, espn_golfer_id")
+    .in("event_id", eventIds)
+    .eq("amateur", true);
+  if (error) return new Set();
+  return new Set((data ?? []).map((r) => `${r.event_id}|${r.espn_golfer_id}`));
+});
+
 /** Picks for the entry this viewer acts for (their own, or the one they co-manage). */
 export const getGolfMyPicks = cache(async (ctx: GolfContext): Promise<GolfPick[]> => {
   const { data } = await ctx.supabase
