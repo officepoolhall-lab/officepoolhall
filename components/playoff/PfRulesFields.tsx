@@ -208,7 +208,7 @@ export function PfRulesFields({ initial, lockLocal, locked = false }: { initial:
           </SettingRow>
         )}
         {s.roster.DEF > 0 && (
-          <SettingRow label="Defense: points allowed" hint="10 for a shutout, 7 for 1-6, 4 for 7-13, 1 for 14-20, 0 for 21-27, -1 for 28-34, -4 for 35 or more.">
+          <SettingRow label="Defense: points allowed" hint="10 for a shutout, 7 for 1-6, 4 for 7-13, 1 for 14-20, 0 for 21-27, -1 for 28-34, -4 for 35 or more. Only points scored against the defense count: return and defensive touchdowns and safeties are left out.">
             <Toggle label="Score defenses on points allowed" checked={sc.def_points_allowed} onChange={(v) => setScoring({ def_points_allowed: v })} />
           </SettingRow>
         )}

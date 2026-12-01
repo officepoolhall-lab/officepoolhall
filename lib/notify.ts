@@ -7,8 +7,10 @@ import "server-only";
 
 const TO = "officepoolhall@gmail.com";
 
+export type Attachment = { filename: string; content: Buffer };
+
 /** True if the email went out. A failure is logged, never thrown: the caller's work is already saved. */
-export async function notifyCreator(subject: string, text: string): Promise<boolean> {
+export async function notifyCreator(subject: string, text: string, attachments: Attachment[] = []): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     console.error("notifyCreator: RESEND_API_KEY is not set; email not sent:", subject);
@@ -23,8 +25,9 @@ export async function notifyCreator(subject: string, text: string): Promise<bool
         to: [TO],
         subject,
         text,
+        ...(attachments.length ? { attachments: attachments.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })) } : {}),
       }),
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(attachments.length ? 30000 : 5000),
     });
     if (!res.ok) console.error("notifyCreator: Resend refused:", res.status, await res.text().catch(() => ""));
     return res.ok;
