@@ -1,0 +1,38 @@
+# Keeps the staging database's schema in step with main (risk register R4). Preview builds on
+# Vercel use the staging project, so they never read or write live pool data.
+#   - On a push to main that adds or changes a migration: applies any new migrations to staging.
+#   - Run it by hand (Actions → Staging database → Run workflow) to apply everything, e.g. the
+#     first time.
+# Needs one repository secret: STAGING_DB_URL = the staging project's Session pooler connection
+# string (Supabase → staging project → Connect → Session pooler), with the database password
+# filled in. Never the production database's: this job writes to whatever it points at.
+name: Staging database
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: staging-db
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Refuse the production database
+        run: |
+          if [ -z "$STAGING_DB_URL" ]; then echo "::error::STAGING_DB_URL secret is not set"; exit 1; fi
+          if echo "$STAGING_DB_URL" | grep -q "rpwdvtyfiyqzzkjhgbvi"; then
+            echo "::error::STAGING_DB_URL points at the production project; refusing."; exit 1
+          fi
+      - name: Apply migrations
+        run: supabase db push --db-url "$STAGING_DB_URL" --include-all --yes
