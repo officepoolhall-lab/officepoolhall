@@ -758,6 +758,9 @@ isOneToOne: false
 "submit_golf_pick":
 { Args: { "p_event_id": string,"p_golfer_id": string,"p_golfer_name": string,"p_user_id"?: string | null }; Returns: undefined
                            },
+"ops_health":
+{ Args: { "p_hours"?: number }; Returns: { "status": string,"area": string,"check_name": string,"detail": string }[]
+                           },
 "golf_standings":
 { Args: { "p_pool_id": string }; Returns: { "display_name": string,"events_picked": number,"season_earnings": number,"user_id": string }[]
                            },
