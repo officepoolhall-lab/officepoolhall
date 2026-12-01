@@ -682,7 +682,7 @@ const isPlaceholder = (email: string | null | undefined) => Boolean(email && /\.
  * Emails one sign-in code/link to the person, from a fresh client with no session, so it
  * doesn't touch the commissioner's own sign-in. Never creates an account (it was just set).
  */
-async function sendSignInEmail(email: string, slug: string): Promise<boolean> {
+async function sendSignInEmail(email: string, slug: string): Promise<"sent" | "limited" | "failed"> {
   const { createClient } = await import("@supabase/supabase-js");
   const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false, flowType: "implicit" },
@@ -692,8 +692,10 @@ async function sendSignInEmail(email: string, slug: string): Promise<boolean> {
     email,
     options: { shouldCreateUser: false, emailRedirectTo: `${appUrl}/auth/callback?next=${encodeURIComponent(`/p/${slug}`)}` },
   });
-  if (error) console.error("Roster: sign-in email not sent", email, error.message);
-  return !error;
+  if (!error) return "sent";
+  console.error("Roster: sign-in email not sent", email, error.message);
+  // Supabase's hourly cap on sign-in emails (Authentication → Rate Limits).
+  return error.status === 429 || /rate limit/i.test(error.message) ? "limited" : "failed";
 }
 
 /** Give one imported entry its owner's email (and name); see assign_entry_email. */
@@ -713,7 +715,15 @@ export async function assignEntryEmail(slug: string, userId: string, _: ActionSt
   if (error) return { error: error.message };
   const sent = form.get("send") === "on" ? await sendSignInEmail(email, slug) : null;
   const what = data === "merged" ? `Moved onto ${email}'s account` : `Added ${email}`;
-  return done(slug, `${what}.${sent === true ? " Sign-in email sent." : sent === false ? " The sign-in email didn't send; they can sign in on the site with that address." : ""}`);
+  const note =
+    sent === "sent"
+      ? " Sign-in email sent."
+      : sent === "limited"
+        ? " The sign-in email didn't send: the hourly email limit is reached. They can sign in on the site with that address later."
+        : sent === "failed"
+          ? " The sign-in email didn't send; they can sign in on the site with that address."
+          : "";
+  return done(slug, `${what}.${note}`);
 }
 
 /**
@@ -744,6 +754,9 @@ export async function assignEntryEmails(slug: string, _: ActionState, form: Form
   const failed: string[] = [];
   let added = 0;
   let mailed = 0;
+  // Once Supabase's hourly email cap is hit, stop asking: the rest would fail too.
+  let limited = false;
+  let unsent = 0;
   for (const line of lines) {
     const parts = line.split(/\t|,/).map((p) => p.trim());
     const email = parts.find((p) => /^\S+@\S+\.\S+$/.test(p))?.toLowerCase();
@@ -772,9 +785,17 @@ export async function assignEntryEmails(slug: string, _: ActionState, form: Form
     }
     byName.delete(key(site));
     added++;
-    if (send && (await sendSignInEmail(email, slug))) mailed++;
+    if (send && !limited) {
+      const r = await sendSignInEmail(email, slug);
+      if (r === "sent") mailed++;
+      if (r === "limited") limited = true;
+      if (r !== "sent") unsent++;
+    } else if (send) unsent++;
   }
   revalidatePath(`/p/${slug}`, "layout");
-  const ok = `${added} of ${lines.length} added${send ? ` · ${mailed} sign-in email${mailed === 1 ? "" : "s"} sent` : ""}.`;
+  const limitNote = limited
+    ? ` The hourly email limit was reached, so ${unsent} sign-in email${unsent === 1 ? " wasn't" : "s weren't"} sent; those people can sign in on the site with their address.`
+    : "";
+  const ok = `${added} of ${lines.length} added${send ? ` · ${mailed} sign-in email${mailed === 1 ? "" : "s"} sent` : ""}.${limitNote}`;
   return failed.length ? { error: `${ok} Not added: ${failed.join("; ")}` } : { ok };
 }

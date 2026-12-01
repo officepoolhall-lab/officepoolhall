@@ -20,6 +20,10 @@ export async function sendLink(_: LoginState, form: FormData): Promise<LoginStat
     // Default Supabase emails land on /auth/callback (?code=); our templates use /auth/confirm.
     options: { emailRedirectTo: `${appUrl}/auth/callback?next=${encodeURIComponent(next)}`, shouldCreateUser: true },
   });
+  // Supabase caps sign-in emails per hour project-wide (Authentication → Rate Limits); say so plainly.
+  if (error && (error.status === 429 || /rate limit/i.test(error.message))) {
+    return { error: "Too many sign-in emails are going out right now. Wait a few minutes and try again, or sign in with your password if you've set one." };
+  }
   if (error) return { error: error.message };
   return { sentTo: email, next };
 }
