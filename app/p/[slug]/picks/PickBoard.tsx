@@ -628,7 +628,7 @@ export function GameRow({
       >
         <FitText min={8} className="flex-1 leading-normal">
           {g.voided ? (
-            <span className="text-loss">Void</span>
+            <span className="text-loss">{g.status === "postponed" ? "Postponed" : g.status === "cancelled" ? "Cancelled" : "Void"}</span>
           ) : final ? (
             <span>Final</span>
           ) : live ? (

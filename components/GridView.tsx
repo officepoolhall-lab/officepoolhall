@@ -271,7 +271,7 @@ export async function GridView({
                       line separates each game. */}
                   <div className="mb-0.5 whitespace-nowrap text-[10px] font-normal tabular-nums">
                     {g.voided ? (
-                      <span className="font-semibold text-loss">Void</span>
+                      <span className="font-semibold text-loss">{g.status === "postponed" ? "Ppd" : g.status === "cancelled" ? "Canc" : "Void"}</span>
                     ) : final ? (
                       <span className="font-semibold">Final</span>
                     ) : live ? (

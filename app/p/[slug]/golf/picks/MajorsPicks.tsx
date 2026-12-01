@@ -7,7 +7,7 @@ import { Empty } from "@/components/ui";
 import { tzAbbrev } from "@/lib/format";
 import { type GolfContext, type GolfEvent, money } from "@/lib/golf";
 import { getEventInfo } from "@/lib/golfEventInfo";
-import { formatShown, formatToPar, golferShown, oddsKeyFor, posLabel, purseOverride, scoreLineup, withProjectedEarnings } from "@/lib/golfMajors";
+import { formatShown, formatToPar, golferShown, oddsKeyFor, posLabel, purseOverride, scoreLineup, withProjectedEarnings, withAmateurMark } from "@/lib/golfMajors";
 import { loadFieldHistory, loadSeasonHistory } from "@/lib/golfFieldHistory";
 import { getMajorField, getMajorResults, withLiveScores, getMajorsSettings, getVisibleLineups } from "@/lib/golfMajorsData";
 import { saveGolfLineup } from "../actions";
@@ -143,7 +143,7 @@ export async function MajorsPicks({ slug, ctx, events, eventParam }: { slug: str
                           fit
                           golfer={{
                             id: l.espn_golfer_id,
-                            name: l.golfer_name,
+                            name: withAmateurMark(l.golfer_name, r?.amateur),
                             country: null,
                             flag: null,
                             pos: posLabel(r),

@@ -4,7 +4,7 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { GolfEventSelect } from "@/components/GolfEventSelect";
 import { Empty, Medal, PageTitle, chipClass } from "@/components/ui";
 import { type GolfContext, type GolfEvent, getGolfMembers, money } from "@/lib/golf";
-import { formatShown, formatToPar, golferShown, isSingleTournament, type MajorsSettings, posLabel } from "@/lib/golfMajors";
+import { formatShown, formatToPar, golferShown, isSingleTournament, type MajorsSettings, posLabel, withAmateurMark } from "@/lib/golfMajors";
 import { getMajorsScoreboard } from "@/lib/golfMajorsData";
 
 type Sort = "score" | "name" | "toPar" | "money";
@@ -230,7 +230,7 @@ function Lineup({
                 <li key={l.espn_golfer_id} className={`flex items-center gap-1.5 py-px ${counted ? "" : "text-muted"}`}>
                   <span className={`${s.contest === "salary" ? "w-9" : "w-7"} shrink-0 text-[11px] tabular-nums text-muted`}>{s.contest === "salary" ? `$${((l.salary ?? 0) / 1000).toFixed(1)}K` : `T${l.tier}`}</span>
                   {/* The card is sized to fit the longest name; the font steps down if one still doesn't. */}
-                  <FitText min={10} className={`flex-1 ${counted ? "font-medium" : ""}`}>{l.golfer_name}</FitText>
+                  <FitText min={10} className={`flex-1 ${counted ? "font-medium" : ""}`}>{withAmateurMark(l.golfer_name, r?.amateur)}</FitText>
                   <span className="w-8 shrink-0 text-right text-[11px] tabular-nums text-muted">{own.get(l.espn_golfer_id) ?? 0}%</span>
                   <span className="w-8 shrink-0 text-right text-[11px] tabular-nums text-muted">{posLabel(r)}</span>
                   <span className={`w-9 shrink-0 text-right tabular-nums ${counted ? "font-semibold" : ""}`}>{formatShown(golferShown(l.espn_golfer_id, results, asScore, final))}</span>

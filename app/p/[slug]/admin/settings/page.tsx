@@ -44,7 +44,7 @@ export default async function SettingsPage({ params }: PageProps<"/p/[slug]/admi
           </div>
         </SettingRow>
       </SettingsSection>
-      <SettingsFields initial={ctx.settings} lockedCore={Boolean(count)} />
+      <SettingsFields initial={ctx.settings} lockedCore={Boolean(count)} sport={ctx.pool.sport} />
       {/* Always in reach on a long page. */}
       <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-bg/90 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
         <SubmitButton kind="accent" className="w-full sm:w-auto">Save settings</SubmitButton>

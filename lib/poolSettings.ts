@@ -1,10 +1,13 @@
 import { z } from "zod";
 
+/** Confidence pools: commissioners choose 1 to 25 point tiers (values 25 down to 1). */
+export const MAX_POINT_TIERS = 25;
+
 // Everything that varies by pool lives in pools.settings (HANDOFF.md §5).
 // The database trusts this shape, so every write goes through parsePoolSettings().
 
 const tier = z.object({
-  points: z.number().int().min(1).max(10),
+  points: z.number().int().min(1).max(MAX_POINT_TIERS),
   count: z.number().int().min(1),
 });
 
@@ -33,7 +36,7 @@ export const poolSettingsSchema = z
     full_card: z.boolean().default(false),
     confidence: z
       .object({
-        tiers: z.array(tier).min(1),
+        tiers: z.array(tier).min(1).max(MAX_POINT_TIERS),
         // "zero": a wrong pick scores nothing; "minus_points": it costs its confidence value.
         wrong_pick: z.enum(["zero", "minus_points"]).default("zero"),
       })
@@ -137,10 +140,28 @@ function isValidTimeZone(tz: string) {
   }
 }
 
-/** Seven 5s, seven 4s, … — or five of each when picksPerSlate is 25. */
+/** Point values for `n` tiers: n, n−1, … 1. */
+export function tierValues(n: number) {
+  return Array.from({ length: n }, (_, i) => n - i);
+}
+
+/**
+ * Picks spread as evenly as possible over the point values: three each of 5/4/3/2/1 for 15 picks,
+ * five each for 25. Picks that don't divide evenly go to the highest values first (17 picks over
+ * 5 tiers: 4, 4, 3, 3, 3). With as many tiers as picks, each value is used once (15 down to 1).
+ * More tiers than picks keeps only the top values that fit (every tier needs at least one pick).
+ */
 export function evenTiers(picksPerSlate: number, values = [5, 4, 3, 2, 1]) {
-  const per = Math.floor(picksPerSlate / values.length);
-  return values.map((points) => ({ points, count: per }));
+  const picks = Math.max(1, Math.floor(picksPerSlate));
+  const vals = values.slice(0, Math.min(values.length, picks));
+  const per = Math.floor(picks / vals.length);
+  const extra = picks - per * vals.length;
+  return vals.map((points, i) => ({ points, count: per + (i < extra ? 1 : 0) }));
+}
+
+/** The default point tiers for a confidence pool: NFL ranks every game (one value per pick); others 5 tiers. */
+export function defaultTierCount(sport: string | null | undefined, picksPerSlate: number) {
+  return Math.min(MAX_POINT_TIERS, sport === "nfl" ? picksPerSlate : 5, Math.max(1, picksPerSlate));
 }
 
 // Kept out of the `as const` preset object so the array stays mutable (PoolSettings expects one).
@@ -173,12 +194,15 @@ function pickemSettings(picks: number): PoolSettings {
   } as PoolSettings;
 }
 
-/** A confidence pool: exactly `picks` games straight up, split evenly over 5/4/3/2/1 points. */
-function confidenceSettings(picks: number): PoolSettings {
+/**
+ * A confidence pool: exactly `picks` games straight up, split evenly over 5/4/3/2/1 points, or
+ * (`rankAll`) every pick ranked with its own value, `picks` down to 1.
+ */
+function confidenceSettings(picks: number, rankAll = false): PoolSettings {
   return {
     ...pickemSettings(picks),
     picks_mode: "exact",
-    confidence: { tiers: evenTiers(picks), wrong_pick: "zero" },
+    confidence: { tiers: evenTiers(picks, tierValues(rankAll ? picks : 5)), wrong_pick: "zero" },
     standings_by: "points",
   } as PoolSettings;
 }
@@ -279,12 +303,12 @@ export const PRESETS = {
     sport: "ncaab",
     settings: pickemSettings(25),
   },
-  // Confidence: every game straight up, ranked into point tiers (5 down to 1).
+  // NFL Confidence: every game straight up, each ranked with its own value (15 down to 1).
   nfl_confidence: {
     label: "NFL Confidence Pool",
     short: "Confidence",
     sport: "nfl",
-    settings: confidenceSettings(15),
+    settings: confidenceSettings(15, true),
   },
   ncaaf_confidence: {
     label: "NCAAF Confidence Pool",

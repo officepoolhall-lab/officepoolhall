@@ -54,6 +54,7 @@ export function getDemoLeaderboard(now = Date.now()): LiveGolfer[] {
   return data.golfers.map((g) => ({
     id: g.id,
     name: g.name,
+    amateur: false,
     pos: g.pos,
     toPar: g.toPar,
     thru: g.thru,

@@ -19,6 +19,8 @@ export type LeaderRow = {
   /** Score to par for the round being played, for a golfer part-way through it ("-2"); else null. */
   today: string | null;
   earnings: number;
+  /** An amateur: "(a)" follows the name, and no prize money is projected. */
+  amateur?: boolean;
   /** While under way: prize money projected from the golfer's current place and the purse. */
   projected?: number | null;
   /** How many entries picked this golfer (only counted once picks are visible). */

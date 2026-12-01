@@ -620,14 +620,14 @@ isOneToOne: false
                 }
             "golf_results": {
                   Row: {
-                    "earnings": number,"espn_golfer_id": string,"event_id": string,"golfer_name": string,"out": boolean,"rounds": number[] | null,"scorecard": Json | null,"thru": number | null,"to_par": number | null,"pos": string | null,"tee_at": string | null
+                    "earnings": number,"espn_golfer_id": string,"event_id": string,"golfer_name": string,"out": boolean,"rounds": number[] | null,"scorecard": Json | null,"thru": number | null,"to_par": number | null,"pos": string | null,"tee_at": string | null,"amateur": boolean | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "earnings"?: number,"espn_golfer_id": string,"event_id": string,"golfer_name": string,"out"?: boolean,"rounds"?: number[] | null,"scorecard"?: Json | null,"thru"?: number | null,"to_par"?: number | null,"pos"?: string | null,"tee_at"?: string | null
+                    "earnings"?: number,"espn_golfer_id": string,"event_id": string,"golfer_name": string,"out"?: boolean,"rounds"?: number[] | null,"scorecard"?: Json | null,"thru"?: number | null,"to_par"?: number | null,"pos"?: string | null,"tee_at"?: string | null,"amateur"?: boolean | null
                   }
                   Update: {
-                    "earnings"?: number,"espn_golfer_id"?: string,"event_id"?: string,"golfer_name"?: string,"out"?: boolean,"rounds"?: number[] | null,"scorecard"?: Json | null,"thru"?: number | null,"to_par"?: number | null,"pos"?: string | null,"tee_at"?: string | null
+                    "earnings"?: number,"espn_golfer_id"?: string,"event_id"?: string,"golfer_name"?: string,"out"?: boolean,"rounds"?: number[] | null,"scorecard"?: Json | null,"thru"?: number | null,"to_par"?: number | null,"pos"?: string | null,"tee_at"?: string | null,"amateur"?: boolean | null
                   }
                   Relationships: []
                 }

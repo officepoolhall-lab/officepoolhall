@@ -191,7 +191,7 @@ export function NewPoolForm({ defaultSeason, initial }: { defaultSeason: number;
                 </p>
               </>
             ) : isPreset(template) ? (
-              <SettingsFields key={template} initial={PRESETS[template].settings as PoolSettings} />
+              <SettingsFields key={template} initial={PRESETS[template].settings as PoolSettings} sport={PRESETS[template].sport} />
             ) : null}
           </Step>
 

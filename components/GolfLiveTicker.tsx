@@ -1,4 +1,5 @@
-import { getGolfEvents, getGolfMyPicks, getGolfResults, golfWeek, type GolfContext, type GolfEvent, type GolfPick, type GolfTickerMode } from "@/lib/golf";
+import { getAmateurKeys, getGolfEvents, getGolfMyPicks, getGolfResults, golfWeek, type GolfContext, type GolfEvent, type GolfPick, type GolfTickerMode } from "@/lib/golf";
+import { withAmateurMark } from "@/lib/golfMajors";
 import { currentRound, espnTournamentId, getLiveLeaderboard, posRank } from "@/lib/golfLive";
 import { GolfTicker, type TickerGolfer } from "./GolfTicker";
 
@@ -24,17 +25,20 @@ async function Ticker({ ctx, mode, event, myPicks }: { ctx: GolfContext; mode: G
   const source = espnTournamentId(event.espn_id, ctx.pool.slug, event.status);
   // The demo's upcoming event is last year's real one, already final: use its stored field.
   const live = source && (/^\d+$/.test(event.espn_id) || event.status !== "scheduled") ? await getLiveLeaderboard(source, mode === "live" ? 120 : mode === "tees" ? 600 : 3600) : null;
+  // Amateurs carry "(a)" after their name, as on the leaderboard.
+  const amateurs = await getAmateurKeys(ctx, [event.id]);
+  const am = (id: string, flagged = false) => flagged || amateurs.has(`${event.id}|${id}`);
   let golfers: TickerGolfer[] = live
-    ? live
+    ? live.map((g) => (am(g.id, g.amateur) ? { ...g, name: withAmateurMark(g.name, true), lastName: withAmateurMark(g.lastName, true) } : g))
     : (await getGolfResults(ctx, event.id)).map((r) => ({
         id: r.espn_golfer_id,
-        name: r.golfer_name,
+        name: withAmateurMark(r.golfer_name, am(r.espn_golfer_id)),
         pos: r.pos ?? "-",
         toPar: null,
         thru: null,
         tee: r.tee_at,
         earnings: Number(r.earnings),
-        lastName: r.golfer_name.split(" ").slice(-1)[0],
+        lastName: withAmateurMark(r.golfer_name.split(" ").slice(-1)[0], am(r.espn_golfer_id)),
         order: null,
       }));
   const mine = myPicks.find((p) => p.event_id === event.id)?.espn_golfer_id ?? null;
