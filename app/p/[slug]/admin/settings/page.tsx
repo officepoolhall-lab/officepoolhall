@@ -18,6 +18,7 @@ import { PfRulesFields } from "@/components/playoff/PfRulesFields";
 import { survivorSettings } from "@/lib/survivor";
 import { squaresSettings } from "@/lib/squares";
 import { pfSettings } from "@/lib/playoffFantasy";
+import { SeasonEndCard } from "@/components/SeasonEndCard";
 
 export const metadata: Metadata = { title: "Pool settings" };
 
@@ -25,9 +26,27 @@ export const metadata: Metadata = { title: "Pool settings" };
 export default async function SettingsPage({ params }: PageProps<"/p/[slug]/admin/settings">) {
   const { slug } = await params;
   const ctx = await requireCommissioner(slug);
-  if (isPickX(ctx.pool.settings)) return <PickXSettingsPage slug={slug} ctx={ctx} />;
   const format = poolFormat(ctx.pool.settings);
-  if (format) return <FormatSettingsPage slug={slug} ctx={ctx} format={format} />;
+  return (
+    <div className="space-y-4">
+      {/* When the pool goes final, reopening it, and next season. */}
+      <SeasonEndCard pool={ctx.pool} />
+      {/* A final pool is read-only: its rules show, but saving waits until it's reopened. */}
+      <fieldset disabled={ctx.pool.status === "final"} className="min-w-0 disabled:opacity-60">
+        {isPickX(ctx.pool.settings) ? (
+          <PickXSettingsPage slug={slug} ctx={ctx} />
+        ) : format ? (
+          <FormatSettingsPage slug={slug} ctx={ctx} format={format} />
+        ) : (
+          <WeeklySettingsPage slug={slug} ctx={ctx} />
+        )}
+      </fieldset>
+    </div>
+  );
+}
+
+/** A weekly pick pool (Pick 'Em, Confidence, Supercontest): name and fee, then its rules by topic. */
+async function WeeklySettingsPage({ slug, ctx }: { slug: string; ctx: Awaited<ReturnType<typeof requireCommissioner>> }) {
   const { count } = await ctx.supabase
     .from("slates").select("*", { count: "exact", head: true }).eq("pool_id", ctx.pool.id).neq("status", "draft");
 
