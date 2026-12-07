@@ -279,14 +279,14 @@ isOneToOne: false
                   ]
                 },"pools": {
                   Row: {
-                    "commissioner_id": string,"created_at": string,"entry_fee": number,"id": string,"name": string,"season": number,"settings": NonNullable<Json>,"slug": string,"sport": string
+                    "auto_finalize": boolean,"commissioner_id": string,"complete_since": string | null,"created_at": string,"entry_fee": number,"final_standings": Json | null,"finalized_at": string | null,"id": string,"name": string,"previous_pool_id": string | null,"season": number,"settings": NonNullable<Json>,"slug": string,"sport": string,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "commissioner_id": string,"created_at"?: string,"entry_fee"?: number,"id"?: string,"name": string,"season": number,"settings": NonNullable<Json>,"slug": string,"sport": string
+                    "auto_finalize"?: boolean,"commissioner_id": string,"complete_since"?: string | null,"created_at"?: string,"entry_fee"?: number,"final_standings"?: Json | null,"finalized_at"?: string | null,"id"?: string,"name": string,"previous_pool_id"?: string | null,"season": number,"settings": NonNullable<Json>,"slug": string,"sport": string,"status"?: string
                   }
                   Update: {
-                    "commissioner_id"?: string,"created_at"?: string,"entry_fee"?: number,"id"?: string,"name"?: string,"season"?: number,"settings"?: NonNullable<Json>,"slug"?: string,"sport"?: string
+                    "auto_finalize"?: boolean,"commissioner_id"?: string,"complete_since"?: string | null,"created_at"?: string,"entry_fee"?: number,"final_standings"?: Json | null,"finalized_at"?: string | null,"id"?: string,"name"?: string,"previous_pool_id"?: string | null,"season"?: number,"settings"?: NonNullable<Json>,"slug"?: string,"sport"?: string,"status"?: string
                   }
                   Relationships: [
                     {
