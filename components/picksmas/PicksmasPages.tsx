@@ -45,7 +45,8 @@ const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const CONTESTS: PmContest[] = ["ats", "ou", "nba_single"];
 const live = (g: PmGame) => g.status === "in_progress";
 const allDecided = (games: PmGame[]) => games.length > 0 && games.every((g) => g.status === "final" || g.status === "postponed" || g.status === "cancelled");
-const dayOf = (d: PicksmasData, tz: string) => (d.games[0] ? formatInTimeZone(d.games[0].startAt, tz, "EEEE · MMM d") : "Christmas Day");
+/** Picksmas is one day, so the pages say "Christmas Day", never a date. */
+const DAY = "Christmas Day";
 
 function standings(d: PicksmasData, l: PicksmasLineups, settings: unknown) {
   const stat = SINGLE_STAT_KEY[picksmasSettings(settings).single_stat];
@@ -136,7 +137,7 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam }: { ctx: PoolBase;
           games={d.games}
           picks={d.picks.filter((p) => p.userId === me)}
           timezone={tz}
-          day={dayOf(d, tz)}
+          day={DAY}
           readOnly={readOnly}
           footer={
             tieGame && (
@@ -412,7 +413,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                 </div>
                 {open.length > 0 && (
                   <FitText min={9} className="mt-1 block text-xs text-muted">
-                    {open[0]!.away.short} at {open[0]!.home.short} · {formatInTimeZone(open[0]!.startAt, tz, "EEE, MMM d · h:mm a")}
+                    {open[0]!.away.short} at {open[0]!.home.short} · {formatInTimeZone(open[0]!.startAt, tz, "h:mm a")}
                   </FitText>
                 )}
                 {open.length > 0 && !ctx.isGuest && firstOpen && (
@@ -476,7 +477,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
           ) : (
             <section>
               <PmDayHeader>
-                {dayOf(d, tz)}
+                {DAY}
                 <span className="text-sm font-normal text-muted">NFL + NBA</span>
               </PmDayHeader>
               <ul className={PM_GRID}>
