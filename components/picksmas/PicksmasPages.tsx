@@ -31,7 +31,7 @@ import {
   type PmTab,
 } from "@/lib/picksmas";
 import { getPicksmas, getPicksmasLineups, type PicksmasData, type PicksmasLineups } from "@/lib/picksmasData";
-import { PM_GRID, PmBoard, PmDayHeader, PmGameCard } from "./PmBoard";
+import { PmBoard } from "./PmBoard";
 import { PmSingleStat } from "./PmSingleStat";
 import { PmTabs } from "./PmTabs";
 import { ChristmasLights } from "./ChristmasLights";
@@ -349,10 +349,6 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   const now = Date.now();
   const mine = ctx.isGuest ? undefined : overall.find((r) => r.userId === me);
   const myPicks = d.picks.filter((p) => p.userId === me);
-  const choice = (gameId: string) => ({
-    ats: myPicks.find((p) => p.gameId === gameId && p.kind === "ats")?.teamId ?? null,
-    ou: myPicks.find((p) => p.gameId === gameId && p.kind === "ou")?.side ?? null,
-  });
   const open = d.games.filter((g) => !pmLocked(g, now));
   const final = allDecided(d.games);
   const started = d.games.some((g) => pmLocked(g, now));
@@ -453,8 +449,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
           )}
         </FillColumn>
 
-        {/* The overall standings (points by contest group), then the day's games as cards like
-            My Picks (read-only here). */}
+        {/* The overall standings (points by contest group). The games themselves are on My Picks. */}
         <div className="order-last space-y-6 lg:order-none lg:pl-6">
           <section>
             <div className="mb-1 flex items-baseline justify-between gap-3">
@@ -464,21 +459,6 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
             {!overall.length ? <Empty>No entries yet.</Empty> : <OverallTable rows={overall} me={me} final={final} limit={15} />}
             <FitText min={9} className="mt-1.5 block text-xs text-muted">Points by contest group: each contest&apos;s finish earns points (1st of {overall.length} earns {overall.length}).</FitText>
           </section>
-          {!d.games.length ? (
-            <Empty>{NO_GAMES}</Empty>
-          ) : (
-            <section>
-              <PmDayHeader>
-                {DAY}
-                <span className="text-sm font-normal text-muted">NFL + NBA</span>
-              </PmDayHeader>
-              <ul className={PM_GRID}>
-                {d.games.map((g) => (
-                  <PmGameCard key={g.id} g={g} choice={choice(g.id)} now={now} timezone={tz} editable={false} />
-                ))}
-              </ul>
-            </section>
-          )}
         </div>
       </div>
     </div>
