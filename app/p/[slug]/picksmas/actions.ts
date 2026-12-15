@@ -61,10 +61,21 @@ export async function savePicksmasLine(slug: string, gameId: string, _: ActionSt
   return { ok: spread === null && total === null ? "Following ESPN's lines again." : "Lines saved." };
 }
 
-/** Commissioner: load the day's games and ESPN's lines now. */
+/** A lineup for one of the player contests (NBA Single Stat so far): ESPN player keys in slot order. */
+export async function savePicksmasLineup(slug: string, contest: string, players: string[], captain: string | null = null): Promise<{ error?: string }> {
+  const ctx = await getPoolBase(slug);
+  if (ctx.isGuest) return { error: "Guests can't set lineups." };
+  if (ctx.managing) return { error: "Only the entry's owner can set Picksmas lineups for now." };
+  const { error } = await dbOf(ctx).rpc("submit_picksmas_lineup", { p_pool_id: ctx.pool.id, p_contest: contest, p_players: players, p_captain: captain });
+  if (error) return { error: error.code === "P0001" ? error.message : message(error) };
+  refresh(slug);
+  return {};
+}
+
+/** Commissioner: load the day's games, ESPN's lines and the player lists now. */
 export async function reloadPicksmas(slug: string, _: ActionState): Promise<ActionState> {
   const ctx = await requirePoolCommissioner(slug);
-  const r = await syncPicksmas(ctx.pool);
+  const r = await syncPicksmas(ctx.pool, true);
   if (r.error) return { error: r.error };
   refresh(slug);
   return { ok: `Loaded ${r.games} games from ESPN.` };

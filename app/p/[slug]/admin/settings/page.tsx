@@ -19,6 +19,7 @@ import { survivorSettings } from "@/lib/survivor";
 import { squaresSettings } from "@/lib/squares";
 import { pfSettings } from "@/lib/playoffFantasy";
 import { SeasonEndCard } from "@/components/SeasonEndCard";
+import { picksmasSettings } from "@/lib/picksmas";
 
 export const metadata: Metadata = { title: "Pool settings" };
 
@@ -123,6 +124,17 @@ async function FormatSettingsPage({ slug, ctx, format }: { slug: string; ctx: Aw
     );
     note = "The playoff teams and the player list are on Commissioner → Players.";
   } else if (format === "picksmas") {
+    const stat = picksmasSettings(ctx.pool.settings).single_stat;
+    fields = (
+      <SettingsSection title="NBA Single Stat" description="Every lineup's 3 players count one stat, as in DraftKings' Single Stat contests.">
+        <SettingRow label="Stat">
+          <select name="single_stat" defaultValue={stat} aria-label="Single Stat stat" className={`${settingInput} w-40`}>
+            <option value="points">Points</option>
+            <option value="rebounds">Rebounds</option>
+          </select>
+        </SettingRow>
+      </SettingsSection>
+    );
     note = "The games and their lines are on Commissioner → Games. Each game's picks lock at its start.";
   }
   return (
