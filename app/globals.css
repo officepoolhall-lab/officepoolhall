@@ -129,6 +129,31 @@ textarea {
   .xmas-bulb { animation: none; }
 }
 
+/* Picksmas' snowfall (components/picksmas/Snowfall.tsx): a few flakes drifting down behind the
+   page, swaying side to side. Reduced motion: no snow at all. */
+@keyframes xmas-fall {
+  from { transform: translate3d(0, -10vh, 0); }
+  to { transform: translate3d(0, 110vh, 0); }
+}
+@keyframes xmas-sway {
+  0%, 100% { margin-left: 0; }
+  50% { margin-left: var(--xmas-sway, 24px); }
+}
+.xmas-flake {
+  position: absolute;
+  top: 0;
+  animation: xmas-fall var(--xmas-fall, 14s) linear infinite, xmas-sway var(--xmas-sway-time, 4s) ease-in-out infinite;
+  animation-delay: var(--xmas-delay, 0s);
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snow { display: none; }
+}
+/* Candy-cane stripes, for Picksmas' day headings. */
+.xmas-cane {
+  border-left-color: transparent !important;
+  border-image: repeating-linear-gradient(-45deg, #D32F2F 0 6px, #FFFFFF 6px 12px) 1;
+}
+
 /* Scroll bars: a hairline (6px) rounded thumb in a faint grey on a clear track, darker when
    pointed at or dragged. Chrome, Edge and Safari use the ::-webkit rules (thinner than the
    standard "thin"); Firefox, which only has the standard properties, gets its thin bar. Phones

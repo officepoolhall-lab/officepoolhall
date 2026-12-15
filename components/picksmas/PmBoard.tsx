@@ -132,7 +132,7 @@ export function PmGameCard({
 /** The day's heading over the cards, as on the Pick 'Em board. */
 export function PmDayHeader({ children }: { children: ReactNode }) {
   return (
-    <h3 className="sticky top-[calc(5.75rem+4px+env(safe-area-inset-top))] z-10 -mx-4 flex items-baseline gap-2 border-l-4 border-accent bg-surface px-3 py-2 text-base font-bold text-ink sm:top-[calc(3rem+3px+env(safe-area-inset-top))] lg:mx-0 lg:mb-1 lg:rounded-r-md lg:py-1.5 lg:text-sm">
+    <h3 className="xmas-cane sticky top-[calc(5.75rem+4px+env(safe-area-inset-top))] z-10 -mx-4 flex items-baseline gap-2 border-l-4 border-accent bg-surface px-3 py-2 text-base font-bold text-ink sm:top-[calc(3rem+3px+env(safe-area-inset-top))] lg:mx-0 lg:mb-1 lg:rounded-r-md lg:py-1.5 lg:text-sm">
       {children}
     </h3>
   );
