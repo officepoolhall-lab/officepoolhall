@@ -3,7 +3,7 @@
 // Final events are frozen by ingest_golf_results.
 //
 // Runs every 10 minutes from pg_cron (invoke_edge_function('poll-golf')). Service role only.
-// Deployed by the GitHub workflow (Deploy edge functions); the caller check is ../_shared/auth.ts.
+// Self-contained (no ../_shared imports) so it can be pasted into the Supabase dashboard editor.
 //
 // Which events are read each run: any under way; scheduled ones starting within 8 days; and
 // the next two scheduled ones with no tee time yet (to pick up their tee times when posted).
@@ -18,7 +18,6 @@
 // also get hole-by-hole scorecards for every rostered golfer (ESPN core API linescores), for
 // the fantasy points.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isServiceCall } from "../_shared/auth.ts";
 
 type Golfer = {
   id: string;
@@ -39,8 +38,15 @@ type State = { status: "scheduled" | "in_progress" | "final"; firstTee: string |
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-/** Only the server may run this (pg_cron): its own server key, checked in _shared/auth.ts. */
-const isServiceRole = (req: Request) => isServiceCall(req);
+/** Only the service role may run this (pg_cron); the gateway has already checked the signature. */
+function isServiceRole(req: Request) {
+  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  try {
+    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "service_role";
+  } catch {
+    return false;
+  }
+}
 
 async function fetchLeaderboard(espnId: string): Promise<string> {
   const res = await fetch(`https://www.espn.com/golf/leaderboard/_/tournamentId/${espnId}`, {
