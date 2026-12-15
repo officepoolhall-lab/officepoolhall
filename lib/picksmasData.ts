@@ -159,10 +159,10 @@ export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ gam
     // The DraftKings contests' players, salaries and tiers: estimated once (and on Reload), and
     // again whenever a contest still has no players (its league's rosters loaded later).
     const { data: dkHave } = await db.from("picksmas_dk").select("contest").eq("pool_id", pool.id);
-    const have = new Set(((dkHave ?? []) as Row[]).map((r) => r.contest as string));
-    const missing = DK_CONTESTS.some((c) => !have.has(c));
+    const dkContests = new Set(((dkHave ?? []) as Row[]).map((r) => r.contest as string));
+    const missing = DK_CONTESTS.some((c) => !dkContests.has(c));
     let dk: DkBuild | undefined;
-    if (force || !have.size || (missing && (nflMissing || Date.now() - (lastDkTry.get(pool.id) ?? 0) > 30 * 60_000))) {
+    if (force || !dkContests.size || (missing && (nflMissing || Date.now() - (lastDkTry.get(pool.id) ?? 0) > 30 * 60_000))) {
       lastDkTry.set(pool.id, Date.now());
       dk = await buildDkEstimates(pool, force);
     }
