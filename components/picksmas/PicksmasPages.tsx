@@ -13,10 +13,12 @@ import type { PoolBase } from "@/lib/pool";
 import {
   CONTEST_LABEL,
   PM_CONTESTS,
+  PM_GROUPS,
   PM_TABS,
   SINGLE_STAT_KEY,
   SINGLE_STAT_LABEL,
   contestStandings,
+  groupPoints,
   overallStandings,
   picksmasSettings,
   playerStat,
@@ -171,28 +173,48 @@ function Place({ place, final }: { place: number; final: boolean }) {
   return <span className="flex tabular-nums text-muted">{final ? <Medal place={place} className="size-6" /> : place}</span>;
 }
 
-function OverallTable({ rows, me, final }: { rows: PmOverallRow[]; me: string; final: boolean }) {
-  const grid = "grid grid-cols-[2rem_minmax(0,1fr)_repeat(3,3.25rem)_3.5rem] items-center gap-2";
+/**
+ * The overall standings, on Home and Standings: each entry's place points by contest group
+ * (Picks, All Day, Tiers, Showdown, Single Stat) and the total. A group shows "–" until one of
+ * its contests opens. Every cell stays on one line; the names shrink to fit.
+ */
+function OverallTable({ rows, me, final, limit }: { rows: PmOverallRow[]; me: string; final: boolean; limit?: number }) {
+  const grid = "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(5,2.4rem)_2.9rem] items-center gap-1.5 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(5,3.6rem)_3.75rem] sm:gap-2";
+  const shown = limit ? rows.slice(0, limit) : rows;
+  const mine = limit ? rows.find((r) => r.userId === me && rows.indexOf(r) >= limit) : undefined;
+  const line = (r: PmOverallRow) => (
+    <div key={r.userId} className={`${grid} border-b border-line px-1 py-2 text-sm sm:px-2 ${r.userId === me ? mineBg : ""}`}>
+      <Place place={r.place} final={final} />
+      <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
+      {PM_GROUPS.map((g) => {
+        const v = groupPoints(r as unknown as { byContest: Partial<Record<string, { points: number }>> }, g.contests);
+        return (
+          <span key={g.id} className={`text-right text-xs tabular-nums sm:text-sm ${v === null ? "text-faint" : "text-muted"}`}>{v === null ? "–" : fmt(v)}</span>
+        );
+      })}
+      <span className="text-right font-bold tabular-nums">{fmt(r.total)}</span>
+    </div>
+  );
   return (
     <div>
-      <div className={`${grid} ${headRow}`}>
+      <div className={`${grid} ${headRow} !px-1 sm:!px-2`}>
         <span>#</span>
         <span>Entry</span>
-        <span className="text-right">ATS</span>
-        <span className="text-right">O/U</span>
-        <span className="text-right">Stat</span>
+        {PM_GROUPS.map((g) => (
+          <span key={g.id} className="min-w-0 text-right">
+            <span className="sm:hidden">{g.short}</span>
+            <FitText min={8} className="hidden text-right sm:block">{g.label}</FitText>
+          </span>
+        ))}
         <span className="text-right">Total</span>
       </div>
-      {rows.map((r) => (
-        <div key={r.userId} className={`${grid} border-b border-line px-2 py-2 text-sm ${r.userId === me ? mineBg : ""}`}>
-          <Place place={r.place} final={final} />
-          <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
-          {CONTESTS.map((c) => (
-            <span key={c} className="text-right tabular-nums text-muted">{r.byContest[c] ? fmt(r.byContest[c]!.points) : "–"}</span>
-          ))}
-          <span className="text-right font-bold tabular-nums">{fmt(r.total)}</span>
-        </div>
-      ))}
+      {shown.map(line)}
+      {mine && (
+        <>
+          <div aria-hidden className="py-0.5 text-center text-xs leading-none text-faint">···</div>
+          {line(mine)}
+        </>
+      )}
     </div>
   );
 }
@@ -311,23 +333,6 @@ function SingleStatTable({ rows, l, statKey, me, final }: { rows: PmContestRow[]
 
 // ---------------- Home ----------------
 
-/** One entry's line in Home's standings (the same row as the other pools' Home). */
-function HomeRow({ r, me, final, pin = false, className = "" }: { r: PmOverallRow; me: boolean; final: boolean; pin?: boolean; className?: string }) {
-  return (
-    <li
-      {...(me && !pin ? { "data-fill-me": "" } : {})}
-      {...(pin ? { "data-fill-pin": "flex" } : {})}
-      className={`flex items-center gap-2.5 py-1.5 text-sm ${me ? "bg-accent/10 shadow-[inset_2px_0_0_var(--accent)]" : ""} ${className}`}
-    >
-      <span className="flex w-6 shrink-0 justify-end pl-1 text-xs tabular-nums text-muted">{final ? <Medal place={r.place} className="size-6" /> : r.place}</span>
-      <span className="min-w-0 flex-1">
-        <FitText min={10} className={`block ${me ? "font-semibold text-accent" : "font-medium"}`}>{r.name}</FitText>
-      </span>
-      <span className="w-12 shrink-0 pr-1 text-right font-bold tabular-nums">{fmt(r.total)}</span>
-    </li>
-  );
-}
-
 export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   const d = await getPicksmas(ctx);
   const l = await getPicksmasLineups(ctx, d.games);
@@ -342,7 +347,6 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   // eslint-disable-next-line react-hooks/purity -- render-time snapshot; the countdown ticks client-side
   const now = Date.now();
   const mine = ctx.isGuest ? undefined : overall.find((r) => r.userId === me);
-  const mineAt = mine ? overall.indexOf(mine) : -1;
   const myPicks = d.picks.filter((p) => p.userId === me);
   const choice = (gameId: string) => ({
     ats: myPicks.find((p) => p.gameId === gameId && p.kind === "ats")?.teamId ?? null,
@@ -454,28 +458,19 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
               </ul>
             </section>
           )}
-          <section>
-            <SectionLabel fit className="!text-sm lg:!text-base">Standings</SectionLabel>
-            {!overall.length ? (
-              <Empty>No entries yet.</Empty>
-            ) : (
-              <ul data-fill-list className="mt-2 divide-y divide-line border-y border-line">
-                {overall.map((r, i) => (
-                  <HomeRow key={r.userId} r={r} me={r.userId === me} final={final} className={i >= 10 ? "max-lg:hidden" : ""} />
-                ))}
-                {mineAt >= 3 && mine && (
-                  <>
-                    <li aria-hidden data-fill-pin="block" className={`py-1 text-center text-xs leading-none text-faint lg:hidden ${mineAt >= 10 ? "" : "max-lg:hidden"}`}>···</li>
-                    <HomeRow r={mine} me final={final} pin className={`lg:hidden ${mineAt >= 10 ? "" : "max-lg:hidden"}`} />
-                  </>
-                )}
-              </ul>
-            )}
-          </section>
         </FillColumn>
 
-        {/* The day's games, as cards like My Picks (read-only here). */}
-        <div className="order-last lg:order-none lg:pl-6">
+        {/* The overall standings (points by contest group), then the day's games as cards like
+            My Picks (read-only here). */}
+        <div className="order-last space-y-6 lg:order-none lg:pl-6">
+          <section>
+            <div className="mb-1 flex items-baseline justify-between gap-3">
+              <SectionLabel fit className="!text-sm lg:!text-base">Overall Standings</SectionLabel>
+              <Link href={`/p/${slug}/standings`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:bg-hover">All standings ›</Link>
+            </div>
+            {!overall.length ? <Empty>No entries yet.</Empty> : <OverallTable rows={overall} me={me} final={final} limit={15} />}
+            <FitText min={9} className="mt-1.5 block text-xs text-muted">Points by contest group: each contest&apos;s finish earns points (1st of {overall.length} earns {overall.length}).</FitText>
+          </section>
           {!d.games.length ? (
             <Empty>{NO_GAMES}</Empty>
           ) : (
