@@ -8,7 +8,18 @@ import type { Database } from "../database.types";
  * checking the caller is the commissioner.
  */
 export function createAdminClient() {
-  return createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  return createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceRoleKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+/**
+ * Preview deployments talk to the staging database (NEXT_PUBLIC_SUPABASE_URL is set to staging
+ * for Preview in Vercel), so they use staging's secret key, STAGING_SERVICE_ROLE_KEY (Preview
+ * only). Production, and anything without that variable, uses SUPABASE_SERVICE_ROLE_KEY.
+ */
+function serviceRoleKey(): string {
+  const staging = process.env.STAGING_SERVICE_ROLE_KEY;
+  if (process.env.VERCEL_ENV !== "production" && staging) return staging;
+  return process.env.SUPABASE_SERVICE_ROLE_KEY!;
 }
