@@ -23,7 +23,7 @@ export function Snowfall() {
           viewBox="0 0 24 24"
           width={f.size}
           height={f.size}
-          className="xmas-flake text-[#90B4D8] dark:text-white"
+          className="xmas-flake text-[#B8BEC4] dark:text-white"
           style={{
             left: `${f.left}%`,
             opacity: f.opacity,

@@ -11,7 +11,7 @@ import type { PoolKind } from "@/lib/poolType";
  * the kind of pool under it ("NFL Supercontest"). The name is always one line: it starts at
  * 30px on phones and 36px from the sm breakpoint, and shrinks to fit a long name.
  */
-export function PoolTitle({ slug, name, kind, type }: { slug: string; name: string; kind: PoolKind; type: string }) {
+export function PoolTitle({ slug, name, kind, type, festive = false }: { slug: string; name: string; kind: PoolKind; type: string; /** Picksmas: the name in red-and-green wrapping paper. */ festive?: boolean }) {
   // Home is /p/[slug] for football and basketball, /p/[slug]/golf for golf pools.
   const pathname = usePathname();
   const show = pathname === `/p/${slug}` || pathname === `/p/${slug}/golf`;
@@ -48,7 +48,7 @@ export function PoolTitle({ slug, name, kind, type }: { slug: string; name: stri
           // Before the measurement runs: an estimate from the name's length so it already fits
           // (the screen less its padding and the badge).
           style={{ fontSize: `min(var(--title-max), calc((100vw - 5.5rem) / ${Math.max(1, name.length * 0.6).toFixed(1)}))` }}
-          className="overflow-hidden whitespace-nowrap font-extrabold leading-tight tracking-[-0.03em] [--title-max:30px] sm:[--title-max:36px]"
+          className={`overflow-hidden whitespace-nowrap font-extrabold leading-tight tracking-[-0.03em] [--title-max:30px] sm:[--title-max:36px] ${festive ? "xmas-wrap" : ""}`}
         >
           {name}
         </h1>

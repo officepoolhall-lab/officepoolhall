@@ -35,15 +35,18 @@ export default async function PoolLayout({ children, modal, params }: LayoutProp
     ...((guestOf ?? []) as { name: string; slug: string }[]).map((g) => ({ name: g.name, slug: g.slug })),
   ];
 
+  // A Picksmas pool dresses for Christmas: green in place of blue, the name in wrapping paper.
+  const xmas = poolFormat(ctx.pool.settings) === "picksmas";
   return (
     // Reports the viewer as on the site while any of this pool's pages is open (Roster's green dots).
     <PoolPresence poolId={ctx.pool.id} userId={ctx.user.id}>
+      <div {...(xmas ? { "data-xmas": "" } : {})} className="contents">
       <AppHeader>
         <div className="hidden sm:block">
-          <PoolSwitcher current={{ name: ctx.pool.name, slug: ctx.pool.slug }} pools={pools} />
+          <PoolSwitcher current={{ name: ctx.pool.name, slug: ctx.pool.slug }} pools={pools} festive={xmas} />
         </div>
       </AppHeader>
-      <PoolTitle slug={slug} name={ctx.pool.name} kind={poolKind(ctx.pool.sport)} type={poolTypeLabel(ctx.pool)} />
+      <PoolTitle slug={slug} name={ctx.pool.name} kind={poolKind(ctx.pool.sport)} type={poolTypeLabel(ctx.pool)} festive={xmas} />
       <PoolNav slug={slug} sport={ctx.pool.sport} isCommissioner={ctx.isCommissioner} week={gridWeek ?? undefined} majors={(ctx.pool.settings as Record<string, unknown> | null)?.golf_format === "majors"} format={poolFormat(ctx.pool.settings)} />
       {/* Bottom padding clears the picks tracker and the home indicator (less on pages that
           fill the viewport, which have no tracker); side padding clears the notch in landscape.
@@ -81,6 +84,7 @@ export default async function PoolLayout({ children, modal, params }: LayoutProp
       {/* After a refresh with a game open: reopen its pop-up over this page. */}
       <OpenGameFromQuery slug={slug} />
       <RememberPoolPage slug={slug} />
+      </div>
     </PoolPresence>
   );
 }
