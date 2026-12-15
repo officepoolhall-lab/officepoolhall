@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { NewPoolForm } from "./NewPoolForm";
 import { RequestAccess } from "./RequestAccess";
+import { isSiteOwner } from "@/lib/siteOwner";
 
 export const metadata: Metadata = { title: "New pool" };
 
@@ -39,7 +40,7 @@ export default async function NewPoolPage({ searchParams }: PageProps<"/pools/ne
       <main className="mx-auto w-full max-w-5xl px-4 py-6">
         <PageTitle sub="You'll be the commissioner. You can tweak rules until the first week opens.">Start a pool</PageTitle>
         {/* ?type=nfl_pickem (etc.) opens with that template chosen. */}
-        <NewPoolForm defaultSeason={defaultSeason} initial={typeof type === "string" ? type : undefined} />
+        <NewPoolForm defaultSeason={defaultSeason} initial={typeof type === "string" ? type : undefined} owner={isSiteOwner(user.email)} />
       </main>
     </>
   );

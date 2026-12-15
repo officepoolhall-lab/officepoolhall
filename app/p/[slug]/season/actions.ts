@@ -9,6 +9,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { emailOf, finalizePool, nextSeasonSettings, poolResult, reopenPool, type PoolRow } from "@/lib/seasonEnd";
 import { canEmail, sendEmail } from "@/lib/mail";
 import type { Json } from "@/lib/database.types";
+import { poolFormat } from "@/lib/formats";
+import { isSiteOwner } from "@/lib/siteOwner";
 
 // End of season on Commissioner → Settings: finalize now, reopen, and "Run it back" (next
 // season's pool with the same rules, and everyone invited back).
@@ -59,6 +61,7 @@ export async function runItBack(slug: string, _: ActionState, form: FormData): P
   if (!name) return { error: "Give the new pool a name." };
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(newSlug)) return { error: "The URL name can only use lowercase letters, numbers, and dashes." };
 
+  if (poolFormat(pool.settings) === "picksmas" && !isSiteOwner(ctx.user.email)) return { error: "Picksmas pools aren't open to everyone yet." };
   const db = createAdminClient();
   const { data: already } = await db.from("pools").select("slug").eq("previous_pool_id", pool.id).maybeSingle();
   if (already) return { error: `Next season's pool already exists: /p/${already.slug}` };

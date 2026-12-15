@@ -5,7 +5,7 @@ import { ActionForm, SubmitButton } from "@/components/ActionForm";
 import { SettingsFields } from "@/components/SettingsFields";
 import { OptionCards, SettingRow, SettingsSection, settingInput } from "@/components/SettingsUI";
 import { SportIcon } from "@/components/SportIcon";
-import { LEAGUES, TEMPLATE_FORMAT, TEMPLATE_SPORT, findTemplate, isFormatTemplate, type CatalogLeague, type Template } from "@/lib/poolCatalog";
+import { ALL_LEAGUES, LEAGUES, TEMPLATE_FORMAT, TEMPLATE_SPORT, findTemplate, isFormatTemplate, type CatalogLeague, type Template } from "@/lib/poolCatalog";
 import { PRESETS, type PoolSettings, type PresetKey } from "@/lib/poolSettings";
 import { PickXRulesFields } from "@/components/pickx/PickXRulesFields";
 import { PICKX_DEFAULT } from "@/lib/pickx";
@@ -38,7 +38,8 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
  * then name it and check the rules. Each type starts from a template; every rule can still be
  * changed until the first week opens.
  */
-export function NewPoolForm({ defaultSeason, initial }: { defaultSeason: number; initial?: string }) {
+export function NewPoolForm({ defaultSeason, initial, owner = false }: { defaultSeason: number; initial?: string; /** The site owner also sees owner-only pool types (Picksmas). */ owner?: boolean }) {
+  const leagues = owner ? ALL_LEAGUES : LEAGUES;
   const start = findTemplate(initial);
   const [leagueId, setLeagueId] = useState<CatalogLeague["id"] | null>(start?.league.id ?? null);
   const [template, setTemplate] = useState<Template | null>(start?.type.template ?? null);
@@ -47,7 +48,7 @@ export function NewPoolForm({ defaultSeason, initial }: { defaultSeason: number;
   const [slugTouched, setSlugTouched] = useState(false);
   const [majorsScope, setMajorsScope] = useState("all");
 
-  const league = LEAGUES.find((l) => l.id === leagueId) ?? null;
+  const league = leagues.find((l) => l.id === leagueId) ?? null;
   const type = league?.types.find((t) => t.template === template) ?? null;
   const golf = template === "golf_tiers" || template === "golf_salary";
   const pickX = template === "ncaab_pickx";
@@ -59,7 +60,7 @@ export function NewPoolForm({ defaultSeason, initial }: { defaultSeason: number;
     <ActionForm action={createPool} className="space-y-8">
       <Step n={1} title="Choose a sport">
         <div role="radiogroup" aria-label="Sport" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {LEAGUES.map((l) => {
+          {leagues.map((l) => {
             const on = l.id === leagueId;
             const ready = l.types.filter((t) => t.template).length;
             return (

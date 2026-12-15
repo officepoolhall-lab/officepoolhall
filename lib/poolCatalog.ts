@@ -14,10 +14,11 @@ export type FormatTemplate = "nfl_survivor" | "nfl_squares" | "nfl_playoff_fanta
 export type PickXTemplate = "ncaab_pickx";
 export type Template = PresetKey | GolfTemplate | PickXTemplate | FormatTemplate;
 
-export type CatalogType = { id: string; name: string; text: string; live: boolean; template?: Template };
+export type CatalogType = { id: string; name: string; text: string; live: boolean; template?: Template; /** Only the site owner can start it, and it isn't listed anywhere public. */ ownerOnly?: boolean };
 export type CatalogLeague = { id: "nfl" | "ncaaf" | "ncaab" | "pga"; label: string; full: string; kind: PoolKind; types: CatalogType[] };
 
-export const LEAGUES: CatalogLeague[] = [
+/** Every league and type, including the owner-only ones (Start a Pool for the site owner). */
+export const ALL_LEAGUES: CatalogLeague[] = [
   {
     id: "nfl",
     label: "NFL",
@@ -31,7 +32,7 @@ export const LEAGUES: CatalogLeague[] = [
       { live: true, id: "squares", name: "Super Bowl Squares", template: "nfl_squares", text: "Claim squares on a 10-by-10 grid for the Super Bowl. The score at the end of each quarter pays a square." },
       { live: false, id: "guillotine", name: "Guillotine Fantasy", text: "A fantasy league where the lowest-scoring team is cut each week and its players go back up for grabs." },
       { live: true, id: "playoff-fantasy", name: "Playoff Fantasy", template: "nfl_playoff_fantasy", text: "Pick NFL players for the playoffs: one roster for the whole postseason, or a new lineup each round where keeping a player multiplies his points." },
-      { live: true, id: "picksmas", name: "Picksmas", template: "nfl_picksmas", text: "A one-day Christmas contest on every NFL and NBA game: pick each against the spread and the over/under. Each contest's finish earns points toward the overall title." },
+      { live: true, ownerOnly: true, id: "picksmas", name: "Picksmas", template: "nfl_picksmas", text: "A one-day Christmas contest on every NFL and NBA game: pick each against the spread and the over/under. Each contest's finish earns points toward the overall title." },
     ],
   },
   {
@@ -74,6 +75,9 @@ export const LEAGUES: CatalogLeague[] = [
   },
 ];
 
+/** What everyone sees: the landing page, the format guides and Start a Pool. Owner-only types are left out. */
+export const LEAGUES: CatalogLeague[] = ALL_LEAGUES.map((l) => ({ ...l, types: l.types.filter((t) => !t.ownerOnly) }));
+
 /** Each format template's settings.format (and the name of its rules block). */
 export const TEMPLATE_FORMAT: Record<FormatTemplate, "survivor" | "squares" | "playoff_fantasy" | "picksmas"> = {
   nfl_survivor: "survivor",
@@ -88,6 +92,6 @@ export const isFormatTemplate = (t: string | null | undefined): t is FormatTempl
 
 /** The league and type a template belongs to (for opening Start a Pool on it). */
 export function findTemplate(t: string | undefined): { league: CatalogLeague; type: CatalogType } | null {
-  for (const league of LEAGUES) for (const type of league.types) if (type.template && type.template === t) return { league, type };
+  for (const league of ALL_LEAGUES) for (const type of league.types) if (type.template && type.template === t) return { league, type };
   return null;
 }
