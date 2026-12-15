@@ -14,6 +14,24 @@ export function LogoMark({ className = "size-10" }: { className?: string }) {
   );
 }
 
+/**
+ * The logo dressed for Christmas (Picksmas pools only): the ball becomes a red ornament with a
+ * gold cap and stripe, keeping the white spot and the check mark (in green).
+ */
+export function LogoOrnament({ className = "size-10" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+      <rect x="40" y="2" width="20" height="13" rx="3" fill="#C9A227" />
+      <path d="M50 2 C44 -4 56 -4 50 2" fill="none" stroke="#C9A227" strokeWidth="3" />
+      <circle cx="50" cy="56" r="42" fill="#C62828" />
+      <path d="M10 60 Q50 76 90 60" fill="none" stroke="#F9D976" strokeWidth="5" />
+      <circle cx="44" cy="46" r="18" fill="#fff" />
+      <path d="M35 47 L41 53 L53 39" fill="none" stroke="#1E7B34" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M72 30 A28 28 0 0 1 82 46" fill="none" strokeWidth="4" strokeLinecap="round" stroke="#fff" strokeOpacity="0.4" />
+    </svg>
+  );
+}
+
 export function LogoWordmark({ className = "" }: { className?: string }) {
   return (
     <span className={`leading-none tracking-[-0.03em] text-ink ${className}`}>

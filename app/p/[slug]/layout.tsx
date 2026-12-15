@@ -41,7 +41,7 @@ export default async function PoolLayout({ children, modal, params }: LayoutProp
     // Reports the viewer as on the site while any of this pool's pages is open (Roster's green dots).
     <PoolPresence poolId={ctx.pool.id} userId={ctx.user.id}>
       <div {...(xmas ? { "data-xmas": "" } : {})} className="contents">
-      <AppHeader>
+      <AppHeader festive={xmas}>
         <div className="hidden sm:block">
           <PoolSwitcher current={{ name: ctx.pool.name, slug: ctx.pool.slug }} pools={pools} festive={xmas} />
         </div>
