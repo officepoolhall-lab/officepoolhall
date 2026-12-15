@@ -41,6 +41,8 @@ import { DK, DK_CONTESTS, isDkContest, type DkContest } from "@/lib/picksmasDk";
 import { PmTabs } from "./PmTabs";
 import { ChristmasLights } from "./ChristmasLights";
 import { Snowfall } from "./Snowfall";
+import { PmHomePanels } from "./PmHomePanels";
+import { formatInTimeZone } from "date-fns-tz";
 
 // The pages of a Picksmas pool: Home, My Picks and Standings (settings.format = "picksmas"),
 // built from the same pieces as the other pools: the page header, Pick 'Em style game cards, the bottom bar on My Picks, and Home's standings column.
@@ -247,12 +249,16 @@ function Place({ place, final }: { place: number; final: boolean }) {
  * (Picks, All Day, Tiers, Showdown, Single Stat) and the total. A group shows "–" until one of
  * its contests opens. Every cell stays on one line; the names shrink to fit.
  */
-function OverallTable({ rows, me, final, limit }: { rows: PmOverallRow[]; me: string; final: boolean; limit?: number }) {
-  const grid = "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(5,2.4rem)_2.9rem] items-center gap-1.5 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(5,3.6rem)_3.75rem] sm:gap-2";
+function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOverallRow[]; me: string; final: boolean; limit?: number; compact?: boolean }) {
+  // Compact (Home): tighter rows and the short group names at every width.
+  const grid = compact
+    ? "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(5,2.4rem)_2.9rem] items-center gap-1.5 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(5,2.75rem)_3rem]"
+    : "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(5,2.4rem)_2.9rem] items-center gap-1.5 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(5,3.6rem)_3.75rem] sm:gap-2";
+  const rowPad = compact ? "py-1.5" : "py-2";
   const shown = limit ? rows.slice(0, limit) : rows;
   const mine = limit ? rows.find((r) => r.userId === me && rows.indexOf(r) >= limit) : undefined;
   const line = (r: PmOverallRow) => (
-    <div key={r.userId} className={`${grid} border-b border-line px-1 py-2 text-sm sm:px-2 ${r.userId === me ? mineBg : ""}`}>
+    <div key={r.userId} className={`${grid} border-b border-line px-1 ${rowPad} text-sm sm:px-2 ${r.userId === me ? mineBg : ""}`}>
       <Place place={r.place} final={final} />
       <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
       {PM_GROUPS.map((g) => {
@@ -271,8 +277,8 @@ function OverallTable({ rows, me, final, limit }: { rows: PmOverallRow[]; me: st
         <span>Entry</span>
         {PM_GROUPS.map((g) => (
           <span key={g.id} className="min-w-0 text-right">
-            <span className="sm:hidden">{g.short}</span>
-            <FitText min={8} className="hidden text-right sm:block">{g.label}</FitText>
+            <span className={compact ? "" : "sm:hidden"}>{g.short}</span>
+            {!compact && <FitText min={8} className="hidden text-right sm:block">{g.label}</FitText>}
           </span>
         ))}
         <span className="text-right">Total</span>
@@ -455,13 +461,63 @@ function DkTable({ contest, rows, l, me, final }: { contest: DkContest; rows: Pm
   );
 }
 
+/** Home's Rules & Scoring: how the day works, in short. */
+function PmRules({ d, perPick, settings, tz }: { d: PicksmasData; perPick: number; settings: unknown; tz: string }) {
+  const n = d.entries.length;
+  const lockAt = d.games[0]?.lockAt;
+  const tie = d.games.find((g) => g.id === d.tiebreakGameId);
+  const stat = SINGLE_STAT_LABEL[picksmasSettings(settings).single_stat];
+  const picks = d.games.length * 2;
+  const h = "mt-4 text-xs font-bold tracking-wide text-accent uppercase first:mt-0";
+  const li = "flex gap-2 before:mt-[0.55em] before:size-1 before:shrink-0 before:rounded-full before:bg-accent before:content-['']";
+  return (
+    <section className="text-sm leading-snug">
+      <SectionLabel fit className="mb-2 !text-sm lg:!text-base">Rules &amp; Scoring</SectionLabel>
+      <h3 className={h}>The lock</h3>
+      <p className="mt-1 text-muted">
+        Everything locks when the first game starts{lockAt ? <> ({formatInTimeZone(lockAt, tz, "h:mm a")})</> : null}. Picks and lineups show for everyone then.
+      </p>
+
+      <h3 className={h}>Picks ({picks})</h3>
+      <ul className="mt-1 space-y-1 text-muted">
+        <li className={li}><span>Every game against the spread and over/under.</span></li>
+        <li className={li}><span>Correct pick: <b className="text-ink">{fmt(perPick)} pts</b>. Push: <b className="text-ink">{fmt(perPick / 2)}</b>. A missed pick earns nothing.</span></li>
+        <li className={li}><span>A postponed or cancelled game is no action.</span></li>
+      </ul>
+
+      <h3 className={h}>DraftKings contests (8)</h3>
+      <ul className="mt-1 space-y-1 text-muted">
+        <li className={li}><span><b className="text-ink">All Day</b> (NFL, NBA): $50,000 cap, players from 2+ games.</span></li>
+        <li className={li}><span><b className="text-ink">Tiers</b> (NFL, NBA): one player from each tier.</span></li>
+        <li className={li}><span><b className="text-ink">Showdowns</b> (GB–CHI, LAR–SEA, PHI–LAL): Captain + 5; Captain costs and scores 1.5×.</span></li>
+        <li className={li}><span><b className="text-ink">Single Stat</b>: 3 NBA players, total {stat.toLowerCase()}.</span></li>
+        <li className={li}><span>Each finish earns points: 1st of {n || "N"} earns {n || "N"}, down to 1 for last. Ties split them.</span></li>
+      </ul>
+
+      <h3 className={h}>DraftKings scoring</h3>
+      <p className="mt-1 text-muted">
+        <b className="text-ink">NBA:</b> point 1, 3-pointer +0.5, rebound 1.25, assist 1.5, steal 2, block 2, turnover −0.5, double-double +1.5, triple-double +3.
+      </p>
+      <p className="mt-1 text-muted">
+        <b className="text-ink">NFL:</b> pass yd 0.04, pass TD 4, INT −1, rush/rec yd 0.1, TD 6, catch 1, fumble lost −1; 300 pass / 100 rush / 100 rec yds +3. DST: sack 1, takeaway 2, TD 6, points allowed 10 to −4.
+      </p>
+
+      <h3 className={h}>Winning</h3>
+      <ul className="mt-1 space-y-1 text-muted">
+        <li className={li}><span>Most total points wins. Picks and the 8 contests offer about the same points.</span></li>
+        <li className={li}><span>Tiebreaker: closest to the total points{tie ? <> in {tie.away.short} at {tie.home.short}</> : " in the last game"}.</span></li>
+      </ul>
+    </section>
+  );
+}
+
 // ---------------- Home ----------------
 
 export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   const d = await getPicksmas(ctx);
   const l = await getPicksmasLineups(ctx, d.games);
   const tz = tzOf(ctx);
-  const { overall } = standings(d, l, ctx.pool.settings);
+  const { overall, perPick } = standings(d, l, ctx.pool.settings);
   const status = myStatus(d, l, ctx.entryUserId);
   const firstOpen = PM_CONTESTS.find((c) => status[c.id] === false);
   // Contests taking entries now, and how many of them the viewer has finished.
@@ -568,14 +624,19 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
         </FillColumn>
 
         {/* The overall standings (points by contest group). The games themselves are on My Picks. */}
-        <div className="order-last space-y-6 lg:order-none lg:pl-6">
-          <section>
-            <div className="mb-1 flex items-baseline justify-between gap-3">
-              <SectionLabel fit className="!text-sm lg:!text-base">Overall Standings</SectionLabel>
-              <Link href={`/p/${slug}/standings`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:bg-hover">All standings ›</Link>
-            </div>
-            {!overall.length ? <Empty>No entries yet.</Empty> : <OverallTable rows={overall} me={me} final={final} limit={15} />}
-          </section>
+        <div className="order-last lg:order-none lg:pl-6">
+          <PmHomePanels
+            standings={
+              <section>
+                <div className="mb-1 flex items-baseline justify-between gap-3">
+                  <SectionLabel fit className="!text-sm lg:!text-base">Overall Standings</SectionLabel>
+                  <Link href={`/p/${slug}/standings`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:bg-hover">All standings ›</Link>
+                </div>
+                {!overall.length ? <Empty>No entries yet.</Empty> : <OverallTable rows={overall} me={me} final={final} limit={15} compact />}
+              </section>
+            }
+            rules={<PmRules d={d} perPick={perPick} settings={ctx.pool.settings} tz={tz} />}
+          />
         </div>
       </div>
     </div>
