@@ -6,6 +6,8 @@ import { getPoolBase, requirePoolCommissioner } from "@/lib/pool";
 import { syncPicksmas } from "@/lib/picksmasData";
 import { clearPicksmasTestData, seedPicksmasTestData } from "@/lib/picksmasDemo";
 import { isSiteOwner } from "@/lib/siteOwner";
+import { getPlayerLog, type PmPlayerLog } from "@/lib/picksmasLog";
+import { getTeamLog, type PmTeamLog } from "@/lib/picksmasTeamLog";
 
 // Picksmas: saving picks and the tiebreaker, and the commissioner's line and reload tools.
 // The database functions check membership, the lock and the teams again.
@@ -83,6 +85,22 @@ export async function savePicksmasDkLineup(slug: string, contest: string, player
   if (error) return { error: error.code === "P0001" ? error.message : message(error) };
   refresh(slug);
   return {};
+}
+
+/** A player's season and recent games, for the player card (anyone who can see the pool). */
+export async function picksmasPlayerLog(slug: string, key: string, position: string | null): Promise<PmPlayerLog> {
+  await getPoolBase(slug);
+  const [league, espnId] = key.split(":");
+  if ((league !== "nba" && league !== "nfl") || !espnId) return { season: null, games: [] };
+  return getPlayerLog(league, espnId, position);
+}
+
+/** A team's last 10 games against the spread and the total, for the team card on Spread & Total. */
+export async function picksmasTeamLog(slug: string, teamId: string): Promise<PmTeamLog | null> {
+  const ctx = await getPoolBase(slug);
+  const { data } = await (ctx.supabase as unknown as { from: (t: string) => any }).from("teams").select("sport, espn_id").eq("id", teamId).maybeSingle(); // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (!data?.espn_id || (data.sport !== "nba" && data.sport !== "nfl")) return null;
+  return getTeamLog(data.sport, String(data.espn_id));
 }
 
 /** Commissioner: load the day's games, ESPN's lines and the player lists now. */

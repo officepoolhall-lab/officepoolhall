@@ -221,3 +221,90 @@ export function randomLineup(meta: DkMeta, pool: DkPlayer[]): string[] {
   }
   return new Array(meta.slots.length).fill("");
 }
+
+// ---------- Game logs ----------
+
+/**
+ * One game-log row as named stats: ESPN lists stat names ("fieldGoalsMade-fieldGoalsAttempted")
+ * beside display values ("9-17"); a paired name splits into both counts.
+ */
+export function expandLog(names: string[], values: string[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  names.forEach((name, i) => {
+    const raw = String(values[i] ?? "");
+    const ks = name.split("-");
+    const vs = raw.split("-");
+    ks.forEach((k, j) => {
+      const n = Number(String(vs[ks.length > 1 ? j : 0] ?? "").replace(/[+,]/g, ""));
+      // The first of a repeated name wins (an NFL log can list "fumbles" twice).
+      if (Number.isFinite(n) && !(k in out)) out[k] = n;
+    });
+  });
+  return out;
+}
+
+/** DraftKings points for one game-log row (named stats, from expandLog). */
+export function logPoints(league: PicksmasLeague, s: Record<string, number>): number {
+  const v = (...ks: string[]) => {
+    for (const k of ks) if (s[k] !== undefined) return s[k]!;
+    return 0;
+  };
+  if (league === "nba") {
+    return dkNbaPoints({ PTS: v("points"), "3PT": v("threePointFieldGoalsMade"), REB: v("totalRebounds", "rebounds"), AST: v("assists"), STL: v("steals"), BLK: v("blocks"), TO: v("turnovers") });
+  }
+  const passYds = v("passingYards");
+  const rushYds = v("rushingYards");
+  const recYds = v("receivingYards");
+  const pts =
+    passYds * 0.04 +
+    v("passingTouchdowns") * 4 -
+    v("interceptions") +
+    rushYds * 0.1 +
+    v("rushingTouchdowns") * 6 +
+    v("receptions") +
+    recYds * 0.1 +
+    v("receivingTouchdowns") * 6 -
+    v("fumblesLost") +
+    (passYds >= 300 ? 3 : 0) +
+    (rushYds >= 100 ? 3 : 0) +
+    (recYds >= 100 ? 3 : 0) +
+    v("fieldGoalsMade") * 3.5 +
+    v("extraPointsMade");
+  return Math.round(pts * 100) / 100;
+}
+
+/** A short stat line for one game: "28 PTS · 9 REB · 6 AST" or "245 YDS · 2 TD · 1 INT". */
+export function logLine(league: PicksmasLeague, position: string | null, s: Record<string, number>): string {
+  const parts: string[] = [];
+  const add = (v: number | undefined, label: string) => {
+    if (v) parts.push(`${v} ${label}`);
+  };
+  if (league === "nba") {
+    add(s.points ?? 0, "PTS");
+    add(s.totalRebounds ?? s.rebounds, "REB");
+    add(s.assists, "AST");
+    add(s.threePointFieldGoalsMade, "3PM");
+    add(s.steals, "STL");
+    add(s.blocks, "BLK");
+    add(s.turnovers, "TO");
+    return parts.join(" · ") || "0 PTS";
+  }
+  const pos = (position ?? "").toUpperCase();
+  if (pos === "QB") {
+    if (s.passingAttempts !== undefined) parts.push(`${s.completions ?? 0}/${s.passingAttempts} ${s.passingYards ?? 0} YDS`);
+    add(s.passingTouchdowns, "TD");
+    add(s.interceptions, "INT");
+    add(s.rushingYards, "RUSH YDS");
+    add(s.rushingTouchdowns, "RUSH TD");
+  } else if (pos === "PK" || pos === "K") {
+    if (s.fieldGoalsMade !== undefined) parts.push(`${s.fieldGoalsMade}/${s.fieldGoalsAttempted ?? s.fieldGoalAttempts ?? 0} FG`);
+    add(s.extraPointsMade, "XP");
+  } else {
+    if (s.rushingAttempts) parts.push(`${s.rushingAttempts}-${s.rushingYards ?? 0} RUSH`);
+    if (s.receptions !== undefined && (s.receptions || s.receivingTargets)) parts.push(`${s.receptions}-${s.receivingYards ?? 0} REC`);
+    const td = (s.rushingTouchdowns ?? 0) + (s.receivingTouchdowns ?? 0);
+    add(td, "TD");
+  }
+  add(s.fumblesLost, "FUM");
+  return parts.join(" · ") || "No stats";
+}
