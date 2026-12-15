@@ -294,13 +294,33 @@ export function placePoints(places: number[]): number[] {
 export type PmOverallRow = { userId: string; name: string; total: number; byContest: Partial<Record<PmContest, { place: number; points: number }>>; place: number };
 
 /** Overall: each contest's place points added up; the tiebreaker settles level totals. */
-export function overallStandings(contests: Partial<Record<PmContest, PmContestRow[]>>, entries: PmEntry[], games: PmGame[], tiebreakGameId: string | null): PmOverallRow[] {
+/**
+ * Points for each correct spread or total pick, a whole number, set so that the picks and the
+ * other contests offer about the same points: every pick right is worth about as much as winning
+ * every other contest (each 1st place earns N with N entries). 16 picks, 8 other contests and
+ * 12 entries: 8 × 12 / 16 = 6 a pick; 13 entries: 6.5, rounded to 7. A push earns exactly half.
+ */
+export function pickValue(entries: number, picks: number, otherContests: number): number {
+  if (entries < 1 || picks < 1) return 1;
+  return Math.max(1, Math.round((otherContests * entries) / picks));
+}
+/** A push: exactly half a correct pick (7 → 3.5). */
+export const pushPoints = (perPick: number) => perPick / 2;
+
+export function overallStandings(
+  contests: Partial<Record<PmContest, PmContestRow[]>>,
+  entries: PmEntry[],
+  games: PmGame[],
+  tiebreakGameId: string | null,
+  /** Spread and total picks earn this much each (wins, half for pushes) instead of place points. */
+  perPick?: number,
+): PmOverallRow[] {
   const total = tiebreakTotal(games, tiebreakGameId);
   const rows = new Map<string, PmOverallRow & { tie: number }>(
     entries.map((e) => [e.userId, { userId: e.userId, name: e.name, total: 0, byContest: {}, place: 0, tie: tieDistance(e, total) }]),
   );
   for (const [key, list] of Object.entries(contests) as [PmContest, PmContestRow[]][]) {
-    const pts = placePoints(list.map((r) => r.place));
+    const pts = perPick !== undefined && (key === "ats" || key === "ou") ? list.map((r) => r.wins * perPick + r.pushes * pushPoints(perPick)) : placePoints(list.map((r) => r.place));
     list.forEach((r, i) => {
       const row = rows.get(r.userId);
       if (!row) return;
