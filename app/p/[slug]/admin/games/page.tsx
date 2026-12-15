@@ -9,7 +9,7 @@ import { poolFormat } from "@/lib/formats";
 import { pmLocked, spreadLabel } from "@/lib/picksmas";
 import { getPicksmas } from "@/lib/picksmasData";
 import { requireCommissioner } from "@/lib/pool";
-import { addPicksmasTestData, reloadPicksmas, removePicksmasTestData, savePicksmasLine } from "../../picksmas/actions";
+import { addPicksmasTestData, reloadPicksmas, removePicksmasGameAction, removePicksmasTestData, savePicksmasLine } from "../../picksmas/actions";
 import { isSiteOwner } from "@/lib/siteOwner";
 
 export const metadata: Metadata = { title: "Games" };
@@ -72,6 +72,31 @@ export default async function PicksmasGamesAdminPage({ params }: PageProps<"/p/[
           </ul>
         )}
       </SettingsSection>
+      {d.games.length > 1 && !d.games.some((g) => pmLocked(g)) && (
+        <SettingsSection
+          title="Remove a game"
+          description="Takes a game out of the pool for good: its spread and over/under picks are deleted, and its players leave every lineup and contest. The pool then locks at the first remaining game."
+        >
+          {/* Deletes picks: confirmed first. */}
+          <ActionForm action={removePicksmasGameAction.bind(null, slug)} className="flex flex-wrap items-center gap-3 py-2">
+            <select name="game_id" required defaultValue="" aria-label="Game to remove" className={`${settingInput} w-64`}>
+              <option value="" disabled>
+                Choose a game
+              </option>
+              {d.games.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.league.toUpperCase()} · {g.away.short} at {g.home.short} · {formatInTimeZone(g.startAt, tz, "h:mm a")}
+                </option>
+              ))}
+            </select>
+            <label className="flex items-center gap-2 text-sm whitespace-nowrap text-muted">
+              <input type="checkbox" name="confirm" required className="size-4 accent-[var(--accent)]" />
+              Delete its picks and lineup spots
+            </label>
+            <SubmitButton kind="secondary" pending="Removing…">Remove game</SubmitButton>
+          </ActionForm>
+        </SettingsSection>
+      )}
       {isSiteOwner(ctx.user.email) && (
         <SettingsSection
           title="Test data"

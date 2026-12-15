@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/ActionForm";
 import { getPoolBase, requirePoolCommissioner } from "@/lib/pool";
-import { syncPicksmas } from "@/lib/picksmasData";
+import { removePicksmasGame, syncPicksmas } from "@/lib/picksmasData";
 import { clearPicksmasTestData, seedPicksmasTestData } from "@/lib/picksmasDemo";
 import { isSiteOwner } from "@/lib/siteOwner";
 import { getPlayerLog, type PmPlayerLog } from "@/lib/picksmasLog";
@@ -85,6 +85,18 @@ export async function savePicksmasDkLineup(slug: string, contest: string, player
   if (error) return { error: error.code === "P0001" ? error.message : message(error) };
   refresh(slug);
   return {};
+}
+
+/** Commissioner: take a game out of the pool, with its picks and its players' lineup spots (confirmed first). */
+export async function removePicksmasGameAction(slug: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const ctx = await requirePoolCommissioner(slug);
+  const gameId = String(form.get("game_id") ?? "");
+  if (!gameId) return { error: "Choose a game." };
+  if (form.get("confirm") !== "on") return { error: "Tick the box to confirm." };
+  const r = await removePicksmasGame(ctx.pool, gameId);
+  if (r.error) return { error: r.error };
+  refresh(slug);
+  return { ok: `Removed ${r.label} from the pool.` };
 }
 
 /** A player's season and recent games, for the player card (anyone who can see the pool). */

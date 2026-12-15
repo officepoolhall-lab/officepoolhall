@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { getActiveMembers } from "./bench";
 import type { PoolBase } from "./pool";
-import { parseEspnSpread, picksmasSettings, PICKSMAS_LEAGUES, type PicksmasLeague, type PmEntry, type PmGame, type PmLineup, type PmPick, type PmPlayer, type PmStats } from "./picksmas";
+import { parseEspnSpread, picksmasSettings, pmLocked, PICKSMAS_LEAGUES, type PicksmasLeague, type PmEntry, type PmGame, type PmLineup, type PmPick, type PmPlayer, type PmStats } from "./picksmas";
 import { DK, DK_CONTESTS, DK_NFL_SCORING, NFL_SKILL, eligibleSlots, estimateSalary, estimateTiers, isDkContest, type DkContest } from "./picksmasDk";
 import { applyExtras, defLine, defPoints, nameKey, playerLines, playerPoints, pointsAgainstDefense, scoringExtras, type BoxTeam } from "./playoffFantasy";
 import { getGameSummary } from "./gameSummary";
@@ -118,7 +118,8 @@ export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ gam
     const espnIds = days.flatMap(([, d]) => d.games.map((g) => String(g.espn_id)));
     if (!espnIds.length) return { games: 0, error: "ESPN lists no NFL or NBA games on Christmas Day yet." };
     const { data: rows } = await db.from("games").select("id, espn_id, start_at, status").in("espn_id", espnIds);
-    const games = ((rows ?? []) as Row[]).sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
+    // A game the commissioner removed stays out.
+    const games = ((rows ?? []) as Row[]).filter((g) => !s.removed.includes(g.id)).sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
 
     const { data: existing } = await db.from("picksmas_games").select("game_id, line_source").eq("pool_id", pool.id);
     const have = new Map(((existing ?? []) as Row[]).map((r) => [r.game_id as string, r.line_source as string]));
@@ -215,6 +216,7 @@ export async function getPicksmas(ctx: PoolBase): Promise<PicksmasData> {
     id: r.game.id,
     league: r.game.sport as PicksmasLeague,
     startAt: r.game.start_at,
+    lockAt: r.game.start_at,
     status: r.game.status,
     home: team(r.game.home, r.game.home_score),
     away: team(r.game.away, r.game.away_score),
@@ -224,6 +226,9 @@ export async function getPicksmas(ctx: PoolBase): Promise<PicksmasData> {
     tv: r.game.tv_network ?? null,
   }));
   games.sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+  // The whole pool locks at its first game (a postponed or cancelled game doesn't count).
+  const first = games.find((g) => g.status !== "postponed" && g.status !== "cancelled") ?? games[0];
+  for (const g of games) g.lockAt = first?.startAt ?? g.startAt;
   const ties = new Map(((tieRows ?? []) as Row[]).map((r) => [r.user_id as string, r.tiebreak as number | null]));
   const entries: PmEntry[] = members.data.map((m) => ({ userId: m.user_id, name: m.profile.display_name, tiebreak: ties.get(m.user_id) ?? null }));
   return {
@@ -421,12 +426,10 @@ export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promis
     const key = `${r.league}:${r.espn_id}`;
     players.set(key, { key, league: r.league, espnId: r.espn_id, name: r.name, position: r.position, teamId: r.team_id, teamAbbr: abbr.get(r.team_id) ?? "", gameId: r.game_id, headshot: r.headshot, status: r.status, fppg: r.fppg === null || r.fppg === undefined ? null : Number(r.fppg) });
   }
-  const startOf = new Map(games.map((g) => [g.id, g]));
+  // Every lineup shows once the pool locks (its first game starts).
   const now = Date.now();
-  const lockedPlayer = (k: string) => {
-    const g = startOf.get(players.get(k)?.gameId ?? "");
-    return Boolean(g && (Date.parse(g.startAt) <= now || g.status !== "scheduled"));
-  };
+  const poolLocked = games.some((g) => pmLocked(g, now));
+  const lockedPlayer = (k: string) => poolLocked && players.has(k);
   const lineups: PmLineup[] = ((lineupRows ?? []) as Row[]).map((r) => {
     const own = r.user_id === ctx.entryUserId;
     const list: string[] = r.players ?? [];
@@ -605,4 +608,58 @@ export async function buildDkEstimates(pool: PoolLike, force = false): Promise<D
   await db.from("picksmas_dk").delete().eq("pool_id", pool.id).eq("source", "estimate");
   for (let i = 0; i < out.length; i += 500) await db.from("picksmas_dk").insert(out.slice(i, i + 500));
   return { players: players.length, withAverages: players.filter((p) => p.fppg !== null).length, contests };
+}
+
+/**
+ * Take a game out of the pool (commissioner): it stays out of ESPN's sync, and its picks, its
+ * players, their DraftKings salaries and their spots in lineups go with it. A new tiebreaker
+ * game (the day's last) is chosen if it was the tiebreaker. Not once the pool has locked.
+ */
+export async function removePicksmasGame(pool: PoolLike, gameId: string): Promise<{ error?: string; label?: string }> {
+  const db = admin();
+  const { data: row } = await db
+    .from("picksmas_games")
+    .select("game:games!inner ( id, start_at, status, home:teams!games_home_team_id_fkey ( short_name ), away:teams!games_away_team_id_fkey ( short_name ) )")
+    .eq("pool_id", pool.id)
+    .eq("game_id", gameId)
+    .maybeSingle();
+  if (!row) return { error: "That game isn't in this pool." };
+  const { data: locked } = await db.rpc("picksmas_locked", { p_pool_id: pool.id });
+  if (locked) return { error: "The pool has locked; games can't be removed now." };
+
+  // Its players: out of every lineup, the DraftKings lists and the pool.
+  const { data: playerRows } = await db.from("picksmas_players").select("league, espn_id").eq("pool_id", pool.id).eq("game_id", gameId);
+  const keys = new Set(((playerRows ?? []) as Row[]).map((p) => `${p.league}:${p.espn_id}`));
+  if (keys.size) {
+    const { data: lineups } = await db.from("picksmas_lineups").select("user_id, contest, players, captain").eq("pool_id", pool.id);
+    for (const l of (lineups ?? []) as Row[]) {
+      const list: string[] = l.players ?? [];
+      if (!list.some((k) => keys.has(k))) continue;
+      const players = isDkContest(l.contest) ? list.map((k) => (keys.has(k) ? "" : k)) : list.filter((k) => !keys.has(k));
+      await db
+        .from("picksmas_lineups")
+        .update({ players, captain: l.captain && keys.has(l.captain) ? null : l.captain, updated_at: new Date().toISOString() })
+        .eq("pool_id", pool.id)
+        .eq("user_id", l.user_id)
+        .eq("contest", l.contest);
+    }
+    const list = [...keys];
+    for (let i = 0; i < list.length; i += 200) await db.from("picksmas_dk").delete().eq("pool_id", pool.id).in("player_key", list.slice(i, i + 200));
+    await db.from("picksmas_players").delete().eq("pool_id", pool.id).eq("game_id", gameId);
+  }
+  await db.from("picksmas_picks").delete().eq("pool_id", pool.id).eq("game_id", gameId);
+  await db.from("picksmas_games").delete().eq("pool_id", pool.id).eq("game_id", gameId);
+
+  // Remember it (so the sync leaves it out), and pick a new tiebreaker if needed.
+  const { data: p } = await db.from("pools").select("settings").eq("id", pool.id).maybeSingle();
+  const settings = (p?.settings ?? {}) as Row;
+  const block = { ...(settings.picksmas ?? {}) } as Row;
+  block.removed = [...new Set([...(Array.isArray(block.removed) ? block.removed : []), gameId])];
+  if (block.tiebreak_game_id === gameId) {
+    const { data: rest } = await db.from("picksmas_games").select("game_id, game:games!inner ( start_at )").eq("pool_id", pool.id);
+    const last = ((rest ?? []) as Row[]).sort((a, b) => Date.parse(b.game.start_at) - Date.parse(a.game.start_at))[0];
+    block.tiebreak_game_id = last?.game_id ?? null;
+  }
+  await db.from("pools").update({ settings: { ...settings, picksmas: block } }).eq("id", pool.id);
+  return { label: `${row.game.away.short_name} at ${row.game.home.short_name}` };
 }

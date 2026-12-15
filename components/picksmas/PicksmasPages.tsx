@@ -60,7 +60,17 @@ function standings(d: PicksmasData, l: PicksmasLineups, settings: unknown) {
   } as Record<PmContest, PmContestRow[]>;
   // A DraftKings contest counts once its players are loaded.
   for (const c of DK_CONTESTS) if (l.dk.get(c)?.size) contests[c] = dkStandings(c, l.lineups, l.players, l.stats, d.entries, d.games, d.tiebreakGameId);
-  return { contests, overall: overallStandings(contests, d.entries, d.games, d.tiebreakGameId) };
+  // A contest earns place points once one of its games is under way; before that everyone is
+  // tied, and a tie would hand every entry the same average points in every contest.
+  const begun = (g: PmGame) => g.status === "in_progress" || g.status === "final";
+  const scoring = Object.fromEntries(
+    (Object.keys(contests) as PmContest[]).filter((c) => {
+      const meta = isDkContest(c) ? DK[c] : null;
+      const league = c === "nba_single" ? "nba" : meta?.league;
+      return d.games.some((g) => begun(g) && (!league || g.league === league) && (!meta?.teams || meta.teams.includes(g.home.abbr.toUpperCase())));
+    }).map((c) => [c, contests[c]]),
+  ) as Partial<Record<PmContest, PmContestRow[]>>;
+  return { contests, overall: overallStandings(scoring, d.entries, d.games, d.tiebreakGameId) };
 }
 
 /** Which of the 10 contests the viewer has finished (null: not open yet). */
@@ -119,7 +129,7 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestPa
       <AutoRefresh active={d.games.some(live)} seconds={60} />
       <Snowfall />
       <ChristmasLights className="-mt-2 mb-2" />
-      <PoolPageHeader title="My Picks" sub="10 contests · each game and player locks at its start" now={now} timezone={tz} />
+      <PoolPageHeader title="My Picks" sub={`${PM_CONTESTS.length} contests · everything locks at the first game`} now={now} timezone={tz} />
       <SyncNotice ctx={ctx} d={d} />
       <PmTabs base={`/p/${slug}/picks`} tabs={tabLinks(status)} active={tab} />
       {!d.games.length ? (
@@ -127,7 +137,7 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestPa
       ) : tab === "single" ? (
         <>
           <p className="mb-4 text-sm text-muted">
-            Pick any 3 NBA players from at least 2 teams. Your score is their total {SINGLE_STAT_LABEL[picksmasSettings(ctx.pool.settings).single_stat].toLowerCase()}. Each player locks at his game&apos;s tip.
+            Pick any 3 NBA players from at least 2 teams. Your score is their total {SINGLE_STAT_LABEL[picksmasSettings(ctx.pool.settings).single_stat].toLowerCase()}. Lineups lock when the first game starts.
           </p>
           <PmSingleStat
             slug={slug}
@@ -205,7 +215,7 @@ function DkTab({ ctx, slug, tab, contestParam, d, l, status, tz, readOnly }: { c
           tabs={ids.map((c) => ({ id: c, label: DK[c].kind === "showdown" ? DK[c].short : DK[c].label, done: status[c] === true }))}
         />
       )}
-      <p className="mb-1 text-sm text-muted">{DK_RULES[meta.kind]} Each player locks at his game&apos;s start.</p>
+      <p className="mb-1 text-sm text-muted">{DK_RULES[meta.kind]} Lineups lock when the first game starts.</p>
       {l.dkSource !== "dk" && (
         <p className="mb-4 text-xs text-muted">{meta.kind === "tiers" ? "Tiers" : "Salaries"} are estimated from season averages until DraftKings posts its Christmas Day files; they may change before then.</p>
       )}
@@ -495,10 +505,10 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                     </div>
                   )}
                   <div>
-                    <FitText min={9} className="text-xs text-muted">{open.length ? "Next Lock" : "Games Left"}</FitText>
+                    <FitText min={9} className="text-xs text-muted">{open.length ? "Picks Lock" : "Games Left"}</FitText>
                     <FitText min={18} className={stat}>
                       {open.length ? (
-                        <Countdown to={open[0]!.startAt} done="locked" />
+                        <Countdown to={open[0]!.lockAt} done="locked" />
                       ) : (
                         <>
                           {d.games.filter((g) => g.status !== "final").length}
@@ -510,7 +520,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                 </div>
                 {open.length > 0 && (
                   <FitText min={9} className="mt-1 block text-xs text-muted">
-                    {open[0]!.away.short} at {open[0]!.home.short} · {formatInTimeZone(open[0]!.startAt, tz, "h:mm a")}
+                    First game: {open[0]!.away.short} at {open[0]!.home.short} · {formatInTimeZone(open[0]!.lockAt, tz, "h:mm a")}
                   </FitText>
                 )}
                 {open.length > 0 && !ctx.isGuest && firstOpen && (
@@ -546,8 +556,8 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                           {st === true ? <CheckIcon className="size-4 text-win" /> : st === null ? <LockIcon className="size-3.5 text-faint" /> : <span className="block size-3 rounded-full border-2 border-faint" />}
                         </span>
                         <FitText min={10} className={`min-w-0 flex-1 ${st === null ? "text-muted" : "font-medium"}`}>{c.label}</FitText>
-                        <span className={`shrink-0 text-xs whitespace-nowrap ${st === true ? "text-win" : st === null ? "text-faint" : "font-semibold text-accent"}`}>
-                          {st === true ? "Done" : st === null ? "Opens soon" : "To do"}
+                        <span className={`shrink-0 text-xs whitespace-nowrap ${st === true ? "text-win" : st === null ? "text-faint" : "font-semibold text-loss"}`}>
+                          {st === true ? "Done" : st === null ? "Opens soon" : "To Do"}
                         </span>
                       </Link>
                     </li>

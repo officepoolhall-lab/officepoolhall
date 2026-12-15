@@ -19,9 +19,11 @@ export type PicksmasSettings = {
   tiebreak_game_id: string | null;
   /** How finishing places become points: "entries" = N for 1st down to 1 for last. */
   place_points: "entries";
+  /** Games the commissioner took out of the pool (game ids); ESPN's sync leaves them out. */
+  removed: string[];
 };
 
-export const PICKSMAS_DEFAULT: PicksmasSettings = { date: "2026-12-25", single_stat: "points", tiebreak_game_id: null, place_points: "entries" };
+export const PICKSMAS_DEFAULT: PicksmasSettings = { date: "2026-12-25", single_stat: "points", tiebreak_game_id: null, place_points: "entries", removed: [] };
 
 export function picksmasSettings(settings: unknown): PicksmasSettings {
   const b = block(settings, "picksmas");
@@ -30,6 +32,7 @@ export function picksmasSettings(settings: unknown): PicksmasSettings {
     single_stat: b.single_stat === "rebounds" ? "rebounds" : "points",
     tiebreak_game_id: typeof b.tiebreak_game_id === "string" ? b.tiebreak_game_id : null,
     place_points: "entries",
+    removed: Array.isArray(b.removed) ? b.removed.filter((x: unknown): x is string => typeof x === "string") : [],
   };
 }
 
@@ -37,6 +40,8 @@ export type PmGame = {
   id: string;
   league: PicksmasLeague;
   startAt: string;
+  /** When the whole pool locks: the first game's start (every pick and lineup locks then). */
+  lockAt: string;
   status: "scheduled" | "in_progress" | "final" | "postponed" | "cancelled";
   home: { id: string; name: string; short: string; abbr: string; logo: string | null; score: number | null };
   away: { id: string; name: string; short: string; abbr: string; logo: string | null; score: number | null };
@@ -50,7 +55,8 @@ export type PmGame = {
 export type PmPick = { userId: string; gameId: string; kind: "ats" | "ou"; teamId: string | null; side: "over" | "under" | null };
 
 /** A game whose picks are locked: started, or off the schedule. */
-export const pmLocked = (g: PmGame, now = Date.now()) => Date.parse(g.startAt) <= now || g.status !== "scheduled";
+/** Locked: the pool's first game has started (the whole pool locks then), or this game is under way. */
+export const pmLocked = (g: PmGame, now = Date.now()) => Date.parse(g.lockAt) <= now || g.status !== "scheduled";
 /** Graded: final, or postponed/cancelled (every pick on it is void). */
 const decided = (g: PmGame) => g.status === "final" || g.status === "postponed" || g.status === "cancelled";
 const live = (g: PmGame) => g.status === "in_progress" || g.status === "final";
