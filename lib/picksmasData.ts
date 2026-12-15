@@ -17,6 +17,8 @@ import { getGameSummary } from "./gameSummary";
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports";
 const PATH: Record<PicksmasLeague, string> = { nfl: "football/nfl", nba: "basketball/nba" };
 const REFRESH_MS = 60_000;
+/** When each pool last tried to fill missing DraftKings contests (so a contest ESPN can't fill isn't retried on every visit). */
+const lastDkTry = new Map<string, number>();
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 /* eslint-disable @typescript-eslint/no-explicit-any -- the Picksmas tables aren't in the generated types yet */
@@ -145,14 +147,25 @@ export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ gam
     // Rosters (and injury news) every few hours, not on every score refresh.
     const { data: newest } = await db.from("picksmas_players").select("updated_at").eq("pool_id", pool.id).order("updated_at", { ascending: false }).limit(1);
     const lastLoad = newest?.[0]?.updated_at ? Date.parse(newest[0].updated_at) : 0;
+    // A league with no players yet loads now, whatever the 3-hour wait says.
+    const { count: nflCount } = await db.from("picksmas_players").select("espn_id", { count: "exact", head: true }).eq("pool_id", pool.id).eq("league", "nfl");
+    const nflMissing = !nflCount;
     if (force || Date.now() - lastLoad > 3 * 3_600_000) {
       await loadPlayers(pool.id, "nba");
       await loadPlayers(pool.id, "nfl");
+    } else if (nflMissing) {
+      await loadPlayers(pool.id, "nfl");
     }
-    // The DraftKings contests' players, salaries and tiers: estimated once (and on Reload).
-    const { count } = await db.from("picksmas_dk").select("player_key", { count: "exact", head: true }).eq("pool_id", pool.id);
+    // The DraftKings contests' players, salaries and tiers: estimated once (and on Reload), and
+    // again whenever a contest still has no players (its league's rosters loaded later).
+    const { data: dkHave } = await db.from("picksmas_dk").select("contest").eq("pool_id", pool.id);
+    const dkContests = new Set(((dkHave ?? []) as Row[]).map((r) => r.contest as string));
+    const missing = DK_CONTESTS.some((c) => !dkContests.has(c));
     let dk: DkBuild | undefined;
-    if (force || !count) dk = await buildDkEstimates(pool, force);
+    if (force || !dkContests.size || (missing && (nflMissing || Date.now() - (lastDkTry.get(pool.id) ?? 0) > 30 * 60_000))) {
+      lastDkTry.set(pool.id, Date.now());
+      dk = await buildDkEstimates(pool, force);
+    }
     return { games: games.length, dk };
   } catch (e) {
     return { games: 0, error: e instanceof Error ? e.message : String(e) };
