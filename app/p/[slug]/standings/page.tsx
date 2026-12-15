@@ -19,7 +19,7 @@ export default async function StandingsPage({ params, searchParams }: PageProps<
   const format = poolFormat(ctx.pool.settings);
   if (format === "survivor") return <SurvivorStandingsPage ctx={ctx} slug={slug} />;
   if (format === "playoff_fantasy") return <PfStandingsPage ctx={ctx} slug={slug} />;
-  if (format === "picksmas") return <PmStandingsPage ctx={ctx} slug={slug} />;
+  if (format === "picksmas") return <PmStandingsPage ctx={ctx} slug={slug} tab={typeof query.c === "string" ? query.c : undefined} />;
   // A Squares pool's winners are on its board.
   if (format === "squares") redirect(`/p/${slug}`);
   return <StandingsView ctx={ctx} slug={slug} query={query} />;

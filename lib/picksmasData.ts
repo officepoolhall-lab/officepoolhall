@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { getActiveMembers } from "./bench";
 import type { PoolBase } from "./pool";
-import { parseEspnSpread, picksmasSettings, PICKSMAS_LEAGUES, type PicksmasLeague, type PmEntry, type PmGame, type PmPick } from "./picksmas";
+import { parseEspnSpread, picksmasSettings, PICKSMAS_LEAGUES, type PicksmasLeague, type PmEntry, type PmGame, type PmLineup, type PmPick, type PmPlayer, type PmStats } from "./picksmas";
 
 // Picksmas data: the day's NFL and NBA games from ESPN, their lines, and everyone's picks.
 //
@@ -98,7 +98,7 @@ type PoolLike = { id: string; season: number; settings: unknown };
  * (a commissioner's lines are kept). The first load adds every game to the pool, in start order,
  * and makes the last game the tiebreaker.
  */
-export async function syncPicksmas(pool: PoolLike): Promise<{ games: number; error?: string }> {
+export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ games: number; error?: string }> {
   const s = picksmasSettings(pool.settings);
   const db = admin();
   try {
@@ -139,6 +139,10 @@ export async function syncPicksmas(pool: PoolLike): Promise<{ games: number; err
         .update({ settings: { ...settings, picksmas: { ...(settings.picksmas as object), tiebreak_game_id: last.id } } as never })
         .eq("id", pool.id);
     }
+    // Rosters (and injury news) every few hours, not on every score refresh.
+    const { data: newest } = await db.from("picksmas_players").select("updated_at").eq("pool_id", pool.id).order("updated_at", { ascending: false }).limit(1);
+    const lastLoad = newest?.[0]?.updated_at ? Date.parse(newest[0].updated_at) : 0;
+    if (force || Date.now() - lastLoad > 3 * 3_600_000) await loadPlayers(pool.id, "nba");
     return { games: games.length };
   } catch (e) {
     return { games: 0, error: e instanceof Error ? e.message : String(e) };
@@ -206,4 +210,171 @@ export async function getPicksmas(ctx: PoolBase): Promise<PicksmasData> {
     tiebreakGameId: picksmasSettings(poolRow?.settings ?? ctx.pool.settings).tiebreak_game_id,
     syncError: sync?.error ?? null,
   };
+}
+
+// ---------- Players and box scores ----------
+
+/**
+ * A league's players for the pool's games, from ESPN's team rosters: name, position, headshot
+ * and injury status. Run with every sync, so injury news reaches the player list.
+ */
+export async function loadPlayers(poolId: string, league: PicksmasLeague): Promise<number> {
+  const db = admin();
+  const { data } = await db
+    .from("picksmas_games")
+    .select("game:games!inner ( id, sport, status, home:teams!games_home_team_id_fkey ( id, espn_id, abbreviation ), away:teams!games_away_team_id_fkey ( id, espn_id, abbreviation ) )")
+    .eq("pool_id", poolId);
+  const games = ((data ?? []) as Row[]).map((r) => r.game).filter((g) => g.sport === league);
+  const rows: Row[] = [];
+  await Promise.all(
+    games.flatMap((g) =>
+      [g.home, g.away].map(async (t: Row) => {
+        if (!t?.espn_id) return;
+        try {
+          const res = await fetch(`${ESPN}/${PATH[league]}/teams/${t.espn_id}/roster`, {
+            headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; OfficePoolHall/1.0)" },
+            cache: "no-store",
+            signal: AbortSignal.timeout(8000),
+          });
+          if (!res.ok) return;
+          const body = (await res.json()) as Row;
+          // NBA rosters are one list; NFL rosters come grouped (offense, defense, special teams).
+          const list: Row[] = ((body.athletes ?? []) as Row[]).flatMap((a) => (Array.isArray(a.items) ? a.items : [a]));
+          for (const a of list) {
+            if (!a?.id) continue;
+            rows.push({
+              pool_id: poolId,
+              league,
+              espn_id: String(a.id),
+              name: a.displayName ?? a.fullName ?? "Unknown",
+              position: a.position?.abbreviation ?? null,
+              team_id: t.id,
+              game_id: g.id,
+              headshot: a.headshot?.href ?? null,
+              status: a.injuries?.[0]?.status ?? null,
+              updated_at: new Date().toISOString(),
+            });
+          }
+        } catch {
+          // One roster failing leaves the others; the next sync tries again.
+        }
+      }),
+    ),
+  );
+  if (rows.length) await db.from("picksmas_players").upsert(rows, { onConflict: "pool_id,league,espn_id" });
+  return rows.length;
+}
+
+/** One game's box score from ESPN: each player's stats by column ("PTS", "REB", ...). */
+async function fetchBox(league: PicksmasLeague, espnGameId: string): Promise<Map<string, Record<string, number>>> {
+  const res = await fetch(`${ESPN}/${PATH[league]}/summary?event=${espnGameId}`, {
+    headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; OfficePoolHall/1.0)" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`ESPN ${res.status} for box score ${espnGameId}`);
+  const body = (await res.json()) as Row;
+  const out = new Map<string, Record<string, number>>();
+  for (const team of (body.boxscore?.players ?? []) as Row[]) {
+    for (const group of (team.statistics ?? []) as Row[]) {
+      const labels: string[] = group.labels ?? group.names ?? [];
+      for (const a of (group.athletes ?? []) as Row[]) {
+        const id = a.athlete?.id;
+        if (!id || a.didNotPlay) continue;
+        const line: Record<string, number> = { ...(out.get(String(id)) ?? {}) };
+        (a.stats ?? []).forEach((v: string, i: number) => {
+          const label = labels[i];
+          if (!label) return;
+          // "10-20" (made-attempted) keeps the made count; "+5" and "34" are plain numbers.
+          const n = Number(String(v).split("-")[0]?.replace("+", ""));
+          if (Number.isFinite(n)) line[label] = n;
+        });
+        out.set(String(id), line);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Box scores for the pool's started games, cached in picksmas_stats: a live game's at most once
+ * a minute, a final game's once more after it ends, then never again.
+ */
+async function freshenStats(poolId: string): Promise<void> {
+  const db = admin();
+  const { data } = await db
+    .from("picksmas_games")
+    .select("game:games!inner ( id, sport, espn_id, status, updated_at )")
+    .eq("pool_id", poolId);
+  const games = ((data ?? []) as Row[]).map((r) => r.game).filter((g) => (g.status === "in_progress" || g.status === "final") && g.espn_id);
+  if (!games.length) return;
+  const { data: seen } = await db.from("picksmas_stats").select("game_id, updated_at").in("game_id", games.map((g) => g.id));
+  const last = new Map<string, number>();
+  for (const r of (seen ?? []) as Row[]) last.set(r.game_id, Math.max(last.get(r.game_id) ?? 0, Date.parse(r.updated_at)));
+  const now = Date.now();
+  await Promise.all(
+    games.map(async (g) => {
+      const at = last.get(g.id);
+      const due = at === undefined || (g.status === "in_progress" ? now - at > REFRESH_MS : at < Date.parse(g.updated_at));
+      if (!due) return;
+      try {
+        const box = await fetchBox(g.sport, g.espn_id);
+        const rows = [...box.entries()].map(([espnId, stats]) => ({ game_id: g.id, espn_id: espnId, stats, updated_at: new Date().toISOString() }));
+        if (rows.length) await db.from("picksmas_stats").upsert(rows, { onConflict: "game_id,espn_id" });
+      } catch {
+        // ESPN down: the last box score stands until the next visit.
+      }
+    }),
+  );
+}
+
+export type PicksmasLineups = {
+  players: Map<string, PmPlayer>;
+  /** Every entry's lineups, with other entries' players shown only once each one's game has started. */
+  lineups: PmLineup[];
+  stats: PmStats;
+};
+
+/** The player pool, everyone's lineups (as the viewer may see them) and the box scores. */
+export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promise<PicksmasLineups> {
+  await freshenStats(ctx.pool.id);
+  const db = admin();
+  const [{ data: playerRows }, { data: lineupRows }, { data: statRows }] = await Promise.all([
+    db.from("picksmas_players").select("league, espn_id, name, position, team_id, game_id, headshot, status").eq("pool_id", ctx.pool.id),
+    db.from("picksmas_lineups").select("user_id, contest, players, captain").eq("pool_id", ctx.pool.id),
+    db.from("picksmas_stats").select("game_id, espn_id, stats").in("game_id", games.map((g) => g.id)),
+  ]);
+  const abbr = new Map<string, string>();
+  for (const g of games) {
+    abbr.set(g.home.id, g.home.abbr);
+    abbr.set(g.away.id, g.away.abbr);
+  }
+  const players = new Map<string, PmPlayer>();
+  for (const r of (playerRows ?? []) as Row[]) {
+    const key = `${r.league}:${r.espn_id}`;
+    players.set(key, { key, league: r.league, espnId: r.espn_id, name: r.name, position: r.position, teamId: r.team_id, teamAbbr: abbr.get(r.team_id) ?? "", gameId: r.game_id, headshot: r.headshot, status: r.status });
+  }
+  const startOf = new Map(games.map((g) => [g.id, g]));
+  const now = Date.now();
+  const lockedPlayer = (k: string) => {
+    const g = startOf.get(players.get(k)?.gameId ?? "");
+    return Boolean(g && (Date.parse(g.startAt) <= now || g.status !== "scheduled"));
+  };
+  const lineups: PmLineup[] = ((lineupRows ?? []) as Row[]).map((r) => {
+    const own = r.user_id === ctx.entryUserId;
+    const list: string[] = r.players ?? [];
+    return {
+      userId: r.user_id,
+      contest: r.contest,
+      // Someone else's player shows once he's locked; until then he's hidden, even from the commissioner.
+      players: own ? list : list.filter(lockedPlayer),
+      captain: own || (r.captain && lockedPlayer(r.captain)) ? r.captain : null,
+    };
+  });
+  const stats: PmStats = new Map();
+  for (const r of (statRows ?? []) as Row[]) {
+    if (!stats.has(r.game_id)) stats.set(r.game_id, new Map());
+    stats.get(r.game_id)!.set(r.espn_id, r.stats ?? {});
+  }
+  return { players, lineups, stats };
 }

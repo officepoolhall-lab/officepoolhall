@@ -1,0 +1,211 @@
+"use client";
+
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { FitText } from "@/components/FitText";
+import { LockIcon, TeamLogo, chipClass } from "@/components/ui";
+import { timeOnly } from "@/lib/format";
+import type { PmGame, PmPlayer } from "@/lib/picksmas";
+import { savePicksmasLineup } from "@/app/p/[slug]/picksmas/actions";
+
+// NBA Single Stat on My Picks: your 3 players across the top, the player list below (filter by
+// game, search by name). A tap adds or drops a player and saves at once; a player locks at his
+// game's tip. The rule (3 players from at least 2 teams) is checked again by the database.
+
+type P = PmPlayer & { stat: number };
+
+const injuryShort = (s: string | null) => (!s ? null : /out/i.test(s) ? "Out" : /doubt/i.test(s) ? "D" : /quest/i.test(s) ? "Q" : /day/i.test(s) ? "DTD" : s);
+
+export function PmSingleStat({
+  slug,
+  games,
+  players,
+  initial,
+  statLabel,
+  timezone,
+  readOnly,
+}: {
+  slug: string;
+  games: PmGame[];
+  players: P[];
+  initial: string[];
+  statLabel: string;
+  timezone: string;
+  readOnly: boolean;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const [lineup, setLineup] = useState<string[]>(initial);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [saving, start] = useTransition();
+  const [game, setGame] = useState<string>("all");
+  const [q, setQ] = useState("");
+
+  const byKey = useMemo(() => new Map(players.map((p) => [p.key, p])), [players]);
+  const gameOf = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
+  const locked = (p: P | undefined) => {
+    const g = p && gameOf.get(p.gameId);
+    return Boolean(g && (Date.parse(g.startAt) <= now || g.status !== "scheduled"));
+  };
+
+  const save = (next: string[]) => {
+    const before = lineup;
+    setLineup(next);
+    setNotice(null);
+    start(async () => {
+      const r = await savePicksmasLineup(slug, "nba_single", next);
+      if (r.error) {
+        setLineup(before);
+        setNotice(r.error);
+      }
+    });
+  };
+  const toggle = (p: P) => {
+    if (readOnly || locked(p)) return;
+    if (lineup.includes(p.key)) return save(lineup.filter((k) => k !== p.key));
+    if (lineup.length >= 3) return setNotice("Your lineup is full. Drop a player first.");
+    save([...lineup, p.key]);
+  };
+
+  const list = players
+    .filter((p) => (game === "all" || p.gameId === game) && (!q || p.name.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => Date.parse(gameOf.get(a.gameId)?.startAt ?? "") - Date.parse(gameOf.get(b.gameId)?.startAt ?? "") || a.teamAbbr.localeCompare(b.teamAbbr) || a.name.localeCompare(b.name));
+  const total = lineup.reduce((n: number, k: string) => n + (byKey.get(k)?.stat ?? 0), 0);
+
+  return (
+    <>
+      {/* Your lineup: three slots. */}
+      <section className="mb-5">
+        <div className="mb-2 flex items-baseline justify-between gap-3">
+          <h2 className="text-xs font-semibold tracking-wide text-accent uppercase">My Lineup</h2>
+          <span className="text-sm text-muted tabular-nums">
+            {statLabel}: <span className="font-bold text-ink">{total}</span>
+          </span>
+        </div>
+        <ul className="grid gap-2 sm:grid-cols-3">
+          {[0, 1, 2].map((i) => {
+            const p = byKey.get(lineup[i] ?? "");
+            const g = p && gameOf.get(p.gameId);
+            return (
+              <li key={i} className={`flex min-h-14 items-center gap-2.5 rounded-[10px] px-3 py-2 ${p ? "bg-accent/10 ring-1 ring-accent" : "border border-dashed border-line"}`}>
+                {p ? (
+                  <>
+                    <PlayerFace p={p} />
+                    <span className="min-w-0 flex-1">
+                      <FitText min={10} className="block text-[15px] leading-tight font-semibold text-ink">{p.name}</FitText>
+                      <FitText min={9} className="block text-xs text-muted">
+                        {p.teamAbbr}{p.position ? ` · ${p.position}` : ""}{g ? ` · ${g.status === "final" ? "Final" : g.status === "in_progress" ? "Live" : timeOnly(g.startAt, timezone)}` : ""}
+                      </FitText>
+                    </span>
+                    <span className="text-right text-[15px] font-bold tabular-nums">{p.stat}</span>
+                    {locked(p) ? (
+                      <LockIcon className="size-3.5 text-muted" />
+                    ) : (
+                      !readOnly && (
+                        <button type="button" onClick={() => toggle(p)} aria-label={`Drop ${p.name}`} className="-mr-1 grid size-7 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-hover hover:text-ink">
+                          ×
+                        </button>
+                      )
+                    )}
+                  </>
+                ) : (
+                  <span className="text-sm text-muted">Player {i + 1}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {/* The player list. */}
+      {!readOnly && (
+        <section>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <div className="-mx-4 flex overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+              <div className="flex w-max gap-1">
+                <button type="button" onClick={() => setGame("all")} className={`${chipClass(game === "all", "", "xs")} shrink-0`}>All games</button>
+                {games.map((g) => (
+                  <button key={g.id} type="button" onClick={() => setGame(g.id)} className={`${chipClass(game === g.id, "", "xs")} shrink-0 whitespace-nowrap`}>
+                    {g.away.abbr} @ {g.home.abbr}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search players"
+              aria-label="Search players"
+              className="h-8 w-full rounded-lg border border-line bg-bg px-3 text-sm outline-none focus:border-accent sm:ml-auto sm:w-56"
+            />
+          </div>
+          {!players.length ? (
+            <p className="py-10 text-center text-sm text-muted">The player list loads from ESPN with the games. Check back soon.</p>
+          ) : (
+            <ul className="divide-y divide-line border-y border-line lg:grid lg:grid-cols-2 lg:gap-x-6 lg:divide-y-0 xl:grid-cols-3">
+              {list.map((p) => {
+                const on = lineup.includes(p.key);
+                const lock = locked(p);
+                const inj = injuryShort(p.status);
+                const g = gameOf.get(p.gameId);
+                return (
+                  <li key={p.key} className="lg:border-b lg:border-line">
+                    <button
+                      type="button"
+                      onClick={() => toggle(p)}
+                      disabled={lock}
+                      aria-pressed={on}
+                      className={`flex w-full cursor-pointer items-center gap-2.5 px-1 py-1.5 text-left transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 ${on ? "bg-accent/10" : ""}`}
+                    >
+                      <PlayerFace p={p} />
+                      <span className="min-w-0 flex-1">
+                        <FitText min={10} className={`block text-sm leading-tight font-semibold ${on ? "text-accent" : "text-ink"}`}>{p.name}</FitText>
+                        <FitText min={9} className="block text-xs text-muted">
+                          {p.teamAbbr}{p.position ? ` · ${p.position}` : ""}{g ? ` · ${g.away.abbr} @ ${g.home.abbr} ${g.status === "scheduled" ? timeOnly(g.startAt, timezone) : g.status === "final" ? "Final" : "Live"}` : ""}
+                        </FitText>
+                      </span>
+                      {inj && <span className="shrink-0 rounded bg-loss/15 px-1.5 py-px text-[10px] font-bold text-loss">{inj}</span>}
+                      {lock ? (
+                        <LockIcon className="size-3.5 shrink-0 text-muted" />
+                      ) : (
+                        <span className={`grid size-7 shrink-0 place-items-center rounded-full text-base font-semibold ${on ? "bg-accent text-white" : "bg-surface text-accent"}`}>{on ? "✓" : "+"}</span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+      <div className="h-16" />
+
+      <div data-bottom-bar className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <div className="mx-auto max-w-5xl py-2.5 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] lg:max-w-none">
+          {notice && <p className="mb-1.5 text-sm text-loss" role="alert">{notice}</p>}
+          <div className="flex items-center gap-3">
+            <p className="min-w-0 flex-1 text-sm text-muted tabular-nums">
+              {readOnly ? "View only" : lineup.length >= 3 ? "Lineup set · 3 players from at least 2 teams" : <><span className="font-semibold text-ink">{3 - lineup.length}</span> player{3 - lineup.length === 1 ? "" : "s"} left</>}
+            </p>
+            <span className="shrink-0 text-right text-[15px] font-semibold tabular-nums">
+              {lineup.length}/3
+              <span role="status" aria-live="polite" className="ml-2 text-xs font-normal text-muted">{saving ? "Saving…" : ""}</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function PlayerFace({ p }: { p: PmPlayer }) {
+  return p.headshot ? (
+    // eslint-disable-next-line @next/next/no-img-element -- ESPN headshots, small and many
+    <img src={p.headshot} alt="" width={32} height={32} loading="lazy" className="size-8 shrink-0 rounded-full bg-surface object-cover" />
+  ) : (
+    <TeamLogo abbr={p.teamAbbr} className="size-8" />
+  );
+}

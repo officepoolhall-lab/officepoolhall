@@ -34,7 +34,10 @@ export async function saveFormatSettings(slug: string, _: ActionState, form: For
   if (!Number.isFinite(fee) || fee < 0) return { error: "The entry fee must be 0 or more." };
   // Picksmas: just the name and fee here; its games and lines are on Commissioner → Games.
   if (format === "picksmas") {
-    const { error } = await ctx.supabase.from("pools").update({ name, entry_fee: fee }).eq("id", ctx.pool.id);
+    const current = (ctx.pool.settings as Record<string, unknown> | null) ?? {};
+    const stat = form.get("single_stat") === "rebounds" ? "rebounds" : "points";
+    const settings = { ...current, picksmas: { ...((current.picksmas as object) ?? {}), single_stat: stat } };
+    const { error } = await ctx.supabase.from("pools").update({ name, entry_fee: fee, settings: settings as never }).eq("id", ctx.pool.id);
     if (error) return { error: error.message };
     refresh(slug);
     return { ok: "Settings saved." };

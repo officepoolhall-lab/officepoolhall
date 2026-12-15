@@ -12,18 +12,21 @@ export const PICKSMAS_LEAGUES: PicksmasLeague[] = ["nfl", "nba"];
 export type PicksmasSettings = {
   /** The day's date, YYYY-MM-DD (Eastern). Christmas by default. */
   date: string;
+  /** NBA Single Stat counts this stat (DraftKings offers Points and Rebounds). */
+  single_stat: "points" | "rebounds";
   /** The game whose total points break ties (default: the day's last game). */
   tiebreak_game_id: string | null;
   /** How finishing places become points: "entries" = N for 1st down to 1 for last. */
   place_points: "entries";
 };
 
-export const PICKSMAS_DEFAULT: PicksmasSettings = { date: "2026-12-25", tiebreak_game_id: null, place_points: "entries" };
+export const PICKSMAS_DEFAULT: PicksmasSettings = { date: "2026-12-25", single_stat: "points", tiebreak_game_id: null, place_points: "entries" };
 
 export function picksmasSettings(settings: unknown): PicksmasSettings {
   const b = block(settings, "picksmas");
   return {
     date: typeof b.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : PICKSMAS_DEFAULT.date,
+    single_stat: b.single_stat === "rebounds" ? "rebounds" : "points",
     tiebreak_game_id: typeof b.tiebreak_game_id === "string" ? b.tiebreak_game_id : null,
     place_points: "entries",
   };
@@ -78,8 +81,92 @@ export function pickResult(g: PmGame, p: PmPick | undefined): { result: PmResult
 /** Points for a result: a win 1, a push 0.5. */
 export const resultPoints = (r: PmResult) => (r === "win" ? 1 : r === "push" ? 0.5 : 0);
 
-export type PmContest = "ats" | "ou";
-export const CONTEST_LABEL: Record<PmContest, string> = { ats: "Against the spread", ou: "Over/under" };
+/** Every contest that has a leaderboard; the overall standings add their place points. */
+export type PmContest = "ats" | "ou" | "nba_single";
+export const CONTEST_LABEL: Record<PmContest, string> = { ats: "Against the spread", ou: "Over/under", nba_single: "NBA Single Stat" };
+
+/**
+ * The contests on My Picks' tabs, in order. `open`: it takes entries now (the DraftKings
+ * contests open once their files are loaded).
+ */
+export type PmTab = "picks" | "salary" | "tiers" | "showdown" | "single";
+export const PM_TABS: { id: PmTab; label: string; short: string; contests: string[]; open: boolean }[] = [
+  { id: "picks", label: "Spread & Total", short: "Picks", contests: ["ats", "ou"], open: true },
+  { id: "salary", label: "Salary Cap", short: "Salary", contests: ["nfl_classic", "nba_classic"], open: false },
+  { id: "tiers", label: "Tiers", short: "Tiers", contests: ["nfl_tiers", "nba_tiers"], open: false },
+  { id: "showdown", label: "Showdowns", short: "Showdown", contests: ["sd_gb_chi", "sd_lar_sea", "sd_phi_lal"], open: false },
+  { id: "single", label: "Single Stat", short: "Single", contests: ["nba_single"], open: true },
+];
+
+/** All 10 contests, for Home's checklist: the tab each lives on. */
+export const PM_CONTESTS: { id: string; label: string; tab: PmTab }[] = [
+  { id: "ats", label: "Against the spread", tab: "picks" },
+  { id: "ou", label: "Over/under", tab: "picks" },
+  { id: "nfl_classic", label: "NFL Salary Cap", tab: "salary" },
+  { id: "nba_classic", label: "NBA Salary Cap", tab: "salary" },
+  { id: "nfl_tiers", label: "NFL Tiers", tab: "tiers" },
+  { id: "nba_tiers", label: "NBA Tiers", tab: "tiers" },
+  { id: "sd_gb_chi", label: "Showdown: Packers at Bears", tab: "showdown" },
+  { id: "sd_lar_sea", label: "Showdown: Rams at Seahawks", tab: "showdown" },
+  { id: "sd_phi_lal", label: "Showdown: 76ers at Lakers", tab: "showdown" },
+  { id: "nba_single", label: "NBA Single Stat", tab: "single" },
+];
+
+// ---------- Lineup contests ----------
+
+export type PmPlayer = {
+  key: string; // "nba:3112335"
+  league: PicksmasLeague;
+  espnId: string;
+  name: string;
+  position: string | null;
+  teamId: string;
+  teamAbbr: string;
+  gameId: string;
+  headshot: string | null;
+  status: string | null;
+};
+export type PmLineup = { userId: string; contest: string; players: string[]; captain: string | null };
+/** ESPN box-score lines by game, then player ESPN id: {"PTS": 31, "REB": 9, ...}. */
+export type PmStats = Map<string, Map<string, Record<string, number>>>;
+
+/** The ESPN box-score column each Single Stat counts. */
+export const SINGLE_STAT_KEY: Record<PicksmasSettings["single_stat"], string> = { points: "PTS", rebounds: "REB" };
+export const SINGLE_STAT_LABEL: Record<PicksmasSettings["single_stat"], string> = { points: "Points", rebounds: "Rebounds" };
+
+/** A player's count of one stat (0 until his game starts, or if he didn't play). */
+export function playerStat(stats: PmStats, p: PmPlayer, key: string): number {
+  return stats.get(p.gameId)?.get(p.espnId)?.[key] ?? 0;
+}
+
+/** Single Stat standings: the lineup's total of the stat, then the tiebreaker; level entries share a place. */
+export function singleStatStandings(lineups: PmLineup[], players: Map<string, PmPlayer>, stats: PmStats, statKey: string, entries: PmEntry[], games: PmGame[], tiebreakGameId: string | null): PmContestRow[] {
+  const total = tiebreakTotal(games, tiebreakGameId);
+  const byUser = new Map(lineups.filter((l) => l.contest === "nba_single").map((l) => [l.userId, l]));
+  const rows = entries.map((e) => {
+    const l = byUser.get(e.userId);
+    let points = 0;
+    for (const k of l?.players ?? []) {
+      const p = players.get(k);
+      if (p) points += playerStat(stats, p, statKey);
+    }
+    return { userId: e.userId, name: e.name, points, wins: 0, losses: 0, pushes: 0, place: 0, tie: tieDistance(e, total) };
+  });
+  rows.sort((a, b) => b.points - a.points || a.tie - b.tie || a.name.localeCompare(b.name));
+  rows.forEach((r, i) => {
+    const prev = rows[i - 1];
+    r.place = prev && prev.points === r.points && prev.tie === r.tie ? prev.place : i + 1;
+  });
+  return rows.map(({ tie: _tie, ...r }) => r); // eslint-disable-line @typescript-eslint/no-unused-vars
+}
+
+/** Single Stat's rule: 3 players from at least 2 teams. The problem, or null. */
+export function singleStatError(keys: string[], players: Map<string, PmPlayer>): string | null {
+  if (keys.length !== 3) return "Pick 3 players.";
+  const teams = new Set(keys.map((k) => players.get(k)?.teamId));
+  if (teams.size < 2) return "Your 3 players must come from at least 2 teams.";
+  return null;
+}
 
 export type PmEntry = { userId: string; name: string; tiebreak: number | null };
 export type PmContestRow = { userId: string; name: string; points: number; wins: number; losses: number; pushes: number; place: number };
@@ -97,7 +184,7 @@ const tieDistance = (e: PmEntry, total: number | null) => (total === null ? 0 : 
  * One contest's standings: points (live games count as they stand), then the tiebreaker once its
  * game is final. Entries level on both share a place.
  */
-export function contestStandings(contest: PmContest, games: PmGame[], picks: PmPick[], entries: PmEntry[], tiebreakGameId: string | null): PmContestRow[] {
+export function contestStandings(contest: "ats" | "ou", games: PmGame[], picks: PmPick[], entries: PmEntry[], tiebreakGameId: string | null): PmContestRow[] {
   const total = tiebreakTotal(games, tiebreakGameId);
   const byUser = new Map<string, Map<string, PmPick>>();
   for (const p of picks) {

@@ -27,14 +27,14 @@ export const metadata: Metadata = { title: "My Picks" };
 
 export default async function PicksPage({ params, searchParams }: PageProps<"/p/[slug]/picks">) {
   const { slug } = await params;
-  const { for: forParam, week: weekParam } = await searchParams;
+  const { for: forParam, week: weekParam, c: contestParam } = await searchParams;
   const ctx = await getPoolContext(slug);
   if (isPickX(ctx.pool.settings)) return <PickXPicksPage ctx={ctx} slug={slug} forUserId={typeof forParam === "string" ? forParam : undefined} />;
   const format = poolFormat(ctx.pool.settings);
   if (format === "survivor") return <SurvivorPicksPage ctx={ctx} slug={slug} forUserId={typeof forParam === "string" ? forParam : undefined} weekParam={typeof weekParam === "string" ? weekParam : undefined} />;
   if (format === "playoff_fantasy")
     return <PfPicksPage ctx={ctx} slug={slug} forUserId={typeof forParam === "string" ? forParam : undefined} round={typeof weekParam === "string" && /^\d$/.test(weekParam) ? Number(weekParam) : undefined} />;
-  if (format === "picksmas") return <PmPicksPage ctx={ctx} slug={slug} />;
+  if (format === "picksmas") return <PmPicksPage ctx={ctx} slug={slug} tab={typeof contestParam === "string" ? contestParam : undefined} />;
   // Squares are taken on the board itself.
   if (format === "squares") redirect(`/p/${slug}`);
   const [slates, current, upcoming] = await Promise.all([getPublishedSlates(ctx), getCurrentSlate(ctx), getUpcomingSlate(ctx)]);
