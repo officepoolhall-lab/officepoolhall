@@ -269,7 +269,7 @@ export function pfRules(s: PfSettings): string[] {
     ...(bonuses.length ? [`Yardage bonuses: ${bonuses.join(", ")}.`] : []),
     `Kickers: ${pts(sc.fg)} for a field goal under 40 yards, ${pts(sc.fg_40)} from 40-49, ${pts(sc.fg_50)} from 50 or more, ${pts(sc.xp)} per extra point.`,
     `Defense: ${pts(sc.def_sack)} per sack, ${pts(sc.def_int)} per interception, ${pts(sc.def_fum_rec)} per fumble recovered, ${pts(sc.def_td)} per touchdown, ${pts(sc.def_safety)} per safety${
-      sc.def_points_allowed ? ", and points allowed (10 for a shutout down to -4 for 35 or more)" : "; points allowed don't count"
+      sc.def_points_allowed ? ", and points allowed (10 for a shutout down to -4 for 35 or more; return and defensive touchdowns and safeties scored against the team don't count)" : "; points allowed don't count"
     }.`,
   ];
 }
@@ -419,10 +419,27 @@ export type ScoringExtras = {
   twoPoint: { teamId: string; names: string[] }[];
   /** The team credited with each safety (its defense scores). */
   safeties: string[];
+  /**
+   * Points a team scored without its offense: return and defensive touchdowns (with the try after)
+   * and safeties. They don't count against the other team's defense in points allowed.
+   */
+  nonOffense: { teamId: string; points: number }[];
 };
 
+/** A touchdown its defense or special teams scored: interception, fumble, kick or punt returns, blocked kicks. */
+const RETURN_TD = /\b(interception|fumble|kickoff|kick|punt|blocked punt|blocked field goal|blocked fg|missed field goal|missed fg)\s+return\b|fumble recovery \(opponent\)/i;
+
+/** Points from the try after a touchdown, read from the play's words: a made kick 1, a good two-point try 2. */
+export function tryPoints(text: string): number {
+  const two = text.match(/\(([^()]*two-point[^()]*)\)/i);
+  if (two) return /fail|no good|incomplete|unsuccessful/i.test(two[1]) ? 0 : 2;
+  const kick = text.match(/\(([^()]*\bkick\b[^()]*)\)/i);
+  if (kick) return /miss|block|no good|fail/i.test(kick[1]) ? 0 : 1;
+  return 0;
+}
+
 export function scoringExtras(plays: ScoringPlay[]): ScoringExtras {
-  const out: ScoringExtras = { fieldGoals: [], twoPoint: [], safeties: [] };
+  const out: ScoringExtras = { fieldGoals: [], twoPoint: [], safeties: [], nonOffense: [] };
   for (const p of plays) {
     const fg = p.text.match(/^(.*?)\s+(\d{1,2})\s*(?:yd|yds|yard|yards)\.?\s+field goal/i);
     if (fg && !/missed|no good|blocked/i.test(p.text)) out.fieldGoals.push({ teamId: p.teamId, kicker: fg[1].trim(), yards: Number(fg[2]) });
@@ -434,9 +451,24 @@ export function scoringExtras(plays: ScoringPlay[]): ScoringExtras {
       if (pass) out.twoPoint.push({ teamId: p.teamId, names: [pass[1].trim(), pass[2].trim()] });
       else if (run) out.twoPoint.push({ teamId: p.teamId, names: [run[1].trim()] });
     }
-    if (/safety/i.test(p.type) || /^safety\b/i.test(p.text.trim())) out.safeties.push(p.teamId);
+    if (/safety/i.test(p.type) || /^safety\b/i.test(p.text.trim())) {
+      out.safeties.push(p.teamId);
+      out.nonOffense.push({ teamId: p.teamId, points: 2 });
+    } else if (RETURN_TD.test(p.text) || (/touchdown/i.test(p.type) && /return|defensive|blocked/i.test(p.type))) {
+      out.nonOffense.push({ teamId: p.teamId, points: 6 + tryPoints(p.text) });
+    }
   }
   return out;
+}
+
+/**
+ * Points allowed by a defense: the other team's score less what that team scored without its
+ * offense (return and defensive touchdowns, safeties), so a pick-six thrown by your offense
+ * doesn't count against your defense. Never below 0.
+ */
+export function pointsAgainstDefense(opponentScore: number, opponentId: string | undefined, extras: ScoringExtras): number {
+  const off = extras.nonOffense.filter((x) => x.teamId === opponentId).reduce((a, x) => a + x.points, 0);
+  return Math.max(0, opponentScore - off);
 }
 
 /** A name with case, punctuation and "Jr."/"III" dropped, so "A.J. Brown" and "AJ Brown" match. */

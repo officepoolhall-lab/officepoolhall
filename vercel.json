@@ -19,6 +19,10 @@
     {
       "path": "/api/ops/health",
       "schedule": "7 13 * * *"
+    },
+    {
+      "path": "/api/ops/export",
+      "schedule": "23 13 * * 1"
     }
   ]
 }

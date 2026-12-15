@@ -12,6 +12,7 @@ import {
   defPoints,
   nameKey,
   pfSettings,
+  pointsAgainstDefense,
   playerLines,
   playerPoints,
   scoringExtras,
@@ -235,7 +236,8 @@ export async function getPfPoints(season: number, sc: PfScoring, players: PfPlay
         const oppSide = sum.home?.id === box.teamId ? sum.away : sum.home;
         const oppScore = Number(oppSide?.score ?? g.teams.find((t) => t.espnId !== box.teamId)?.score ?? 0) || 0;
         const safeties = extras.safeties.filter((t) => t === box.teamId).length;
-        const def = defLine(box, opponent, oppScore, safeties);
+        // Only points scored against the defense: the opponent's return/defensive scores are left out.
+        const def = defLine(box, opponent, pointsAgainstDefense(oppScore, opponent?.teamId, extras), safeties);
         add(defId(box.teamId), g.round, defPoints(def, sc));
         keep(defId(box.teamId), g.round, def);
       }
