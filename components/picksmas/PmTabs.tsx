@@ -14,7 +14,7 @@ export function PmTabs({ base, tabs, active, param = "c" }: { base: string; tabs
         {tabs.map((t, i) => (
           <Link
             key={t.id}
-            href={i === 0 ? base : `${base}?${param}=${t.id}`}
+            href={i === 0 ? base : `${base}${base.includes("?") ? "&" : "?"}${param}=${t.id}`}
             aria-current={t.id === active ? "page" : undefined}
             className={`${chipClass(t.id === active, "", "sm")} shrink-0 gap-1 whitespace-nowrap ${t.soon && t.id !== active ? "text-muted" : ""}`}
           >

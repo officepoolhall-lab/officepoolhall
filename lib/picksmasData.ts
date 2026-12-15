@@ -3,6 +3,9 @@ import { createAdminClient } from "./supabase/admin";
 import { getActiveMembers } from "./bench";
 import type { PoolBase } from "./pool";
 import { parseEspnSpread, picksmasSettings, PICKSMAS_LEAGUES, type PicksmasLeague, type PmEntry, type PmGame, type PmLineup, type PmPick, type PmPlayer, type PmStats } from "./picksmas";
+import { DK, DK_CONTESTS, DK_NFL_SCORING, NFL_SKILL, eligibleSlots, estimateSalary, estimateTiers, isDkContest, type DkContest } from "./picksmasDk";
+import { applyExtras, defLine, defPoints, nameKey, playerLines, playerPoints, pointsAgainstDefense, scoringExtras, type BoxTeam } from "./playoffFantasy";
+import { getGameSummary } from "./gameSummary";
 
 // Picksmas data: the day's NFL and NBA games from ESPN, their lines, and everyone's picks.
 //
@@ -98,7 +101,7 @@ type PoolLike = { id: string; season: number; settings: unknown };
  * (a commissioner's lines are kept). The first load adds every game to the pool, in start order,
  * and makes the last game the tiebreaker.
  */
-export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ games: number; error?: string }> {
+export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ games: number; error?: string; dk?: DkBuild }> {
   const s = picksmasSettings(pool.settings);
   const db = admin();
   try {
@@ -142,8 +145,15 @@ export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ gam
     // Rosters (and injury news) every few hours, not on every score refresh.
     const { data: newest } = await db.from("picksmas_players").select("updated_at").eq("pool_id", pool.id).order("updated_at", { ascending: false }).limit(1);
     const lastLoad = newest?.[0]?.updated_at ? Date.parse(newest[0].updated_at) : 0;
-    if (force || Date.now() - lastLoad > 3 * 3_600_000) await loadPlayers(pool.id, "nba");
-    return { games: games.length };
+    if (force || Date.now() - lastLoad > 3 * 3_600_000) {
+      await loadPlayers(pool.id, "nba");
+      await loadPlayers(pool.id, "nfl");
+    }
+    // The DraftKings contests' players, salaries and tiers: estimated once (and on Reload).
+    const { count } = await db.from("picksmas_dk").select("player_key", { count: "exact", head: true }).eq("pool_id", pool.id);
+    let dk: DkBuild | undefined;
+    if (force || !count) dk = await buildDkEstimates(pool, force);
+    return { games: games.length, dk };
   } catch (e) {
     return { games: 0, error: e instanceof Error ? e.message : String(e) };
   }
@@ -222,10 +232,17 @@ export async function loadPlayers(poolId: string, league: PicksmasLeague): Promi
   const db = admin();
   const { data } = await db
     .from("picksmas_games")
-    .select("game:games!inner ( id, sport, status, home:teams!games_home_team_id_fkey ( id, espn_id, abbreviation ), away:teams!games_away_team_id_fkey ( id, espn_id, abbreviation ) )")
+    .select("game:games!inner ( id, sport, status, home:teams!games_home_team_id_fkey ( id, espn_id, abbreviation, name, logo_url ), away:teams!games_away_team_id_fkey ( id, espn_id, abbreviation, name, logo_url ) )")
     .eq("pool_id", poolId);
   const games = ((data ?? []) as Row[]).map((r) => r.game).filter((g) => g.sport === league);
   const rows: Row[] = [];
+  // NFL: each team's defense is a "player" too (DraftKings' DST).
+  if (league === "nfl") {
+    for (const g of games)
+      for (const t of [g.home, g.away] as Row[])
+        if (t?.espn_id)
+          rows.push({ pool_id: poolId, league, espn_id: `dst-${t.espn_id}`, name: `${t.name} DST`, position: "DST", team_id: t.id, game_id: g.id, headshot: t.logo_url ?? null, status: null, updated_at: new Date().toISOString() });
+  }
   await Promise.all(
     games.flatMap((g) =>
       [g.home, g.away].map(async (t: Row) => {
@@ -242,6 +259,8 @@ export async function loadPlayers(poolId: string, league: PicksmasLeague): Promi
           const list: Row[] = ((body.athletes ?? []) as Row[]).flatMap((a) => (Array.isArray(a.items) ? a.items : [a]));
           for (const a of list) {
             if (!a?.id) continue;
+            // NFL: only the positions DraftKings offers (no linemen or individual defenders).
+            if (league === "nfl" && !NFL_SKILL.has(String(a.position?.abbreviation ?? "").toUpperCase())) continue;
             rows.push({
               pool_id: poolId,
               league,
@@ -297,6 +316,36 @@ async function fetchBox(league: PicksmasLeague, espnGameId: string): Promise<Map
 }
 
 /**
+ * One NFL game's DraftKings points from ESPN's summary, by player ESPN id (and "dst-<team>" for
+ * each defense): {"DKFP": 21.4, "PASSYDS": 288, ...}. Playoff Fantasy's box-score reader does
+ * the work, with DraftKings' scoring: field goals by distance and two-point tries come from the
+ * scoring summary, and a defense's points allowed leave out return and defensive scores.
+ */
+async function nflBox(poolId: string, espnGameId: string, live: boolean): Promise<Map<string, Record<string, number>>> {
+  const sum = await getGameSummary("nfl", espnGameId, live);
+  if (!sum) throw new Error(`No summary for ${espnGameId}`);
+  const { data: named } = await admin().from("picksmas_players").select("espn_id, name").eq("pool_id", poolId).eq("league", "nfl");
+  const byName = new Map(((named ?? []) as Row[]).map((r) => [nameKey(r.name), String(r.espn_id)]));
+  const boxes = sum.players as unknown as BoxTeam[];
+  const extras = scoringExtras(sum.scoring ?? []);
+  const out = new Map<string, Record<string, number>>();
+  for (const box of boxes) {
+    const lines = playerLines(box);
+    applyExtras(box, lines, extras, (name) => byName.get(nameKey(name)));
+    for (const [id, l] of lines) {
+      out.set(id, { DKFP: playerPoints(l, DK_NFL_SCORING), PASSYDS: l.passYds, PASSTD: l.passTd, INT: l.passInt, RUSHYDS: l.rushYds, RUSHTD: l.rushTd, REC: l.rec, RECYDS: l.recYds, RECTD: l.recTd, FG: l.fg, XP: l.xp });
+    }
+    const opponent = boxes.find((b) => b.teamId !== box.teamId);
+    const oppSide = sum.home?.id === box.teamId ? sum.away : sum.home;
+    const oppScore = Number(oppSide?.score ?? 0) || 0;
+    const safeties = extras.safeties.filter((t) => t === box.teamId).length;
+    const d = defLine(box, opponent, pointsAgainstDefense(oppScore, opponent?.teamId, extras), safeties);
+    out.set(`dst-${box.teamId}`, { DKFP: defPoints(d, DK_NFL_SCORING), SACK: d.sacks, INT: d.ints, FR: d.fumRec, TD: d.td, PA: d.pointsAllowed });
+  }
+  return out;
+}
+
+/**
  * Box scores for the pool's started games, cached in picksmas_stats: a live game's at most once
  * a minute, a final game's once more after it ends, then never again.
  */
@@ -318,7 +367,7 @@ async function freshenStats(poolId: string): Promise<void> {
       const due = at === undefined || (g.status === "in_progress" ? now - at > REFRESH_MS : at < Date.parse(g.updated_at));
       if (!due) return;
       try {
-        const box = await fetchBox(g.sport, g.espn_id);
+        const box = g.sport === "nfl" ? await nflBox(poolId, g.espn_id, g.status === "in_progress") : await fetchBox(g.sport, g.espn_id);
         const rows = [...box.entries()].map(([espnId, stats]) => ({ game_id: g.id, espn_id: espnId, stats, updated_at: new Date().toISOString() }));
         if (rows.length) await db.from("picksmas_stats").upsert(rows, { onConflict: "game_id,espn_id" });
       } catch {
@@ -333,16 +382,21 @@ export type PicksmasLineups = {
   /** Every entry's lineups, with other entries' players shown only once each one's game has started. */
   lineups: PmLineup[];
   stats: PmStats;
+  /** The DraftKings contests' players: contest → player key → salary, tier and spots. */
+  dk: Map<string, Map<string, DkRow>>;
+  /** Where the salaries come from: estimates until a DraftKings file is loaded. */
+  dkSource: "estimate" | "dk" | null;
 };
 
 /** The player pool, everyone's lineups (as the viewer may see them) and the box scores. */
 export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promise<PicksmasLineups> {
   await freshenStats(ctx.pool.id);
   const db = admin();
-  const [{ data: playerRows }, { data: lineupRows }, { data: statRows }] = await Promise.all([
-    db.from("picksmas_players").select("league, espn_id, name, position, team_id, game_id, headshot, status").eq("pool_id", ctx.pool.id),
+  const [{ data: playerRows }, { data: lineupRows }, { data: statRows }, { data: dkRows }] = await Promise.all([
+    db.from("picksmas_players").select("league, espn_id, name, position, team_id, game_id, headshot, status, fppg").eq("pool_id", ctx.pool.id),
     db.from("picksmas_lineups").select("user_id, contest, players, captain").eq("pool_id", ctx.pool.id),
     db.from("picksmas_stats").select("game_id, espn_id, stats").in("game_id", games.map((g) => g.id)),
+    db.from("picksmas_dk").select("contest, player_key, salary, tier, positions, source").eq("pool_id", ctx.pool.id),
   ]);
   const abbr = new Map<string, string>();
   for (const g of games) {
@@ -352,7 +406,7 @@ export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promis
   const players = new Map<string, PmPlayer>();
   for (const r of (playerRows ?? []) as Row[]) {
     const key = `${r.league}:${r.espn_id}`;
-    players.set(key, { key, league: r.league, espnId: r.espn_id, name: r.name, position: r.position, teamId: r.team_id, teamAbbr: abbr.get(r.team_id) ?? "", gameId: r.game_id, headshot: r.headshot, status: r.status });
+    players.set(key, { key, league: r.league, espnId: r.espn_id, name: r.name, position: r.position, teamId: r.team_id, teamAbbr: abbr.get(r.team_id) ?? "", gameId: r.game_id, headshot: r.headshot, status: r.status, fppg: r.fppg === null || r.fppg === undefined ? null : Number(r.fppg) });
   }
   const startOf = new Map(games.map((g) => [g.id, g]));
   const now = Date.now();
@@ -363,11 +417,13 @@ export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promis
   const lineups: PmLineup[] = ((lineupRows ?? []) as Row[]).map((r) => {
     const own = r.user_id === ctx.entryUserId;
     const list: string[] = r.players ?? [];
+    // Someone else's player shows once he's locked; until then he's hidden, even from the
+    // commissioner. DraftKings lineups keep their spots, so a hidden player is an empty one.
+    const shown = own ? list : isDkContest(r.contest) ? list.map((k) => (k && lockedPlayer(k) ? k : "")) : list.filter(lockedPlayer);
     return {
       userId: r.user_id,
       contest: r.contest,
-      // Someone else's player shows once he's locked; until then he's hidden, even from the commissioner.
-      players: own ? list : list.filter(lockedPlayer),
+      players: shown,
       captain: own || (r.captain && lockedPlayer(r.captain)) ? r.captain : null,
     };
   });
@@ -376,5 +432,164 @@ export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promis
     if (!stats.has(r.game_id)) stats.set(r.game_id, new Map());
     stats.get(r.game_id)!.set(r.espn_id, r.stats ?? {});
   }
-  return { players, lineups, stats };
+  const dk = new Map<string, Map<string, DkRow>>();
+  let dkSource: "estimate" | "dk" | null = null;
+  for (const r of (dkRows ?? []) as Row[]) {
+    if (!dk.has(r.contest)) dk.set(r.contest, new Map());
+    dk.get(r.contest)!.set(r.player_key, { salary: r.salary, tier: r.tier, positions: r.positions ?? [] });
+    if (r.source === "dk") dkSource = "dk";
+    else dkSource ??= "estimate";
+  }
+  return { players, lineups, stats, dk, dkSource };
+}
+
+// ---------- DraftKings estimates ----------
+
+export type DkRow = { salary: number | null; tier: number | null; positions: string[] };
+export type DkBuild = { players: number; withAverages: number; contests: number };
+
+const CORE: Record<PicksmasLeague, string> = { nfl: "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl", nba: "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba" };
+const HEADERS = { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; OfficePoolHall/1.0)" };
+
+/** ESPN's season (NBA seasons are named for the year they end: Christmas 2026 is 2027). */
+const seasonOf = (league: PicksmasLeague, date: string) => {
+  const [y, m] = date.split("-").map(Number) as [number, number];
+  return league === "nba" ? (m >= 8 ? y + 1 : y) : m <= 2 ? y - 1 : y;
+};
+
+/** A stat reader over ESPN's statistics categories: the first of the names found, in any category. */
+function statReader(body: Row) {
+  const cats = (body?.splits?.categories ?? []) as Row[];
+  const all = cats.flatMap((c) => ((c?.stats ?? []) as Row[]).map((x) => [c?.name, x] as const));
+  return (...names: string[]) => {
+    for (const n of names) {
+      const hit = all.find(([, x]) => x?.name === n);
+      if (hit) return Number(hit[1].value ?? 0) || 0;
+    }
+    return 0;
+  };
+}
+
+async function core(url: string): Promise<Row | null> {
+  try {
+    const res = await fetch(url, { headers: HEADERS, next: { revalidate: 21600 }, signal: AbortSignal.timeout(6000) });
+    return res.ok ? ((await res.json()) as Row) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A player's (or defense's) season average of DraftKings points, or null when ESPN has none. */
+async function seasonAverage(league: PicksmasLeague, season: number, espnId: string): Promise<number | null> {
+  if (espnId.startsWith("dst-")) {
+    const body = await core(`${CORE.nfl}/seasons/${season}/types/2/teams/${espnId.slice(4)}/statistics`);
+    if (!body) return null;
+    const v = statReader(body);
+    const gp = v("gamesPlayed", "teamGamesPlayed") || 0;
+    const fp = v("sacks") * 1 + v("interceptions") * 2 + v("fumblesRecovered") * 2 + v("defensiveTouchdowns") * 6 + v("safeties") * 2;
+    // Points allowed aren't in the season totals: about 1 point a game is DraftKings' usual.
+    return gp ? Math.round((fp / gp + 1) * 100) / 100 : null;
+  }
+  const body = await core(`${CORE[league]}/seasons/${season}/types/2/athletes/${encodeURIComponent(espnId)}/statistics`);
+  if (!body) return null;
+  const v = statReader(body);
+  const gp = v("gamesPlayed");
+  if (!gp) return null;
+  let fp: number;
+  if (league === "nba") {
+    fp =
+      v("points") +
+      0.5 * v("threePointFieldGoalsMade") +
+      1.25 * v("rebounds", "totalRebounds") +
+      1.5 * v("assists") +
+      2 * v("steals") +
+      2 * v("blocks") -
+      0.5 * v("turnovers") +
+      1.5 * v("doubleDouble") +
+      3 * v("tripleDouble");
+  } else {
+    const sc = DK_NFL_SCORING;
+    fp =
+      v("passingYards") / sc.pass_yds_per_pt +
+      v("passingTouchdowns") * sc.pass_td +
+      v("interceptions") * sc.pass_int +
+      (v("rushingYards") + v("receivingYards")) / sc.yds_per_pt +
+      (v("rushingTouchdowns") + v("receivingTouchdowns")) * 6 +
+      v("receptions") * sc.rec +
+      v("fumblesLost") * sc.fum_lost +
+      v("fieldGoalsMade") * 3.5 +
+      v("extraPointsMade");
+    // Only the passing interceptions count against a quarterback.
+    if (!v("passingAttempts")) fp -= v("interceptions") * sc.pass_int;
+  }
+  return Math.round((fp / gp) * 100) / 100;
+}
+
+/**
+ * Each DraftKings contest's players, salaries and tiers, estimated from season averages until
+ * DraftKings' own files are loaded (a contest with a DraftKings file keeps it). Averages are
+ * fetched for players who have none yet (or all of them, on Reload).
+ */
+export async function buildDkEstimates(pool: PoolLike, force = false): Promise<DkBuild> {
+  const db = admin();
+  const date = picksmasSettings(pool.settings).date;
+  const [{ data: playerRows }, { data: gameRows }, { data: kept }] = await Promise.all([
+    db.from("picksmas_players").select("league, espn_id, position, team_id, game_id, status, fppg").eq("pool_id", pool.id),
+    db.from("picksmas_games").select("game:games!inner ( id, home:teams!games_home_team_id_fkey ( id, abbreviation ), away:teams!games_away_team_id_fkey ( id, abbreviation ) )").eq("pool_id", pool.id),
+    db.from("picksmas_dk").select("contest").eq("pool_id", pool.id).eq("source", "dk"),
+  ]);
+  const players = (playerRows ?? []) as Row[];
+  // Season averages, a few requests at a time.
+  const need = players.filter((p) => force || p.fppg === null);
+  const queue = [...need];
+  await Promise.all(
+    Array.from({ length: 16 }, async () => {
+      while (queue.length) {
+        const p = queue.shift()!;
+        const avg = await seasonAverage(p.league, seasonOf(p.league, date), String(p.espn_id));
+        p.fppg = avg;
+        if (avg !== null) await db.from("picksmas_players").update({ fppg: avg }).eq("pool_id", pool.id).eq("league", p.league).eq("espn_id", p.espn_id);
+      }
+    }),
+  );
+  const teamAbbr = new Map<string, string>();
+  for (const r of (gameRows ?? []) as Row[]) {
+    teamAbbr.set(r.game.home.id, String(r.game.home.abbreviation ?? "").toUpperCase());
+    teamAbbr.set(r.game.away.id, String(r.game.away.abbreviation ?? "").toUpperCase());
+  }
+  const fromDk = new Set(((kept ?? []) as Row[]).map((r) => r.contest as string));
+  const out: Row[] = [];
+  let contests = 0;
+  for (const c of DK_CONTESTS) {
+    if (fromDk.has(c)) continue;
+    const meta = DK[c as DkContest];
+    let list = players.filter((p) => p.league === meta.league && !/^out$/i.test(p.status ?? ""));
+    if (meta.kind === "showdown") list = list.filter((p) => meta.teams!.includes(teamAbbr.get(p.team_id) ?? ""));
+    // Kickers only in Showdown, as on DraftKings.
+    else if (meta.league === "nfl") list = list.filter((p) => !["PK", "K"].includes(String(p.position ?? "").toUpperCase()));
+    if (!list.length) continue;
+    const key = (p: Row) => `${p.league}:${p.espn_id}`;
+    // Tiers: ranked by average; players without one sit in the last tier.
+    const tiers = meta.kind === "tiers" ? estimateTiers(list.map((p) => ({ key: key(p), fppg: p.fppg === null ? null : Number(p.fppg) }))) : null;
+    for (const p of list) {
+      const tier = tiers?.get(key(p)) ?? null;
+      const positions = eligibleSlots(meta, p.position, tier);
+      if (!positions.length) continue;
+      out.push({
+        pool_id: pool.id,
+        contest: c,
+        player_key: key(p),
+        salary: meta.kind === "tiers" ? null : estimateSalary(meta, p.position, p.fppg === null ? null : Number(p.fppg)),
+        tier,
+        positions,
+        source: "estimate",
+        updated_at: new Date().toISOString(),
+      });
+    }
+    contests++;
+  }
+  // Replace the estimates (never a DraftKings file's rows).
+  await db.from("picksmas_dk").delete().eq("pool_id", pool.id).eq("source", "estimate");
+  for (let i = 0; i < out.length; i += 500) await db.from("picksmas_dk").insert(out.slice(i, i + 500));
+  return { players: players.length, withAverages: players.filter((p) => p.fppg !== null).length, contests };
 }

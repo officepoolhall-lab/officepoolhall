@@ -1,9 +1,11 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
-import { loadPlayers, syncPicksmas } from "./picksmasData";
+import { buildDkEstimates, loadPlayers, syncPicksmas } from "./picksmasData";
+import { DK, DK_CONTESTS, randomLineup, type DkPlayer } from "./picksmasDk";
 
 // Test data for a Picksmas pool (Commissioner → Games, site owner only): 14 made-up members
-// with spread, over/under and tiebreaker picks and a Single Stat lineup each, plus a line and
+// with spread, over/under and tiebreaker picks, a Single Stat lineup and a lineup in every
+// DraftKings contest each, plus a line and
 // total for any game ESPN hasn't priced yet. The members' sign-ins use an address at
 // picksmas-test.invalid (no mail can reach it), which is how Remove test data finds them again.
 
@@ -29,6 +31,7 @@ export async function seedPicksmasTestData(pool: { id: string; season: number; s
   // The games (and players) first, if the pool hasn't loaded them yet.
   await syncPicksmas(pool);
   await loadPlayers(pool.id, "nba");
+  await loadPlayers(pool.id, "nfl");
 
   const { data: gameRows } = await db
     .from("picksmas_games")
@@ -51,6 +54,22 @@ export async function seedPicksmasTestData(pool: { id: string; season: number; s
   // NBA players, by team, for the Single Stat lineups.
   const { data: playerRows } = await db.from("picksmas_players").select("espn_id, team_id, status").eq("pool_id", pool.id).eq("league", "nba");
   const players = ((playerRows ?? []) as Row[]).filter((p) => !/out/i.test(p.status ?? ""));
+
+  // The DraftKings contests' players (estimated salaries and tiers), loaded if missing.
+  let { data: dkRows } = await db.from("picksmas_dk").select("contest, player_key, salary, tier, positions").eq("pool_id", pool.id);
+  if (!dkRows?.length) {
+    await buildDkEstimates(pool);
+    ({ data: dkRows } = await db.from("picksmas_dk").select("contest, player_key, salary, tier, positions").eq("pool_id", pool.id));
+  }
+  const { data: allPlayers } = await db.from("picksmas_players").select("league, espn_id, team_id, game_id, status").eq("pool_id", pool.id);
+  const where = new Map(((allPlayers ?? []) as Row[]).map((p) => [`${p.league}:${p.espn_id}`, p]));
+  const dkPools = new Map<string, DkPlayer[]>();
+  for (const r of (dkRows ?? []) as Row[]) {
+    const p = where.get(r.player_key);
+    if (!p || /out/i.test(p.status ?? "")) continue;
+    if (!dkPools.has(r.contest)) dkPools.set(r.contest, []);
+    dkPools.get(r.contest)!.push({ key: r.player_key, teamId: p.team_id, gameId: p.game_id, salary: r.salary, tier: r.tier, slots: r.positions ?? [] });
+  }
 
   let members = 0;
   for (const [i, name] of NAMES.entries()) {
@@ -85,6 +104,16 @@ export async function seedPicksmasTestData(pool: { id: string; season: number; s
       await db
         .from("picksmas_lineups")
         .upsert({ pool_id: pool.id, user_id: userId, contest: "nba_single", players: three.map((p) => `nba:${p.espn_id}`), captain: null }, { onConflict: "pool_id,user_id,contest" });
+    }
+    // A random lineup that fits each DraftKings contest.
+    for (const c of DK_CONTESTS) {
+      const list = dkPools.get(c);
+      if (!list?.length) continue;
+      const keys = randomLineup(DK[c], list);
+      if (!keys.every(Boolean)) continue;
+      await db
+        .from("picksmas_lineups")
+        .upsert({ pool_id: pool.id, user_id: userId, contest: c, players: keys, captain: DK[c].slots[0] === "CPT" ? keys[0] : null }, { onConflict: "pool_id,user_id,contest" });
     }
     members++;
   }
