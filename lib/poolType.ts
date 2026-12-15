@@ -25,7 +25,7 @@ export function poolTypeLabel(pool: { sport: string | null; settings: unknown })
   if (s.format === "survivor") return "NFL Survivor";
   if (s.format === "squares") return pool.sport === "nfl" ? "Super Bowl Squares" : "College Football Squares";
   if (s.format === "playoff_fantasy") return "NFL Playoff Fantasy";
-  if (s.format === "picksmas") return "Picksmas: NFL + NBA";
+  if (s.format === "picksmas") return "NFL + NBA Blended Contest";
   if (s.confidence) return `${league} Confidence Pool`;
   return s.pick_type === "straight_up" ? `${league} Pick'em` : `${league} Supercontest`;
 }

@@ -40,7 +40,7 @@ export function PoolTitle({ slug, name, kind, type, festive = false }: { slug: s
   return (
     <div className="flex items-center gap-3 pb-1 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-4 sm:gap-3.5">
       <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-accent text-white shadow-sm sm:size-14 sm:rounded-2xl">
-        <SportIcon kind={kind} className="size-7 sm:size-8" />
+        {festive ? <TreeIcon className="size-8 sm:size-9" /> : <SportIcon kind={kind} className="size-7 sm:size-8" />}
       </span>
       <div className="min-w-0 flex-1">
         <h1
@@ -55,5 +55,21 @@ export function PoolTitle({ slug, name, kind, type, festive = false }: { slug: s
         <p className="truncate text-[13px] font-medium text-muted sm:text-sm">{type}</p>
       </div>
     </div>
+  );
+}
+
+/** Picksmas' badge: a Christmas tree with a gold star and ornaments, in place of the sport. */
+function TreeIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+      <path d="M16 4.5 17.2 7.1 20 7.4 17.9 9.2 18.5 12 16 10.6 13.5 12 14.1 9.2 12 7.4 14.8 7.1Z" fill="#F9D976" />
+      <path d="M16 10 9.5 18h3.2L7.5 25h17l-5.2-7h3.2Z" fill="#fff" />
+      <rect x="14.3" y="25" width="3.4" height="3.5" rx="0.6" fill="#fff" opacity="0.85" />
+      <circle cx="13.2" cy="16.4" r="1.3" fill="#C62828" />
+      <circle cx="18.6" cy="19.6" r="1.3" fill="#E8B923" />
+      <circle cx="12" cy="22.6" r="1.3" fill="#E8B923" />
+      <circle cx="20.6" cy="23.2" r="1.3" fill="#C62828" />
+      <circle cx="16.4" cy="22" r="1.1" fill="#C62828" />
+    </svg>
   );
 }
