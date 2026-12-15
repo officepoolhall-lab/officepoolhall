@@ -14,12 +14,13 @@ import { survivorSettings, survivorSettingsError } from "@/lib/survivor";
 import { squaresSettings, squaresSettingsError } from "@/lib/squares";
 import { pfSettings, pfSettingsError } from "@/lib/playoffFantasy";
 import { picksmasSettings } from "@/lib/picksmas";
+import { isSiteOwner } from "@/lib/siteOwner";
 import { createClient } from "@/lib/supabase/server";
 import { notifyCreator } from "@/lib/notify";
 import type { Json } from "@/lib/database.types";
 
 export async function createPool(_: ActionState, form: FormData): Promise<ActionState> {
-  await requireUser("/pools/new");
+  const user = await requireUser("/pools/new");
   const name = String(form.get("name") ?? "").trim();
   const slug = String(form.get("slug") ?? "").trim().toLowerCase();
   const sport = String(form.get("sport") ?? "");
@@ -83,6 +84,7 @@ export async function createPool(_: ActionState, form: FormData): Promise<Action
       if (problem) return { error: problem };
       settings = { ...parsed.data, format, playoff_fantasy: r };
     } else if (format === "picksmas") {
+      if (!isSiteOwner(user.email)) return { error: "Picksmas pools aren't open to everyone yet." };
       settings = { ...parsed.data, format, picksmas: { ...picksmasSettings({ picksmas: rules }), tiebreak_game_id: null } };
     } else {
       return { error: "Unknown pool type." };
