@@ -177,6 +177,8 @@ export function NewPoolForm({ defaultSeason, initial }: { defaultSeason: number;
                   <SurvivorRulesFields initial={SURVIVOR_DEFAULT} />
                 ) : format === "squares" ? (
                   <SquaresRulesFields initial={SQUARES_DEFAULT} />
+                ) : format === "picksmas" ? (
+                  <input type="hidden" name="rules" value={JSON.stringify({ date: "2026-12-25" })} />
                 ) : (
                   <PfRulesFields initial={PF_DEFAULT} />
                 )}
@@ -187,7 +189,9 @@ export function NewPoolForm({ defaultSeason, initial }: { defaultSeason: number;
                       ? (template === "ncaaf_squares"
                         ? "After creating the pool, choose the game and fill in the board from Commissioner → Board."
                         : "After creating the pool, fill in the board and set the numbers from Commissioner → Board. The Super Bowl is found by itself.")
-                      : "Nothing else to set up: the playoff teams and their players load by themselves when the regular season ends, and rosters lock at the first Wild Card kickoff."}
+                      : format === "picksmas"
+                        ? "Nothing else to set up: Christmas Day's NFL and NBA games and their lines load from ESPN by themselves, and each game's picks lock at its start."
+                        : "Nothing else to set up: the playoff teams and their players load by themselves when the regular season ends, and rosters lock at the first Wild Card kickoff."}
                 </p>
               </>
             ) : isPreset(template) ? (

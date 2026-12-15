@@ -28,6 +28,11 @@ export default async function AdminLayout({ children, params }: LayoutProps<"/p/
           ["roster", "Roster"],
           ["board", "Board"],
           ["settings", "Settings"],
+        ] : format === "picksmas" ? [
+          // Picksmas: the day's games and their lines (Games) and the name and fee.
+          ["roster", "Roster"],
+          ["games", "Games"],
+          ["settings", "Settings"],
         ] : format === "playoff_fantasy" ? [
           // Playoff Fantasy: the playoff teams and player list (Players) and the rules.
           ["roster", "Roster"],

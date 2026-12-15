@@ -1,0 +1,193 @@
+// Picksmas: a one-day contest on the Christmas Day NFL and NBA games (settings.format =
+// "picksmas", rules in settings.picksmas). Every entry picks every game against the spread and
+// over/under; salary-cap and Tiers lineups join later. Each contest ranks the entries, every
+// finishing place earns points (placePoints), and the overall standings add them up.
+// Pure functions only: the data and ESPN live in lib/picksmasData.ts.
+
+import { block } from "./formats";
+
+export type PicksmasLeague = "nfl" | "nba";
+export const PICKSMAS_LEAGUES: PicksmasLeague[] = ["nfl", "nba"];
+
+export type PicksmasSettings = {
+  /** The day's date, YYYY-MM-DD (Eastern). Christmas by default. */
+  date: string;
+  /** The game whose total points break ties (default: the day's last game). */
+  tiebreak_game_id: string | null;
+  /** How finishing places become points: "entries" = N for 1st down to 1 for last. */
+  place_points: "entries";
+};
+
+export const PICKSMAS_DEFAULT: PicksmasSettings = { date: "2026-12-25", tiebreak_game_id: null, place_points: "entries" };
+
+export function picksmasSettings(settings: unknown): PicksmasSettings {
+  const b = block(settings, "picksmas");
+  return {
+    date: typeof b.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : PICKSMAS_DEFAULT.date,
+    tiebreak_game_id: typeof b.tiebreak_game_id === "string" ? b.tiebreak_game_id : null,
+    place_points: "entries",
+  };
+}
+
+export type PmGame = {
+  id: string;
+  league: PicksmasLeague;
+  startAt: string;
+  status: "scheduled" | "in_progress" | "final" | "postponed" | "cancelled";
+  home: { id: string; name: string; short: string; abbr: string; logo: string | null; score: number | null };
+  away: { id: string; name: string; short: string; abbr: string; logo: string | null; score: number | null };
+  /** Negative = home favored. */
+  homeSpread: number | null;
+  total: number | null;
+  lineSource: "espn" | "commissioner";
+  tv: string | null;
+};
+
+export type PmPick = { userId: string; gameId: string; kind: "ats" | "ou"; teamId: string | null; side: "over" | "under" | null };
+
+/** A game whose picks are locked: started, or off the schedule. */
+export const pmLocked = (g: PmGame, now = Date.now()) => Date.parse(g.startAt) <= now || g.status !== "scheduled";
+/** Graded: final, or postponed/cancelled (every pick on it is void). */
+const decided = (g: PmGame) => g.status === "final" || g.status === "postponed" || g.status === "cancelled";
+const live = (g: PmGame) => g.status === "in_progress" || g.status === "final";
+
+/**
+ * A pick's result. Against the spread: the home score plus its spread against the away score.
+ * Over/under: the combined score against the total. Exactly on the number is a push. While a
+ * game is on, `provisional` says how it stands now.
+ */
+export type PmResult = "win" | "loss" | "push" | "void" | "pending";
+export function pickResult(g: PmGame, p: PmPick | undefined): { result: PmResult; provisional: boolean } {
+  if (g.status === "postponed" || g.status === "cancelled") return { result: "void", provisional: false };
+  if (!p) return { result: decided(g) ? "loss" : "pending", provisional: false };
+  if (!live(g) || g.home.score === null || g.away.score === null) return { result: "pending", provisional: false };
+  const provisional = g.status !== "final";
+  let margin: number;
+  if (p.kind === "ats") {
+    if (g.homeSpread === null) return { result: "void", provisional: false };
+    const homeMargin = g.home.score + g.homeSpread - g.away.score;
+    margin = p.teamId === g.home.id ? homeMargin : -homeMargin;
+  } else {
+    if (g.total === null) return { result: "void", provisional: false };
+    const diff = g.home.score + g.away.score - g.total;
+    margin = p.side === "over" ? diff : -diff;
+  }
+  return { result: margin > 0 ? "win" : margin < 0 ? "loss" : "push", provisional };
+}
+
+/** Points for a result: a win 1, a push 0.5. */
+export const resultPoints = (r: PmResult) => (r === "win" ? 1 : r === "push" ? 0.5 : 0);
+
+export type PmContest = "ats" | "ou";
+export const CONTEST_LABEL: Record<PmContest, string> = { ats: "Against the spread", ou: "Over/under" };
+
+export type PmEntry = { userId: string; name: string; tiebreak: number | null };
+export type PmContestRow = { userId: string; name: string; points: number; wins: number; losses: number; pushes: number; place: number };
+
+/** The tiebreaker game's combined score, once it's final. */
+export function tiebreakTotal(games: PmGame[], tiebreakGameId: string | null): number | null {
+  const g = games.find((x) => x.id === tiebreakGameId);
+  return g && g.status === "final" && g.home.score !== null && g.away.score !== null ? g.home.score + g.away.score : null;
+}
+
+/** Closer to the tiebreaker total is better; no guess is worst. */
+const tieDistance = (e: PmEntry, total: number | null) => (total === null ? 0 : e.tiebreak === null ? Infinity : Math.abs(e.tiebreak - total));
+
+/**
+ * One contest's standings: points (live games count as they stand), then the tiebreaker once its
+ * game is final. Entries level on both share a place.
+ */
+export function contestStandings(contest: PmContest, games: PmGame[], picks: PmPick[], entries: PmEntry[], tiebreakGameId: string | null): PmContestRow[] {
+  const total = tiebreakTotal(games, tiebreakGameId);
+  const byUser = new Map<string, Map<string, PmPick>>();
+  for (const p of picks) {
+    if (p.kind !== contest) continue;
+    if (!byUser.has(p.userId)) byUser.set(p.userId, new Map());
+    byUser.get(p.userId)!.set(p.gameId, p);
+  }
+  const rows = entries.map((e) => {
+    let points = 0, wins = 0, losses = 0, pushes = 0;
+    for (const g of games) {
+      const { result } = pickResult(g, byUser.get(e.userId)?.get(g.id));
+      points += resultPoints(result);
+      if (result === "win") wins++;
+      else if (result === "loss") losses++;
+      else if (result === "push") pushes++;
+    }
+    return { userId: e.userId, name: e.name, points, wins, losses, pushes, place: 0, tie: tieDistance(e, total) };
+  });
+  rows.sort((a, b) => b.points - a.points || a.tie - b.tie || a.name.localeCompare(b.name));
+  rows.forEach((r, i) => {
+    const prev = rows[i - 1];
+    r.place = prev && prev.points === r.points && prev.tie === r.tie ? prev.place : i + 1;
+  });
+  return rows.map(({ tie: _tie, ...r }) => r); // eslint-disable-line @typescript-eslint/no-unused-vars
+}
+
+/**
+ * Points for finishing places: with N entries, 1st earns N, 2nd N − 1, … last 1. Entries tied
+ * on a place share the average of the places they cover (two tied for 1st of 10: 9.5 each).
+ */
+export function placePoints(places: number[]): number[] {
+  const n = places.length;
+  const count = new Map<number, number>();
+  for (const p of places) count.set(p, (count.get(p) ?? 0) + 1);
+  return places.map((p) => {
+    const k = count.get(p)!;
+    // Places p … p+k−1 earn n−p+1 … n−p−k+2; their average:
+    return n - p + 1 - (k - 1) / 2;
+  });
+}
+
+export type PmOverallRow = { userId: string; name: string; total: number; byContest: Partial<Record<PmContest, { place: number; points: number }>>; place: number };
+
+/** Overall: each contest's place points added up; the tiebreaker settles level totals. */
+export function overallStandings(contests: Partial<Record<PmContest, PmContestRow[]>>, entries: PmEntry[], games: PmGame[], tiebreakGameId: string | null): PmOverallRow[] {
+  const total = tiebreakTotal(games, tiebreakGameId);
+  const rows = new Map<string, PmOverallRow & { tie: number }>(
+    entries.map((e) => [e.userId, { userId: e.userId, name: e.name, total: 0, byContest: {}, place: 0, tie: tieDistance(e, total) }]),
+  );
+  for (const [key, list] of Object.entries(contests) as [PmContest, PmContestRow[]][]) {
+    const pts = placePoints(list.map((r) => r.place));
+    list.forEach((r, i) => {
+      const row = rows.get(r.userId);
+      if (!row) return;
+      row.byContest[key] = { place: r.place, points: pts[i]! };
+      row.total += pts[i]!;
+    });
+  }
+  const out = [...rows.values()].sort((a, b) => b.total - a.total || a.tie - b.tie || a.name.localeCompare(b.name));
+  out.forEach((r, i) => {
+    const prev = out[i - 1];
+    r.place = prev && prev.total === r.total && prev.tie === r.tie ? prev.place : i + 1;
+  });
+  return out.map(({ tie: _tie, ...r }) => r); // eslint-disable-line @typescript-eslint/no-unused-vars
+}
+
+/** "NYK −4.5", "PK"; the favorite's side. */
+export function spreadLabel(g: PmGame): string {
+  if (g.homeSpread === null) return "No line yet";
+  if (g.homeSpread === 0) return "Pick 'em";
+  const fav = g.homeSpread < 0 ? g.home : g.away;
+  return `${fav.abbr} −${Math.abs(g.homeSpread)}`;
+}
+/** A team's own line: "+4.5", "−4.5", "PK". */
+export function teamLine(g: PmGame, teamId: string): string {
+  if (g.homeSpread === null) return "";
+  const v = teamId === g.home.id ? g.homeSpread : -g.homeSpread;
+  return v === 0 ? "PK" : v > 0 ? `+${v}` : `−${Math.abs(v)}`;
+}
+
+/** ESPN's odds text → the home spread: "NYK -4.5" with NYK at home is −4.5; "EVEN" is 0. */
+export function parseEspnSpread(details: string | null | undefined, homeAbbr: string, awayAbbr: string): number | null {
+  if (!details) return null;
+  const t = details.trim().toUpperCase();
+  if (t === "EVEN" || t === "PK" || t === "PICK") return 0;
+  const m = t.match(/^([A-Z0-9]+)\s+([+-]?\d+(?:\.\d+)?)$/);
+  if (!m) return null;
+  const v = Number(m[2]);
+  if (!Number.isFinite(v)) return null;
+  if (m[1] === homeAbbr.toUpperCase()) return v;
+  if (m[1] === awayAbbr.toUpperCase()) return -v;
+  return null;
+}

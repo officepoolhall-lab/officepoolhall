@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { poolFormat } from "@/lib/formats";
 import { SurvivorStandingsPage } from "@/components/survivor/SurvivorPages";
 import { PfStandingsPage } from "@/components/playoff/PfPages";
+import { PmStandingsPage } from "@/components/picksmas/PicksmasPages";
 import { getPoolContext } from "@/lib/pool";
 
 export const metadata: Metadata = { title: "Standings" };
@@ -18,6 +19,7 @@ export default async function StandingsPage({ params, searchParams }: PageProps<
   const format = poolFormat(ctx.pool.settings);
   if (format === "survivor") return <SurvivorStandingsPage ctx={ctx} slug={slug} />;
   if (format === "playoff_fantasy") return <PfStandingsPage ctx={ctx} slug={slug} />;
+  if (format === "picksmas") return <PmStandingsPage ctx={ctx} slug={slug} />;
   // A Squares pool's winners are on its board.
   if (format === "squares") redirect(`/p/${slug}`);
   return <StandingsView ctx={ctx} slug={slug} query={query} />;
