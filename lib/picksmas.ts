@@ -98,6 +98,28 @@ export const PM_TABS: { id: PmTab; label: string; short: string; contests: strin
   { id: "single", label: "Single Stat", short: "Single", contests: ["nba_single"], open: true },
 ];
 
+/**
+ * The overall standings' columns: each group's place points added up (Picks = spread + total,
+ * All Day = the NFL and NBA Salary Cap contests, and so on).
+ */
+export const PM_GROUPS: { id: string; label: string; short: string; contests: string[] }[] = [
+  { id: "picks", label: "Picks", short: "Picks", contests: ["ats", "ou"] },
+  { id: "allday", label: "All Day", short: "Day", contests: ["nfl_classic", "nba_classic"] },
+  { id: "tiers", label: "Tiers", short: "Tiers", contests: ["nfl_tiers", "nba_tiers"] },
+  { id: "showdown", label: "Showdown", short: "SD", contests: ["sd_gb_chi", "sd_lar_sea", "sd_phi_lal"] },
+  { id: "single", label: "Single Stat", short: "Stat", contests: ["nba_single"] },
+];
+
+/** A group's place points for one entry, or null while none of its contests is open. */
+export function groupPoints(row: { byContest: Partial<Record<string, { points: number }>> }, contests: string[]): number | null {
+  let total: number | null = null;
+  for (const c of contests) {
+    const v = row.byContest[c];
+    if (v) total = (total ?? 0) + v.points;
+  }
+  return total;
+}
+
 /** All 10 contests, for Home's checklist: the tab each lives on. */
 export const PM_CONTESTS: { id: string; label: string; tab: PmTab }[] = [
   { id: "ats", label: "Against the spread", tab: "picks" },

@@ -1,6 +1,6 @@
 import { FitText } from "./FitText";
 import Link from "next/link";
-import { LogoMark, LogoWordmark } from "./Logo";
+import { LogoMark, LogoOrnament, LogoWordmark } from "./Logo";
 import type { ComponentProps, ReactNode } from "react";
 
 // Shared primitives. See docs/design.md: one font, one accent, hairlines, gray cells.
@@ -87,10 +87,10 @@ function smallLogo(src: string): string {
 }
 
 /** The header logo: the Check Ball and "officepoolhall", sized by the text size passed in. */
-export function Wordmark({ className = "" }: { className?: string }) {
+export function Wordmark({ className = "", festive = false }: { className?: string; /** Picksmas: an ornament in place of the pool ball. */ festive?: boolean }) {
   return (
     <span role="img" aria-label="Office Pool Hall" className={`inline-flex items-center gap-[0.45em] ${className}`}>
-      <LogoMark className="size-[1.4em] shrink-0" />
+      {festive ? <LogoOrnament className="size-[1.4em] shrink-0" /> : <LogoMark className="size-[1.4em] shrink-0" />}
       <LogoWordmark />
     </span>
   );

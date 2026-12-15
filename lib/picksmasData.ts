@@ -111,7 +111,7 @@ export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ gam
       for (const [k, v] of day.lines) lines.set(k, v);
     }
     const espnIds = days.flatMap(([, d]) => d.games.map((g) => String(g.espn_id)));
-    if (!espnIds.length) return { games: 0, error: `ESPN lists no NFL or NBA games on ${s.date} yet.` };
+    if (!espnIds.length) return { games: 0, error: "ESPN lists no NFL or NBA games on Christmas Day yet." };
     const { data: rows } = await db.from("games").select("id, espn_id, start_at, status").in("espn_id", espnIds);
     const games = ((rows ?? []) as Row[]).sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
 
