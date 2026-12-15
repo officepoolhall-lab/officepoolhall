@@ -6,12 +6,11 @@
 // API plan (one market, one region); at most 8 a day.
 //
 // Needs the secret ODDS_API_KEY (Supabase → Edge Functions → Secrets).
-// Deployed by the GitHub workflow (Deploy edge functions); the caller check is ../_shared/auth.ts.
+// Self-contained (no ../_shared imports) so it can be pasted into the Supabase dashboard editor.
 //
 // The Odds API v4: GET /v4/sports/{sport}/odds?regions=us&markets=outrights&bookmakers=draftkings
 // &oddsFormat=american → [{ bookmakers: [{ key, markets: [{ key: "outrights", outcomes: [{ name, price }] }] }] }].
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isServiceCall } from "../_shared/auth.ts";
 
 const MARKETS: Record<string, string> = {
   masters: "golf_masters_tournament_winner",
@@ -22,8 +21,14 @@ const MARKETS: Record<string, string> = {
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-/** Only the server may run this (pg_cron): its own server key, checked in _shared/auth.ts. */
-const isServiceRole = (req: Request) => isServiceCall(req);
+function isServiceRole(req: Request) {
+  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  try {
+    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "service_role";
+  } catch {
+    return false;
+  }
+}
 
 Deno.serve(async (req) => {
   if (!isServiceRole(req)) return json({ error: "service role required" }, 403);

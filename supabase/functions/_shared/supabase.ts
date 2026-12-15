@@ -1,5 +1,4 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isServiceCall } from "./auth.ts";
 
 export function adminClient() {
   return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -8,11 +7,19 @@ export function adminClient() {
 }
 
 /**
- * These jobs spend API quota, so only the server may run them (pg_cron and the app's server
- * actions): the call must carry this project's own server key (_shared/auth.ts).
+ * These jobs spend API quota, so only the service role may run them (pg_cron and
+ * the app's server actions). The gateway has already verified the JWT signature;
+ * here we just check its role.
  */
 export function requireServiceRole(req: Request): Response | null {
-  return isServiceCall(req) ? null : json({ error: "service role required" }, 403);
+  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    if (payload.role === "service_role") return null;
+  } catch {
+    // fall through
+  }
+  return json({ error: "service role required" }, 403);
 }
 
 export function json(body: unknown, status = 200) {
