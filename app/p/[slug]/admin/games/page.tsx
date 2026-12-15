@@ -9,7 +9,8 @@ import { poolFormat } from "@/lib/formats";
 import { pmLocked, spreadLabel } from "@/lib/picksmas";
 import { getPicksmas } from "@/lib/picksmasData";
 import { requireCommissioner } from "@/lib/pool";
-import { reloadPicksmas, savePicksmasLine } from "../../picksmas/actions";
+import { addPicksmasTestData, reloadPicksmas, removePicksmasTestData, savePicksmasLine } from "../../picksmas/actions";
+import { isSiteOwner } from "@/lib/siteOwner";
 
 export const metadata: Metadata = { title: "Games" };
 
@@ -71,6 +72,24 @@ export default async function PicksmasGamesAdminPage({ params }: PageProps<"/p/[
           </ul>
         )}
       </SettingsSection>
+      {isSiteOwner(ctx.user.email) && (
+        <SettingsSection
+          title="Test data"
+          description="For trying the pool out: 14 made-up members with spread, over/under, tiebreaker and Single Stat picks, and a line and total for any game ESPN hasn't priced yet. Remove takes the members and all their picks back out."
+        >
+          <div className="flex flex-wrap items-center gap-3 py-2">
+            <ActionButton action={addPicksmasTestData.bind(null, slug, null)} pendingLabel="Adding…">Add test data</ActionButton>
+          </div>
+          {/* Deleting accounts: confirmed first. */}
+          <ActionForm action={removePicksmasTestData.bind(null, slug)} className="flex flex-wrap items-center gap-3 pb-2">
+            <label className="flex items-center gap-2 text-sm whitespace-nowrap text-muted">
+              <input type="checkbox" name="confirm" required className="size-4 accent-[var(--accent)]" />
+              Delete the 14 test members and their picks
+            </label>
+            <SubmitButton kind="secondary" pending="Removing…">Remove test data</SubmitButton>
+          </ActionForm>
+        </SettingsSection>
+      )}
     </div>
   );
 }

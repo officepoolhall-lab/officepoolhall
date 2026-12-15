@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/ActionForm";
 import { getPoolBase, requirePoolCommissioner } from "@/lib/pool";
 import { syncPicksmas } from "@/lib/picksmasData";
+import { clearPicksmasTestData, seedPicksmasTestData } from "@/lib/picksmasDemo";
+import { isSiteOwner } from "@/lib/siteOwner";
 
 // Picksmas: saving picks and the tiebreaker, and the commissioner's line and reload tools.
 // The database functions check membership, the lock and the teams again.
@@ -79,4 +81,24 @@ export async function reloadPicksmas(slug: string, _: ActionState): Promise<Acti
   if (r.error) return { error: r.error };
   refresh(slug);
   return { ok: `Loaded ${r.games} games from ESPN.` };
+}
+
+/** Site owner: 14 test members with picks and lineups, and lines for unpriced games. */
+export async function addPicksmasTestData(slug: string, _: ActionState): Promise<ActionState> {
+  const ctx = await requirePoolCommissioner(slug);
+  if (!isSiteOwner(ctx.user.email)) return { error: "Only the site owner can add test data." };
+  const r = await seedPicksmasTestData(ctx.pool);
+  if (r.error) return { error: r.error };
+  refresh(slug);
+  return { ok: `Added ${r.members} test members${r.lines ? ` and lines for ${r.lines} games` : ""}.` };
+}
+
+/** Site owner: remove every test member (and their picks and lineups). */
+export async function removePicksmasTestData(slug: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const ctx = await requirePoolCommissioner(slug);
+  if (!isSiteOwner(ctx.user.email)) return { error: "Only the site owner can remove test data." };
+  if (form.get("confirm") !== "on") return { error: "Tick the box to confirm." };
+  const r = await clearPicksmasTestData();
+  refresh(slug);
+  return { ok: `Removed ${r.removed} test members.` };
 }
