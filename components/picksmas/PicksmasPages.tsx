@@ -35,7 +35,7 @@ import { PM_GRID, PmBoard, PmDayHeader, PmGameCard } from "./PmBoard";
 import { PmSingleStat } from "./PmSingleStat";
 import { PmTabs } from "./PmTabs";
 import { ChristmasLights } from "./ChristmasLights";
-import { Ornament, Snowfall } from "./Snowfall";
+import { Snowfall } from "./Snowfall";
 
 // The pages of a Picksmas pool: Home, My Picks and Standings (settings.format = "picksmas"),
 // built from the same pieces as the other pools: the page header, Pick 'Em style game cards, the bottom bar on My Picks, and Home's standings column.
@@ -367,19 +367,11 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-x-0 lg:divide-x lg:divide-[color-mix(in_srgb,var(--accent)_35%,transparent)] xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,23.5rem)_minmax(0,1fr)]">
         <FillColumn className="space-y-6 lg:pr-6">
           <section className="border-b border-line pb-4">
-            <div className="flex items-center gap-1.5 text-lg font-bold whitespace-nowrap">
-              <Ornament className="size-5" />
-              <span>
-                <span className="text-[#C62828] dark:text-[#EF5350]">Picks</span>
-                <span className="text-[#2E7D32] dark:text-[#66BB6A]">mas</span>
-              </span>
-            </div>
-            <FitText min={9} className="block text-xs text-muted">Merry Christmas! {d.games.length || 8} games, 10 contests, one champion.</FitText>
             {!d.games.length ? (
-              <p className="mt-1 text-sm text-muted">{NO_GAMES}</p>
+              <p className="text-sm text-muted">{NO_GAMES}</p>
             ) : (
               <>
-                <div className="mt-2 grid grid-cols-2 gap-4 [&>*]:min-w-0">
+                <div className="grid grid-cols-2 gap-4 [&>*]:min-w-0">
                   {!ctx.isGuest && (
                     <div>
                       <FitText min={9} className="text-xs text-muted">{started && mine ? "My Points" : "My Contests"}</FitText>
