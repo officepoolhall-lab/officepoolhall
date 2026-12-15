@@ -22,6 +22,7 @@ import {
   groupPoints,
   overallStandings,
   pickValue,
+  pushPoints,
   picksmasSettings,
   playerStat,
   pmLocked,
@@ -330,7 +331,7 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
       <AutoRefresh active={d.games.some(live)} seconds={60} />
       <Snowfall />
       <ChristmasLights className="-mt-2 mb-2" />
-      <PoolPageHeader title="Standings" sub={`Each correct spread or total pick earns ${fmt(perPick)} points (a push half). Every other contest's finish earns points: 1st of ${n} earns ${n}, down to 1 for last; ties split them.`} now={now} timezone={tz} />
+      <PoolPageHeader title="Standings" sub={`Each correct spread or total pick earns ${perPick} points (a push ${pushPoints(perPick)}). Every other contest's finish earns points: 1st of ${n} earns ${n}, down to 1 for last; ties split them.`} now={now} timezone={tz} />
       <PmTabs base={`/p/${slug}/standings`} tabs={tabs} active={tab} />
       {!n ? (
         <Empty>No entries yet.</Empty>

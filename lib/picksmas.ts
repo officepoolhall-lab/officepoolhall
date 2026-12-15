@@ -295,15 +295,16 @@ export type PmOverallRow = { userId: string; name: string; total: number; byCont
 
 /** Overall: each contest's place points added up; the tiebreaker settles level totals. */
 /**
- * Points for each correct spread or total pick (a push earns half), set so that the picks and
- * the other contests offer the same points: every pick right is worth as much as winning every
- * other contest (each 1st place earns N with N entries). 16 picks, 8 other contests and 12
- * entries: 8 × 12 / 16 = 6 a pick. Rounded to 0.1.
+ * Points for each correct spread or total pick, a whole number, set so that the picks and the
+ * other contests offer about the same points: every pick right is worth about as much as winning
+ * every other contest (each 1st place earns N with N entries). 16 picks, 8 other contests and
+ * 12 entries: 8 × 12 / 16 = 6 a pick. A push earns half, rounded up (pushPoints).
  */
 export function pickValue(entries: number, picks: number, otherContests: number): number {
   if (entries < 1 || picks < 1) return 1;
-  return Math.round(((otherContests * entries) / picks) * 10) / 10;
+  return Math.max(1, Math.round((otherContests * entries) / picks));
 }
+export const pushPoints = (perPick: number) => Math.ceil(perPick / 2);
 
 export function overallStandings(
   contests: Partial<Record<PmContest, PmContestRow[]>>,
@@ -318,7 +319,7 @@ export function overallStandings(
     entries.map((e) => [e.userId, { userId: e.userId, name: e.name, total: 0, byContest: {}, place: 0, tie: tieDistance(e, total) }]),
   );
   for (const [key, list] of Object.entries(contests) as [PmContest, PmContestRow[]][]) {
-    const pts = perPick !== undefined && (key === "ats" || key === "ou") ? list.map((r) => Math.round(r.points * perPick * 100) / 100) : placePoints(list.map((r) => r.place));
+    const pts = perPick !== undefined && (key === "ats" || key === "ou") ? list.map((r) => r.wins * perPick + r.pushes * pushPoints(perPick)) : placePoints(list.map((r) => r.place));
     list.forEach((r, i) => {
       const row = rows.get(r.userId);
       if (!row) return;
