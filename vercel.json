@@ -21,6 +21,10 @@
       "schedule": "7 13 * * *"
     },
     {
+      "path": "/api/ops/finalize",
+      "schedule": "37 12 * * *"
+    },
+    {
       "path": "/api/ops/export",
       "schedule": "23 13 * * 1"
     }
