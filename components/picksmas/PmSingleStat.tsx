@@ -49,7 +49,7 @@ export function PmSingleStat({
   const gameOf = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
   const locked = (p: P | undefined) => {
     const g = p && gameOf.get(p.gameId);
-    return Boolean(g && (Date.parse(g.startAt) <= now || g.status !== "scheduled"));
+    return Boolean(g && (Date.parse(g.lockAt) <= now || g.status !== "scheduled"));
   };
 
   const save = (next: string[]) => {

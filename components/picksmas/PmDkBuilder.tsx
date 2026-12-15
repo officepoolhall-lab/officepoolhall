@@ -13,7 +13,7 @@ import { PmPlayerCard } from "./PmPlayerCard";
 // the top, the contest's players below (filter by spot and game, search by name). A tap fills the
 // first open spot he fits, or drops him; every change saves at once and the database checks the
 // cap, the spots and the locks again. In a Showdown a player goes in as Captain (1.5x salary and
-// points) or in a flex spot. A player locks at his game's start.
+// points) or in a flex spot. Every lineup locks when the pool's first game starts.
 
 export type DkBuilderPlayer = PmPlayer & DkPlayer & { pts: number };
 
@@ -62,7 +62,7 @@ export function PmDkBuilder({
   const gameOf = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
   const locked = (p: DkBuilderPlayer | undefined) => {
     const g = p && gameOf.get(p.gameId);
-    return Boolean(g && (Date.parse(g.startAt) <= now || g.status !== "scheduled"));
+    return Boolean(g && (Date.parse(g.lockAt) <= now || g.status !== "scheduled"));
   };
 
   const save = (next: string[]) => {

@@ -53,7 +53,7 @@ export function PmGameCard({
   const final = g.status === "final";
   const live = g.status === "in_progress";
   const started = live || final;
-  const msToLock = Date.parse(g.startAt) - now;
+  const msToLock = Date.parse(g.lockAt) - now;
   const countdown = editable && !locked && msToLock < 3 * 3_600_000;
   const off = g.status === "postponed" || g.status === "cancelled";
   const ats = pickResult(g, choice.ats ? { userId: "", gameId: g.id, kind: "ats", teamId: choice.ats, side: null } : undefined);
