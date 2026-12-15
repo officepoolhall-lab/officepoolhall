@@ -295,16 +295,17 @@ export type PmOverallRow = { userId: string; name: string; total: number; byCont
 
 /** Overall: each contest's place points added up; the tiebreaker settles level totals. */
 /**
- * Points for each correct spread or total pick, a whole number, set so that the picks and the
+ * Points for each correct spread or total pick, in half points, set so that the picks and the
  * other contests offer about the same points: every pick right is worth about as much as winning
  * every other contest (each 1st place earns N with N entries). 16 picks, 8 other contests and
- * 12 entries: 8 × 12 / 16 = 6 a pick. A push earns half, rounded up (pushPoints).
+ * 13 entries: 8 × 13 / 16 = 6.5 a pick. A push earns half, to the half point above (pushPoints).
  */
 export function pickValue(entries: number, picks: number, otherContests: number): number {
   if (entries < 1 || picks < 1) return 1;
-  return Math.max(1, Math.round((otherContests * entries) / picks));
+  return Math.max(0.5, Math.round(((otherContests * entries) / picks) * 2) / 2);
 }
-export const pushPoints = (perPick: number) => Math.ceil(perPick / 2);
+/** A push: half a pick, to the half point above (6 → 3, 6.5 → 3.5, 7.5 → 4). */
+export const pushPoints = (perPick: number) => Math.ceil(perPick) / 2;
 
 export function overallStandings(
   contests: Partial<Record<PmContest, PmContestRow[]>>,
