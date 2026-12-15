@@ -70,8 +70,10 @@ function standings(d: PicksmasData, l: PicksmasLineups, settings: unknown) {
       return d.games.some((g) => begun(g) && (!league || g.league === league) && (!meta?.teams || meta.teams.includes(g.home.abbr.toUpperCase())));
     }).map((c) => [c, contests[c]]),
   ) as Partial<Record<PmContest, PmContestRow[]>>;
-  // Spread and total picks: points per correct pick, all of them together weighted like one contest.
-  const perPick = pickValue(d.entries.length, d.games.length * 2);
+  // Spread and total picks: points per correct pick, so all the picks offer as many points as
+  // all the other contests together.
+  const others = (Object.keys(contests) as PmContest[]).filter((c) => c !== "ats" && c !== "ou").length;
+  const perPick = pickValue(d.entries.length, d.games.length * 2, others || 8);
   return { contests, perPick, overall: overallStandings(scoring, d.entries, d.games, d.tiebreakGameId, perPick) };
 }
 

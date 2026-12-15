@@ -295,15 +295,14 @@ export type PmOverallRow = { userId: string; name: string; total: number; byCont
 
 /** Overall: each contest's place points added up; the tiebreaker settles level totals. */
 /**
- * Points for each correct spread or total pick (a push earns half), set so that all the picks
- * together count as much as one other contest: the usual gap between entries over P coin-flip
- * picks (√P / 2 picks) times this value matches the usual gap in one contest's place points
- * (√((N² − 1) / 12) with N entries). 12 entries and 16 picks: 1.7 a pick. Rounded to 0.1.
+ * Points for each correct spread or total pick (a push earns half), set so that the picks and
+ * the other contests offer the same points: every pick right is worth as much as winning every
+ * other contest (each 1st place earns N with N entries). 16 picks, 8 other contests and 12
+ * entries: 8 × 12 / 16 = 6 a pick. Rounded to 0.1.
  */
-export function pickValue(entries: number, picks: number): number {
-  if (entries < 2 || picks < 1) return 1;
-  const contestSpread = Math.sqrt((entries * entries - 1) / 12);
-  return Math.round(((2 * contestSpread) / Math.sqrt(picks)) * 10) / 10;
+export function pickValue(entries: number, picks: number, otherContests: number): number {
+  if (entries < 1 || picks < 1) return 1;
+  return Math.round(((otherContests * entries) / picks) * 10) / 10;
 }
 
 export function overallStandings(
