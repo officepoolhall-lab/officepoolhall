@@ -1,0 +1,115 @@
+import "server-only";
+import { createAdminClient } from "./supabase/admin";
+import { loadPlayers, syncPicksmas } from "./picksmasData";
+
+// Test data for a Picksmas pool (Commissioner → Games, site owner only): 14 made-up members
+// with spread, over/under and tiebreaker picks and a Single Stat lineup each, plus a line and
+// total for any game ESPN hasn't priced yet. The members' sign-ins use an address at
+// picksmas-test.invalid (no mail can reach it), which is how Remove test data finds them again.
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- the Picksmas tables aren't in the generated types yet */
+type Db = { from: (t: string) => any; rpc: (fn: string, args?: Record<string, unknown>) => any; auth: any };
+const admin = () => createAdminClient() as unknown as Db;
+type Row = Record<string, any>;
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export const TEST_DOMAIN = "picksmas-test.invalid";
+
+const NAMES = [
+  "Holly Berry", "Nick Claus", "Ivy Winters", "Jack Frost", "Carol Singer", "Rudy Rednose", "Noel Evergreen",
+  "Gwen Gingerbread", "Buddy Elfman", "Mary Mistletoe", "Kris Kringle", "Joy Tidings", "Sonny Snowman", "Ellie Tinsel",
+];
+
+const pick = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)]!;
+const half = (lo: number, hi: number) => Math.round((lo + Math.random() * (hi - lo)) * 2) / 2;
+const shuffle = <T,>(list: T[]) => [...list].sort(() => Math.random() - 0.5);
+
+export async function seedPicksmasTestData(pool: { id: string; season: number; settings: unknown }): Promise<{ members: number; lines: number; error?: string }> {
+  const db = admin();
+  // The games (and players) first, if the pool hasn't loaded them yet.
+  await syncPicksmas(pool);
+  await loadPlayers(pool.id, "nba");
+
+  const { data: gameRows } = await db
+    .from("picksmas_games")
+    .select("game_id, home_spread, total, game:games!inner ( sport, home_team_id, away_team_id )")
+    .eq("pool_id", pool.id);
+  const games = (gameRows ?? []) as Row[];
+  if (!games.length) return { members: 0, lines: 0, error: "The pool has no games yet. Try Reload from ESPN first." };
+
+  // A line and total for every game still missing one (NBA: 1.5–9.5 and 212–236; NFL: 1–7.5 and 38–50).
+  let lines = 0;
+  for (const g of games) {
+    if (g.home_spread !== null && g.total !== null) continue;
+    const nba = g.game.sport === "nba";
+    const spread = g.home_spread ?? (Math.random() < 0.6 ? -1 : 1) * (nba ? half(1.5, 9.5) : half(1, 7.5));
+    const total = g.total ?? (nba ? half(212, 236) : half(38, 50));
+    await db.from("picksmas_games").update({ home_spread: spread, total, line_source: "commissioner", updated_at: new Date().toISOString() }).eq("pool_id", pool.id).eq("game_id", g.game_id);
+    lines++;
+  }
+
+  // NBA players, by team, for the Single Stat lineups.
+  const { data: playerRows } = await db.from("picksmas_players").select("espn_id, team_id, status").eq("pool_id", pool.id).eq("league", "nba");
+  const players = ((playerRows ?? []) as Row[]).filter((p) => !/out/i.test(p.status ?? ""));
+
+  let members = 0;
+  for (const [i, name] of NAMES.entries()) {
+    const email = `player${i + 1}@${TEST_DOMAIN}`;
+    // Reuse the account if an earlier run made it.
+    let userId: string | null = null;
+    const created = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { display_name: name } });
+    if (created.error) {
+      const { data: found } = await db.from("profiles").select("id").eq("display_name", name).limit(1);
+      userId = found?.[0]?.id ?? null;
+    } else {
+      userId = created.data.user?.id ?? null;
+    }
+    if (!userId) continue;
+    await db.from("pool_members").upsert({ pool_id: pool.id, user_id: userId, role: "player" }, { onConflict: "pool_id,user_id" });
+
+    // Every game: a team against the spread and a side of the total.
+    const picks = games.flatMap((g) => [
+      { pool_id: pool.id, user_id: userId, game_id: g.game_id, kind: "ats", team_id: pick([g.game.home_team_id, g.game.away_team_id]), side: null },
+      { pool_id: pool.id, user_id: userId, game_id: g.game_id, kind: "ou", team_id: null, side: pick(["over", "under"]) },
+    ]);
+    await db.from("picksmas_picks").upsert(picks, { onConflict: "pool_id,user_id,game_id,kind" });
+    await db.from("picksmas_entries").upsert({ pool_id: pool.id, user_id: userId, tiebreak: Math.round(200 + Math.random() * 45) }, { onConflict: "pool_id,user_id" });
+
+    // Single Stat: 3 players from at least 2 teams.
+    if (players.length >= 3) {
+      let three: Row[] = [];
+      for (let tries = 0; tries < 10; tries++) {
+        three = shuffle(players).slice(0, 3);
+        if (new Set(three.map((p) => p.team_id)).size >= 2) break;
+      }
+      await db
+        .from("picksmas_lineups")
+        .upsert({ pool_id: pool.id, user_id: userId, contest: "nba_single", players: three.map((p) => `nba:${p.espn_id}`), captain: null }, { onConflict: "pool_id,user_id,contest" });
+    }
+    members++;
+  }
+  return { members, lines };
+}
+
+/** Remove the test members (their accounts, and with them their picks and lineups) from every pool. */
+export async function clearPicksmasTestData(): Promise<{ removed: number }> {
+  const db = admin();
+  let removed = 0;
+  for (let page = 1; page <= 20; page++) {
+    const { data } = await db.auth.admin.listUsers({ page, perPage: 200 });
+    const users = (data?.users ?? []) as { id: string; email?: string }[];
+    for (const u of users) {
+      if (u.email?.endsWith(`@${TEST_DOMAIN}`)) {
+        // Their rows go first, in case a table doesn't cascade from the account.
+        await db.from("picksmas_picks").delete().eq("user_id", u.id);
+        await db.from("picksmas_lineups").delete().eq("user_id", u.id);
+        await db.from("picksmas_entries").delete().eq("user_id", u.id);
+        await db.from("pool_members").delete().eq("user_id", u.id);
+        const r = await db.auth.admin.deleteUser(u.id);
+        if (!r.error) removed++;
+      }
+    }
+    if (users.length < 200) break;
+  }
+  return { removed };
+}
