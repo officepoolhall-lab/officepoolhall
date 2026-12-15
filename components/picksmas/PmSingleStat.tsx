@@ -6,6 +6,7 @@ import { LockIcon, TeamLogo, chipClass } from "@/components/ui";
 import { timeOnly } from "@/lib/format";
 import type { PmGame, PmPlayer } from "@/lib/picksmas";
 import { savePicksmasLineup } from "@/app/p/[slug]/picksmas/actions";
+import { PmPlayerCard } from "./PmPlayerCard";
 
 // NBA Single Stat on My Picks: your 3 players across the top, the player list below (filter by
 // game, search by name). A tap adds or drops a player and saves at once; a player locks at his
@@ -42,6 +43,7 @@ export function PmSingleStat({
   const [saving, start] = useTransition();
   const [game, setGame] = useState<string>("all");
   const [q, setQ] = useState("");
+  const [card, setCard] = useState<string | null>(null);
 
   const byKey = useMemo(() => new Map(players.map((p) => [p.key, p])), [players]);
   const gameOf = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
@@ -76,15 +78,16 @@ export function PmSingleStat({
 
   return (
     <>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
       {/* Your lineup: three slots. */}
-      <section className="mb-5">
+      <section className="min-w-0 lg:sticky lg:top-4 lg:self-start">
         <div className="mb-2 flex items-baseline justify-between gap-3">
           <h2 className="text-xs font-semibold tracking-wide text-accent uppercase">My Lineup</h2>
           <span className="text-sm text-muted tabular-nums">
             {statLabel}: <span className="font-bold text-ink">{total}</span>
           </span>
         </div>
-        <ul className="grid gap-2 sm:grid-cols-3">
+        <ul className="grid gap-2">
           {[0, 1, 2].map((i) => {
             const p = byKey.get(lineup[i] ?? "");
             const g = p && gameOf.get(p.gameId);
@@ -92,6 +95,7 @@ export function PmSingleStat({
               <li key={i} className={`flex min-h-14 items-center gap-2.5 rounded-[10px] px-3 py-2 ${p ? "bg-accent/10 ring-1 ring-accent" : "border border-dashed border-line"}`}>
                 {p ? (
                   <>
+                    <button type="button" onClick={() => setCard(p.key)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded text-left hover:bg-hover">
                     <PlayerFace p={p} />
                     <span className="min-w-0 flex-1">
                       <FitText min={10} className="block text-[15px] leading-tight font-semibold text-ink">{p.name}</FitText>
@@ -99,6 +103,7 @@ export function PmSingleStat({
                         {p.teamAbbr}{p.position ? ` · ${p.position}` : ""}{g ? ` · ${g.status === "final" ? "Final" : g.status === "in_progress" ? "Live" : timeOnly(g.startAt, timezone)}` : ""}
                       </FitText>
                     </span>
+                    </button>
                     <span className="text-right text-[15px] font-bold tabular-nums">{p.stat}</span>
                     {locked(p) ? (
                       <LockIcon className="size-3.5 text-muted" />
@@ -121,7 +126,7 @@ export function PmSingleStat({
 
       {/* The player list. */}
       {!readOnly && (
-        <section>
+        <section className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <div className="flex">
               <div className="flex flex-wrap gap-1">
@@ -145,21 +150,15 @@ export function PmSingleStat({
           {!players.length ? (
             <p className="py-10 text-center text-sm text-muted">The player list loads from ESPN with the games. Check back soon.</p>
           ) : (
-            <ul className="divide-y divide-line border-y border-line lg:grid lg:grid-cols-2 lg:gap-x-6 lg:divide-y-0 xl:grid-cols-3">
+            <ul className="divide-y divide-line border-y border-line xl:grid xl:grid-cols-2 xl:gap-x-6 xl:divide-y-0 xl:[&>li]:border-b xl:[&>li]:border-line">
               {list.map((p) => {
                 const on = lineup.includes(p.key);
                 const lock = locked(p);
                 const inj = injuryShort(p.status);
                 const g = gameOf.get(p.gameId);
                 return (
-                  <li key={p.key} className="lg:border-b lg:border-line">
-                    <button
-                      type="button"
-                      onClick={() => toggle(p)}
-                      disabled={lock}
-                      aria-pressed={on}
-                      className={`flex w-full cursor-pointer items-center gap-2.5 px-1 py-1.5 text-left transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 ${on ? "bg-accent/10" : ""}`}
-                    >
+                  <li key={p.key} className={`flex items-center gap-2.5 px-1 py-1.5 ${on ? "bg-accent/10" : ""} ${lock ? "opacity-60" : ""}`}>
+                    <button type="button" onClick={() => setCard(p.key)} aria-label={`${p.name}: stats`} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded text-left hover:bg-hover">
                       <PlayerFace p={p} />
                       <span className="min-w-0 flex-1">
                         <FitText min={10} className={`block text-sm leading-tight font-semibold ${on ? "text-accent" : "text-ink"}`}>{p.name}</FitText>
@@ -168,18 +167,29 @@ export function PmSingleStat({
                         </FitText>
                       </span>
                       {inj && <span className="shrink-0 rounded bg-loss/15 px-1.5 py-px text-[10px] font-bold text-loss">{inj}</span>}
-                      {lock ? (
-                        <LockIcon className="size-3.5 shrink-0 text-muted" />
-                      ) : (
-                        <span className={`grid size-7 shrink-0 place-items-center rounded-full text-base font-semibold ${on ? "bg-accent text-white" : "bg-surface text-accent"}`}>{on ? "✓" : "+"}</span>
-                      )}
                     </button>
+                    {lock ? (
+                      <LockIcon className="size-3.5 shrink-0 text-muted" />
+                    ) : (
+                      <button type="button" onClick={() => toggle(p)} aria-pressed={on} aria-label={on ? `Drop ${p.name}` : `Add ${p.name}`} className={`grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-base font-semibold transition ${on ? "bg-accent text-white hover:brightness-110" : "bg-surface text-accent hover:bg-hover"}`}>
+                        {on ? "✓" : "+"}
+                      </button>
+                    )}
                   </li>
                 );
               })}
             </ul>
           )}
         </section>
+      )}
+      </div>
+      {card && byKey.get(card) && (
+        <PmPlayerCard
+          slug={slug}
+          player={byKey.get(card)!}
+          sub={[byKey.get(card)!.teamAbbr, byKey.get(card)!.position].filter(Boolean).join(" · ")}
+          onClose={() => setCard(null)}
+        />
       )}
       <div className="h-16" />
 

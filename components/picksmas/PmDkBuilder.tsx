@@ -7,6 +7,7 @@ import { timeOnly } from "@/lib/format";
 import type { PmGame, PmPlayer } from "@/lib/picksmas";
 import { dkLineupError, salaryUsed, slotFor, type DkMeta, type DkPlayer } from "@/lib/picksmasDk";
 import { savePicksmasDkLineup } from "@/app/p/[slug]/picksmas/actions";
+import { PmPlayerCard } from "./PmPlayerCard";
 
 // One DraftKings-style lineup on My Picks (All Day, Tiers or Showdown): the roster spots across
 // the top, the contest's players below (filter by spot and game, search by name). A tap fills the
@@ -15,6 +16,10 @@ import { savePicksmasDkLineup } from "@/app/p/[slug]/picksmas/actions";
 // points) or in a flex spot. A player locks at his game's start.
 
 export type DkBuilderPlayer = PmPlayer & DkPlayer & { pts: number };
+
+type SortKey = "name" | "game" | "pos" | "avg" | "value" | "salary";
+/** The first tap on a column: names A–Z, games by start time, salary and averages highest first. */
+const DEFAULT_DIR: Record<SortKey, 1 | -1> = { name: 1, game: 1, pos: 1, avg: -1, value: -1, salary: -1 };
 
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, ""));
@@ -50,6 +55,8 @@ export function PmDkBuilder({
   const [spot, setSpot] = useState<string>("all");
   const [game, setGame] = useState<string>("all");
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>(() => ({ key: meta.kind === "tiers" ? "pos" : "salary", dir: meta.kind === "tiers" ? 1 : -1 }));
+  const [card, setCard] = useState<string | null>(null);
 
   const byKey = useMemo(() => new Map(players.map((p) => [p.key, p])), [players]);
   const gameOf = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
@@ -97,157 +104,210 @@ export function PmDkBuilder({
 
   // Spot filters: the positions (All Day), the tiers (Tiers); none in a Showdown.
   const spots = meta.kind === "showdown" ? [] : [...new Set(meta.slots.filter((s) => !["FLEX", "G", "F", "UTIL"].includes(s)))];
-  const list = players
-    .filter((p) => (spot === "all" || p.slots.includes(spot)) && (game === "all" || p.gameId === game) && (!q || p.name.toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || (b.salary ?? 0) - (a.salary ?? 0) || (b.fppg ?? 0) - (a.fppg ?? 0) || a.name.localeCompare(b.name));
+  const list = players.filter((p) => (spot === "all" || p.slots.includes(spot)) && (game === "all" || p.gameId === game) && (!q || p.name.toLowerCase().includes(q.toLowerCase())));
+  /** Average points per $1,000 of salary. */
+  const value = (p: DkBuilderPlayer) => (p.salary ? ((p.fppg ?? 0) * 1000) / p.salary : 0);
+
+  const sorted = [...list].sort((a, b) => {
+    const dir = sort.dir;
+    const g = (p: DkBuilderPlayer) => Date.parse(gameOf.get(p.gameId)?.startAt ?? "") || 0;
+    const v =
+      sort.key === "name" ? a.name.localeCompare(b.name)
+      : sort.key === "game" ? g(a) - g(b) || a.teamAbbr.localeCompare(b.teamAbbr)
+      : sort.key === "pos" ? (meta.kind === "tiers" ? (a.tier ?? 9) - (b.tier ?? 9) : (a.position ?? "").localeCompare(b.position ?? ""))
+      : sort.key === "avg" ? (a.fppg ?? -1) - (b.fppg ?? -1)
+      : sort.key === "value" ? value(a) - value(b)
+      : (a.salary ?? 0) - (b.salary ?? 0);
+    return v * dir || (b.salary ?? 0) - (a.salary ?? 0) || a.name.localeCompare(b.name);
+  });
+  const head = (key: SortKey, label: string, cls = "") => (
+    <button
+      type="button"
+      onClick={() => setSort((s0) => ({ key, dir: s0.key === key ? (-s0.dir as 1 | -1) : DEFAULT_DIR[key] }))}
+      aria-label={`Sort by ${label}`}
+      className={`flex cursor-pointer items-center gap-0.5 rounded px-0.5 hover:bg-hover hover:text-ink ${sort.key === key ? "text-ink" : ""} ${cls}`}
+    >
+      {label}
+      {sort.key === key && <span aria-hidden>{sort.dir === 1 ? "▲" : "▼"}</span>}
+    </button>
+  );
+  const sub = (p: DkBuilderPlayer, slot?: string) =>
+    [p.teamAbbr, p.position, meta.cap ? money(capCost(meta, slot ?? "", p.salary)) : `Tier ${p.tier}`].filter(Boolean).join(" · ");
+  // Player, (game from sm up), position or tier, average, (salary), add.
+  const cols = meta.cap
+    ? "grid-cols-[minmax(0,1fr)_2.25rem_2.75rem_4rem_auto] sm:grid-cols-[minmax(0,1fr)_4.5rem_2.5rem_3rem_4.25rem_auto]"
+    : "grid-cols-[minmax(0,1fr)_2.25rem_2.75rem_auto] sm:grid-cols-[minmax(0,1fr)_4.5rem_2.5rem_3rem_auto]";
+
+  const lineupPanel = (
+    <section className="min-w-0 lg:sticky lg:top-4 lg:self-start">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <h2 className="text-xs font-semibold tracking-wide text-accent uppercase">My Lineup</h2>
+        <FitText min={10} className="text-right text-sm text-muted tabular-nums">
+          {meta.cap ? <>Left: <span className={`font-bold ${left < 0 ? "text-loss" : "text-ink"}`}>{money(left)}</span> · </> : null}
+          Pts: <span className="font-bold text-ink">{fmt(Math.round(total * 100) / 100)}</span>
+        </FitText>
+      </div>
+      <ul className="grid gap-1.5">
+        {meta.slots.map((slot, i) => {
+          const p = byKey.get(lineup[i] ?? "");
+          const g = p && gameOf.get(p.gameId);
+          const cpt = slot === "CPT";
+          return (
+            <li key={i} className={`flex min-h-12 items-center gap-2 rounded-[10px] px-2 py-1.5 ${p ? "bg-accent/10 ring-1 ring-accent" : "border border-dashed border-line"}`}>
+              <span className={`grid h-6 w-10 shrink-0 place-items-center rounded text-[11px] font-bold ${cpt ? "bg-[#c9a227] text-white" : "bg-surface text-muted"}`}>{slot}</span>
+              {p ? (
+                <>
+                  <button type="button" onClick={() => setCard(p.key)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded text-left hover:bg-hover">
+                    <PlayerFace p={p} />
+                    <span className="min-w-0 flex-1">
+                      <FitText min={10} className="block text-sm leading-tight font-semibold text-ink">{p.name}</FitText>
+                      <FitText min={9} className="block text-xs text-muted">
+                        {sub(p, slot)}{g ? ` · ${g.status === "final" ? "Final" : g.status === "in_progress" ? "Live" : timeOnly(g.startAt, timezone)}` : ""}
+                      </FitText>
+                    </span>
+                  </button>
+                  <span className="text-right text-sm font-bold tabular-nums">{fmt(Math.round(p.pts * (cpt ? 1.5 : 1) * 100) / 100)}</span>
+                  {locked(p) ? (
+                    <LockIcon className="size-3.5 shrink-0 text-muted" />
+                  ) : (
+                    !readOnly && (
+                      <button type="button" onClick={() => drop(i)} aria-label={`Drop ${p.name}`} className="-mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-hover hover:text-ink">
+                        ×
+                      </button>
+                    )
+                  )}
+                </>
+              ) : (
+                <FitText min={10} className="min-w-0 flex-1 text-sm text-muted">{cpt ? "Captain · 1.5x points" : meta.kind === "tiers" ? `Tier ${slot.slice(1)}` : "Open"}</FitText>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+
+  const addButtons = (p: DkBuilderPlayer, after?: () => void) => {
+    const on = lineup.includes(p.key);
+    if (locked(p)) return <LockIcon className="size-3.5 shrink-0 text-muted" />;
+    if (readOnly) return null;
+    if (on)
+      return (
+        <button type="button" onClick={() => (add(p), after?.())} aria-label={`Drop ${p.name}`} className="grid h-7 min-w-7 shrink-0 cursor-pointer place-items-center rounded-full bg-accent px-2 text-xs font-semibold text-white transition hover:brightness-110">
+          {meta.kind === "showdown" ? (lineup[0] === p.key ? "✓ CPT" : "✓ Flex") : "✓"}
+        </button>
+      );
+    if (meta.kind === "showdown")
+      return (
+        <span className="flex shrink-0 gap-1">
+          <button type="button" onClick={() => (add(p, "CPT"), after?.())} aria-label={`${p.name} as Captain, ${money(capCost(meta, "CPT", p.salary))}`} className="grid h-7 w-9 cursor-pointer place-items-center rounded-full bg-surface text-[11px] font-bold text-[#a8861a] transition hover:bg-hover">CPT</button>
+          <button type="button" onClick={() => (add(p, "FLEX"), after?.())} aria-label={`Add ${p.name}`} className="grid size-7 cursor-pointer place-items-center rounded-full bg-surface text-base font-semibold text-accent transition hover:bg-hover">+</button>
+        </span>
+      );
+    return (
+      <button type="button" onClick={() => (add(p), after?.())} aria-label={`Add ${p.name}`} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full bg-surface text-base font-semibold text-accent transition hover:bg-hover">+</button>
+    );
+  };
+
+  const playerPanel = (
+    <section className="min-w-0">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-1">
+          {spots.length > 0 && (
+            <>
+              <button type="button" onClick={() => setSpot("all")} className={`${chipClass(spot === "all", "", "xs")} cursor-pointer`}>All</button>
+              {spots.map((s0) => (
+                <button key={s0} type="button" onClick={() => setSpot(s0)} className={`${chipClass(spot === s0, "", "xs")} cursor-pointer`}>
+                  {meta.kind === "tiers" ? `Tier ${s0.slice(1)}` : s0}
+                </button>
+              ))}
+            </>
+          )}
+          {games.length > 1 && (
+            <>
+              <span aria-hidden className="mx-1 self-center text-faint">|</span>
+              <button type="button" onClick={() => setGame("all")} className={`${chipClass(game === "all", "", "xs")} cursor-pointer`}>All games</button>
+              {games.map((g) => (
+                <button key={g.id} type="button" onClick={() => setGame(g.id)} className={`${chipClass(game === g.id, "", "xs")} cursor-pointer whitespace-nowrap`}>
+                  {g.away.abbr} @ {g.home.abbr}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search players"
+          aria-label="Search players"
+          className="h-8 w-full rounded-lg border border-line bg-bg px-3 text-sm outline-none focus:border-accent sm:ml-auto sm:w-56"
+        />
+      </div>
+      {!players.length ? (
+        <p className="py-10 text-center text-sm text-muted">The player list loads from ESPN with the games. Check back soon.</p>
+      ) : (
+        <>
+          <div className={`grid ${cols} items-center gap-2 border-b border-line px-1 py-1.5 text-[11px] font-bold tracking-wide text-muted uppercase`}>
+            {head("name", "Player")}
+            {head("game", "Game", "hidden sm:flex")}
+            {head("pos", meta.kind === "tiers" ? "Tier" : "Pos")}
+            {head("avg", "Avg", "justify-self-end")}
+            {meta.cap && head("salary", "Salary", "justify-self-end")}
+            <span className="w-7" />
+          </div>
+          <ul className="divide-y divide-line border-b border-line">
+            {sorted.map((p) => {
+              const on = lineup.includes(p.key);
+              const inj = injuryShort(p.status);
+              const g = gameOf.get(p.gameId);
+              return (
+                <li key={p.key} className={`grid ${cols} items-center gap-2 px-1 py-1.5 ${on ? "bg-accent/10" : ""} ${locked(p) ? "opacity-60" : ""}`}>
+                  <button type="button" onClick={() => setCard(p.key)} className="flex min-w-0 cursor-pointer items-center gap-2 rounded text-left hover:bg-hover" aria-label={`${p.name}: stats`}>
+                    <PlayerFace p={p} />
+                    <span className="min-w-0 flex-1">
+                      <FitText min={10} className={`block text-sm leading-tight font-semibold ${on ? "text-accent" : "text-ink"}`}>{p.name}</FitText>
+                      <FitText min={9} className="block text-xs text-muted">
+                        {p.teamAbbr}
+                        {g ? <span className="sm:hidden"> · {g.away.abbr}@{g.home.abbr}</span> : ""}
+                        {meta.cap && p.fppg != null && p.salary ? ` · ${value(p).toFixed(1)}x value` : ""}
+                        {g && g.status !== "scheduled" ? ` · ${fmt(p.pts)} pts` : ""}
+                      </FitText>
+                    </span>
+                    {inj && <span className="shrink-0 rounded bg-loss/15 px-1.5 py-px text-[10px] font-bold text-loss">{inj}</span>}
+                  </button>
+                  <FitText min={9} className="hidden text-xs text-muted sm:block">{g ? `${g.away.abbr}@${g.home.abbr}` : ""}</FitText>
+                  <span className="text-xs font-semibold text-muted">{meta.kind === "tiers" ? `T${p.tier}` : p.position}</span>
+                  <span className="justify-self-end text-sm tabular-nums text-muted">{p.fppg != null ? fmt(p.fppg) : "–"}</span>
+                  {meta.cap && <span className="justify-self-end text-sm font-semibold tabular-nums">{money(p.salary ?? 0)}</span>}
+                  <span className="flex justify-end">{addButtons(p)}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-1.5 text-[11px] text-muted">Avg: DraftKings points a game this season.{meta.cap ? " Value: average points per $1,000 of salary." : ""} Tap a player for his game log.</p>
+        </>
+      )}
+    </section>
+  );
+
+  const cardPlayer = card ? byKey.get(card) : undefined;
+  const cardSlot = cardPlayer ? meta.slots[lineup.indexOf(cardPlayer.key)] : undefined;
 
   return (
     <>
-      <section className="mb-5">
-        <div className="mb-2 flex items-baseline justify-between gap-3">
-          <h2 className="text-xs font-semibold tracking-wide text-accent uppercase">My Lineup</h2>
-          <span className="text-sm text-muted tabular-nums">
-            {meta.cap ? <>Salary left: <span className={`font-bold ${left < 0 ? "text-loss" : "text-ink"}`}>{money(left)}</span> · </> : null}
-            Points: <span className="font-bold text-ink">{fmt(Math.round(total * 100) / 100)}</span>
-          </span>
-        </div>
-        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {meta.slots.map((slot, i) => {
-            const p = byKey.get(lineup[i] ?? "");
-            const g = p && gameOf.get(p.gameId);
-            const cpt = slot === "CPT";
-            return (
-              <li key={i} className={`flex min-h-14 items-center gap-2.5 rounded-[10px] px-2.5 py-2 ${p ? "bg-accent/10 ring-1 ring-accent" : "border border-dashed border-line"}`}>
-                <span className={`grid h-6 w-10 shrink-0 place-items-center rounded text-[11px] font-bold ${cpt ? "bg-[#c9a227] text-white" : "bg-surface text-muted"}`}>{slot}</span>
-                {p ? (
-                  <>
-                    <PlayerFace p={p} />
-                    <span className="min-w-0 flex-1">
-                      <FitText min={10} className="block text-[15px] leading-tight font-semibold text-ink">{p.name}</FitText>
-                      <FitText min={9} className="block text-xs text-muted">
-                        {p.teamAbbr}{p.position ? ` · ${p.position}` : ""}{meta.cap ? ` · ${money(capCost(meta, slot, p.salary))}` : ""}{g ? ` · ${g.status === "final" ? "Final" : g.status === "in_progress" ? "Live" : timeOnly(g.startAt, timezone)}` : ""}
-                      </FitText>
-                    </span>
-                    <span className="text-right text-[15px] font-bold tabular-nums">{fmt(Math.round(p.pts * (cpt ? 1.5 : 1) * 100) / 100)}</span>
-                    {locked(p) ? (
-                      <LockIcon className="size-3.5 shrink-0 text-muted" />
-                    ) : (
-                      !readOnly && (
-                        <button type="button" onClick={() => drop(i)} aria-label={`Drop ${p.name}`} className="-mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-hover hover:text-ink">
-                          ×
-                        </button>
-                      )
-                    )}
-                  </>
-                ) : (
-                  <FitText min={10} className="min-w-0 flex-1 text-sm text-muted">{cpt ? "Captain · 1.5x points" : meta.kind === "tiers" ? `Tier ${slot.slice(1)}` : "Open"}</FitText>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {!readOnly && (
-        <section>
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-1">
-              {spots.length > 0 && (
-                <>
-                  <button type="button" onClick={() => setSpot("all")} className={`${chipClass(spot === "all", "", "xs")} cursor-pointer`}>All</button>
-                  {spots.map((s) => (
-                    <button key={s} type="button" onClick={() => setSpot(s)} className={`${chipClass(spot === s, "", "xs")} cursor-pointer`}>
-                      {meta.kind === "tiers" ? `Tier ${s.slice(1)}` : s}
-                    </button>
-                  ))}
-                </>
-              )}
-              {games.length > 1 && (
-                <>
-                  <span aria-hidden className="mx-1 self-center text-faint">|</span>
-                  <button type="button" onClick={() => setGame("all")} className={`${chipClass(game === "all", "", "xs")} cursor-pointer`}>All games</button>
-                  {games.map((g) => (
-                    <button key={g.id} type="button" onClick={() => setGame(g.id)} className={`${chipClass(game === g.id, "", "xs")} cursor-pointer whitespace-nowrap`}>
-                      {g.away.abbr} @ {g.home.abbr}
-                    </button>
-                  ))}
-                </>
-              )}
-            </div>
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search players"
-              aria-label="Search players"
-              className="h-8 w-full rounded-lg border border-line bg-bg px-3 text-sm outline-none focus:border-accent sm:ml-auto sm:w-56"
-            />
-          </div>
-          {!players.length ? (
-            <p className="py-10 text-center text-sm text-muted">The player list loads from ESPN with the games. Check back soon.</p>
-          ) : (
-            <ul className="divide-y divide-line border-y border-line lg:grid lg:grid-cols-2 lg:gap-x-6 lg:divide-y-0">
-              {list.map((p) => {
-                const on = lineup.includes(p.key);
-                const lock = locked(p);
-                const inj = injuryShort(p.status);
-                const g = gameOf.get(p.gameId);
-                const info = (
-                  <span className="min-w-0 flex-1">
-                    <FitText min={10} className={`block text-sm leading-tight font-semibold ${on ? "text-accent" : "text-ink"}`}>{p.name}</FitText>
-                    <FitText min={9} className="block text-xs text-muted">
-                      {p.teamAbbr}{p.position ? ` · ${p.position}` : ""}{p.fppg != null ? ` · ${fmt(p.fppg)} avg` : ""}{g && games.length > 1 ? ` · ${g.away.abbr} @ ${g.home.abbr}` : ""}{g && g.status !== "scheduled" ? ` · ${fmt(p.pts)} pts` : ""}
-                    </FitText>
-                  </span>
-                );
-                const price = meta.cap ? <span className="shrink-0 text-sm font-semibold tabular-nums">{money(p.salary ?? 0)}</span> : <span className="shrink-0 text-xs font-semibold text-muted">Tier {p.tier}</span>;
-                if (meta.kind === "showdown") {
-                  return (
-                    <li key={p.key} className={`flex items-center gap-2.5 px-1 py-1.5 lg:border-b lg:border-line ${on ? "bg-accent/10" : ""} ${lock ? "opacity-50" : ""}`}>
-                      <PlayerFace p={p} />
-                      {info}
-                      {inj && <span className="shrink-0 rounded bg-loss/15 px-1.5 py-px text-[10px] font-bold text-loss">{inj}</span>}
-                      {price}
-                      {lock ? (
-                        <LockIcon className="size-3.5 shrink-0 text-muted" />
-                      ) : on ? (
-                        <button type="button" onClick={() => add(p)} aria-label={`Drop ${p.name}`} className="grid h-7 w-[4.25rem] shrink-0 cursor-pointer place-items-center rounded-full bg-accent text-xs font-semibold text-white transition hover:brightness-110">
-                          ✓ {lineup[0] === p.key ? "CPT" : "Flex"}
-                        </button>
-                      ) : (
-                        <span className="flex shrink-0 gap-1">
-                          <button type="button" onClick={() => add(p, "CPT")} aria-label={`${p.name} as Captain, ${money(capCost(meta, "CPT", p.salary))}`} className="grid h-7 w-9 cursor-pointer place-items-center rounded-full bg-surface text-[11px] font-bold text-[#a8861a] transition hover:bg-hover">CPT</button>
-                          <button type="button" onClick={() => add(p, "FLEX")} aria-label={`Add ${p.name}`} className="grid size-7 cursor-pointer place-items-center rounded-full bg-surface text-base font-semibold text-accent transition hover:bg-hover">+</button>
-                        </span>
-                      )}
-                    </li>
-                  );
-                }
-                return (
-                  <li key={p.key} className="lg:border-b lg:border-line">
-                    <button
-                      type="button"
-                      onClick={() => add(p)}
-                      disabled={lock}
-                      aria-pressed={on}
-                      className={`flex w-full cursor-pointer items-center gap-2.5 px-1 py-1.5 text-left transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 ${on ? "bg-accent/10" : ""}`}
-                    >
-                      <PlayerFace p={p} />
-                      {info}
-                      {inj && <span className="shrink-0 rounded bg-loss/15 px-1.5 py-px text-[10px] font-bold text-loss">{inj}</span>}
-                      {price}
-                      {lock ? (
-                        <LockIcon className="size-3.5 shrink-0 text-muted" />
-                      ) : (
-                        <span className={`grid size-7 shrink-0 place-items-center rounded-full text-base font-semibold ${on ? "bg-accent text-white" : "bg-surface text-accent"}`}>{on ? "✓" : "+"}</span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
+        {lineupPanel}
+        {readOnly ? <div /> : playerPanel}
+      </div>
+      {cardPlayer && (
+        <PmPlayerCard
+          slug={slug}
+          player={cardPlayer}
+          sub={sub(cardPlayer, cardSlot)}
+          onClose={() => setCard(null)}
+          actions={addButtons(cardPlayer, () => setCard(null))}
+        />
       )}
       <div className="h-16" />
 

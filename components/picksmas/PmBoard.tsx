@@ -6,6 +6,7 @@ import { FitText } from "@/components/FitText";
 import { formatDuration, formatSpread, timeOnly } from "@/lib/format";
 import { pickResult, pmLocked, type PmGame, type PmPick, type PmResult } from "@/lib/picksmas";
 import { savePicksmasPick } from "@/app/p/[slug]/picksmas/actions";
+import { PmTeamCard } from "./PmTeamCard";
 
 // Picksmas game cards, laid out like the Pick 'Em board's (GameRow): a status line, then a row
 // per team with its score and two pick cells: the team's spread, and Over (away row) / Under
@@ -35,6 +36,7 @@ export function PmGameCard({
   editable,
   onPick,
   showResult = true,
+  onTeam,
 }: {
   g: PmGame;
   choice: Choice;
@@ -44,6 +46,8 @@ export function PmGameCard({
   editable: boolean;
   onPick?: (kind: "ats" | "ou", value: string) => void;
   showResult?: boolean;
+  /** Open a team's card (recent results against the spread and total). */
+  onTeam?: (team: PmGame["home"]) => void;
 }) {
   const locked = pmLocked(g, now);
   const final = g.status === "final";
@@ -91,11 +95,19 @@ export function PmGameCard({
         return (
           // Its own columns matching the card's (not a CSS subgrid, which older Chromebooks stack).
           <div key={side} className="col-span-full grid grid-cols-[minmax(0,1fr)_auto_4.5rem_4.5rem] items-center gap-x-2 lg:grid-cols-[minmax(0,1fr)_auto_3.5rem_3.5rem] lg:gap-x-1.5">
-            <span className="flex min-w-0 items-center gap-2">
-              <TeamLogo src={team.logo} abbr={team.abbr} className="size-6 lg:size-4" />
-              <FitText min={10} className="text-[15px] leading-tight font-semibold text-ink lg:text-[13px]">{team.short}</FitText>
-              <span className="-ml-1 shrink-0 text-[9px] font-medium tracking-wide text-faint uppercase lg:text-[8px]">{side === "home" ? "Home" : "Away"}</span>
-            </span>
+            {onTeam ? (
+              <button type="button" onClick={() => onTeam(team)} aria-label={`${team.name}: recent results against the spread and total`} className="-ml-1 flex min-w-0 cursor-pointer items-center gap-2 rounded px-1 text-left transition hover:bg-hover">
+                <TeamLogo src={team.logo} abbr={team.abbr} className="size-6 lg:size-4" />
+                <FitText min={10} className="text-[15px] leading-tight font-semibold text-ink underline decoration-line decoration-dotted underline-offset-4 lg:text-[13px]">{team.short}</FitText>
+                <span className="-ml-1 shrink-0 text-[9px] font-medium tracking-wide text-faint uppercase lg:text-[8px]">{side === "home" ? "Home" : "Away"}</span>
+              </button>
+            ) : (
+              <span className="flex min-w-0 items-center gap-2">
+                <TeamLogo src={team.logo} abbr={team.abbr} className="size-6 lg:size-4" />
+                <FitText min={10} className="text-[15px] leading-tight font-semibold text-ink lg:text-[13px]">{team.short}</FitText>
+                <span className="-ml-1 shrink-0 text-[9px] font-medium tracking-wide text-faint uppercase lg:text-[8px]">{side === "home" ? "Home" : "Away"}</span>
+              </span>
+            )}
             <span className="min-w-6 text-right text-[15px] font-semibold tabular-nums lg:text-[13px]">{started && team.score !== null ? team.score : ""}</span>
             <Cell
               compact
@@ -179,6 +191,7 @@ export function PmBoard({
     return out;
   });
   const [notice, setNotice] = useState<string | null>(null);
+  const [team, setTeam] = useState<PmGame["home"] | null>(null);
   const [saving, start] = useTransition();
 
   const pick = (g: PmGame, kind: "ats" | "ou", value: string) => {
@@ -217,10 +230,12 @@ export function PmBoard({
               timezone={timezone}
               editable={!readOnly && !pmLocked(g, now)}
               onPick={(kind, value) => pick(g, kind, value)}
+              onTeam={setTeam}
             />
           ))}
         </ul>
       </section>
+      {team && <PmTeamCard slug={slug} team={team} onClose={() => setTeam(null)} />}
       {footer}
       {/* Room for the bar below. */}
       <div className="h-16" />
