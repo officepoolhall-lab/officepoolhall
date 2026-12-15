@@ -18,6 +18,8 @@ import {
   SINGLE_STAT_KEY,
   SINGLE_STAT_LABEL,
   contestStandings,
+  dkPoints,
+  dkStandings,
   groupPoints,
   overallStandings,
   picksmasSettings,
@@ -33,6 +35,8 @@ import {
 import { getPicksmas, getPicksmasLineups, type PicksmasData, type PicksmasLineups } from "@/lib/picksmasData";
 import { PmBoard } from "./PmBoard";
 import { PmSingleStat } from "./PmSingleStat";
+import { PmDkBuilder } from "./PmDkBuilder";
+import { DK, DK_CONTESTS, isDkContest, type DkContest } from "@/lib/picksmasDk";
 import { PmTabs } from "./PmTabs";
 import { ChristmasLights } from "./ChristmasLights";
 import { Snowfall } from "./Snowfall";
@@ -42,7 +46,6 @@ import { Snowfall } from "./Snowfall";
 
 const tzOf = (ctx: PoolBase) => ((ctx.pool.settings as { timezone?: string } | null)?.timezone ?? "America/Chicago");
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-const CONTESTS: PmContest[] = ["ats", "ou", "nba_single"];
 const live = (g: PmGame) => g.status === "in_progress";
 const allDecided = (games: PmGame[]) => games.length > 0 && games.every((g) => g.status === "final" || g.status === "postponed" || g.status === "cancelled");
 /** Picksmas is one day, so the pages say "Christmas Day", never a date. */
@@ -50,11 +53,13 @@ const DAY = "Christmas Day";
 
 function standings(d: PicksmasData, l: PicksmasLineups, settings: unknown) {
   const stat = SINGLE_STAT_KEY[picksmasSettings(settings).single_stat];
-  const contests: Record<PmContest, PmContestRow[]> = {
+  const contests = {
     ats: contestStandings("ats", d.games, d.picks, d.entries, d.tiebreakGameId),
     ou: contestStandings("ou", d.games, d.picks, d.entries, d.tiebreakGameId),
     nba_single: singleStatStandings(l.lineups, l.players, l.stats, stat, d.entries, d.games, d.tiebreakGameId),
-  };
+  } as Record<PmContest, PmContestRow[]>;
+  // A DraftKings contest counts once its players are loaded.
+  for (const c of DK_CONTESTS) if (l.dk.get(c)?.size) contests[c] = dkStandings(c, l.lineups, l.players, l.stats, d.entries, d.games, d.tiebreakGameId);
   return { contests, overall: overallStandings(contests, d.entries, d.games, d.tiebreakGameId) };
 }
 
@@ -68,6 +73,11 @@ function myStatus(d: PicksmasData, l: PicksmasLineups, me: string): Record<strin
   out.ats = n > 0 && mine.filter((p) => p.kind === "ats").length >= n;
   out.ou = n > 0 && mine.filter((p) => p.kind === "ou").length >= n;
   out.nba_single = (single?.players.length ?? 0) >= 3;
+  for (const c of DK_CONTESTS) {
+    if (!l.dk.get(c)?.size) continue;
+    const mine = l.lineups.find((x) => x.userId === me && x.contest === c);
+    out[c] = Boolean(mine && mine.players.length === DK[c].slots.length && mine.players.every(Boolean));
+  }
   return out;
 }
 
@@ -76,11 +86,11 @@ function tabLinks(status: Record<string, boolean | null>) {
     id: t.id,
     label: t.label,
     soon: !t.open,
-    done: t.open && t.contests.every((c) => status[c] === true),
+    done: t.open && t.contests.every((c) => status[c] !== false) && t.contests.some((c) => status[c] === true),
   }));
 }
 
-const SOON = "Opens when DraftKings posts the Christmas Day files. Its players, salaries and tiers load from them.";
+const SOON = "This contest's players load from ESPN with the games. Check back soon.";
 
 function SyncNotice({ ctx, d }: { ctx: PoolBase; d: PicksmasData }) {
   if (!d.syncError || !ctx.isCommissioner) return null;
@@ -91,7 +101,7 @@ const NO_GAMES = "Christmas Day's NFL and NBA games load from ESPN as soon as it
 
 // ---------------- My Picks ----------------
 
-export async function PmPicksPage({ ctx, slug, tab: tabParam }: { ctx: PoolBase; slug: string; tab?: string }) {
+export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestParam }: { ctx: PoolBase; slug: string; tab?: string; contest?: string }) {
   const d = await getPicksmas(ctx);
   const l = await getPicksmasLineups(ctx, d.games);
   const tab: PmTab = PM_TABS.some((t) => t.id === tabParam) ? (tabParam as PmTab) : "picks";
@@ -130,7 +140,7 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam }: { ctx: PoolBase;
           />
         </>
       ) : tab !== "picks" ? (
-        <Empty>{SOON}</Empty>
+        <DkTab ctx={ctx} slug={slug} tab={tab} contestParam={contestParam} d={d} l={l} status={status} tz={tz} readOnly={readOnly} />
       ) : (
         <PmBoard
           slug={slug}
@@ -162,6 +172,49 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam }: { ctx: PoolBase;
         />
       )}
     </div>
+  );
+}
+
+const DK_RULES: Record<string, string> = {
+  classic: "Build a lineup under the $50,000 salary cap from players in at least 2 games. DraftKings scoring.",
+  tiers: "Pick one player from each tier. No salary cap. DraftKings scoring.",
+  showdown: "Pick a Captain and 5 more from this game, under the $50,000 cap. The Captain costs 1.5x and scores 1.5x. You need players from both teams.",
+};
+
+/** All Day, Tiers or Showdown on My Picks: a chip per contest in the tab, then its lineup builder. */
+function DkTab({ ctx, slug, tab, contestParam, d, l, status, tz, readOnly }: { ctx: PoolBase; slug: string; tab: PmTab; contestParam?: string; d: PicksmasData; l: PicksmasLineups; status: Record<string, boolean | null>; tz: string; readOnly: boolean }) {
+  const ids = (PM_TABS.find((t) => t.id === tab)?.contests ?? []).filter(isDkContest);
+  const id: DkContest = ids.includes(contestParam as DkContest) ? (contestParam as DkContest) : ids[0]!;
+  const meta = DK[id];
+  const rows = l.dk.get(id);
+  const games = d.games.filter((g) => g.league === meta.league && (!meta.teams || meta.teams.includes(g.home.abbr.toUpperCase())));
+  const players = rows
+    ? [...rows.entries()].flatMap(([key, r]) => {
+        const p = l.players.get(key);
+        return p ? [{ ...p, key, salary: r.salary, tier: r.tier, slots: r.positions, pts: dkPoints(l.stats, p) }] : [];
+      })
+    : [];
+  const mine = l.lineups.find((x) => x.userId === ctx.entryUserId && x.contest === id)?.players ?? [];
+  return (
+    <>
+      {ids.length > 1 && (
+        <PmTabs
+          base={`/p/${slug}/picks?c=${tab}`}
+          param="k"
+          active={id}
+          tabs={ids.map((c) => ({ id: c, label: DK[c].kind === "showdown" ? DK[c].short : DK[c].label, done: status[c] === true }))}
+        />
+      )}
+      <p className="mb-1 text-sm text-muted">{DK_RULES[meta.kind]} Each player locks at his game&apos;s start.</p>
+      {l.dkSource !== "dk" && (
+        <p className="mb-4 text-xs text-muted">{meta.kind === "tiers" ? "Tiers" : "Salaries"} are estimated from season averages until DraftKings posts its Christmas Day files; they may change before then.</p>
+      )}
+      {!players.length ? (
+        <Empty>{SOON}</Empty>
+      ) : (
+        <PmDkBuilder key={id} slug={slug} meta={meta} games={games} players={players} initial={mine} timezone={tz} readOnly={readOnly} />
+      )}
+    </>
   );
 }
 
@@ -254,7 +307,7 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
   const n = d.entries.length;
   const tabs = [
     { id: "overall", label: "Overall" },
-    ...PM_CONTESTS.map((c) => ({ id: c.id, label: c.label.replace("Showdown: ", "SD: "), soon: !(CONTESTS as string[]).includes(c.id) })),
+    ...PM_CONTESTS.map((c) => ({ id: c.id, label: c.label.replace("Showdown: ", "SD: "), soon: !(c.id in contests) })),
   ];
   const tab = tabs.some((t) => t.id === tabParam) ? tabParam! : "overall";
   const statKey = SINGLE_STAT_KEY[picksmasSettings(ctx.pool.settings).single_stat];
@@ -270,12 +323,14 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
       ) : tab === "overall" ? (
         <section>
           <OverallTable rows={overall} me={me} final={final} />
-          <p className="mt-2 text-xs text-muted">Salary Cap, Tiers and Showdown contests join the overall standings when they open.</p>
+          <p className="mt-2 text-xs text-muted">A contest joins the overall standings once its players are loaded.</p>
         </section>
       ) : tab === "ats" || tab === "ou" ? (
         <ContestTable rows={contests[tab]} me={me} final={final} />
       ) : tab === "nba_single" ? (
         <SingleStatTable rows={contests.nba_single} l={l} statKey={statKey} me={me} final={final} />
+      ) : isDkContest(tab) && contests[tab] ? (
+        <DkTable contest={tab} rows={contests[tab]} l={l} me={me} final={final} />
       ) : (
         <Empty>{SOON}</Empty>
       )}
@@ -322,6 +377,60 @@ function SingleStatTable({ rows, l, statKey, me, final }: { rows: PmContestRow[]
                     );
                   })}
                   {keys.length < 3 && r.userId !== me && <li className="py-1 text-xs text-muted">{3 - keys.length} more show as their games start.</li>}
+                </ul>
+              )}
+            </div>
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A DraftKings contest's leaderboard; open a row for its lineup (each player shows once his game starts). */
+function DkTable({ contest, rows, l, me, final }: { contest: DkContest; rows: PmContestRow[]; l: PicksmasLineups; me: string; final: boolean }) {
+  const meta = DK[contest];
+  const grid = "grid grid-cols-[2rem_minmax(0,1fr)_3.5rem_1rem] items-center gap-2";
+  const lineupOf = new Map(l.lineups.filter((x) => x.contest === contest).map((x) => [x.userId, x.players]));
+  return (
+    <div>
+      <div className={`${grid} ${headRow}`}>
+        <span>#</span>
+        <span>Entry</span>
+        <span className="text-right">Pts</span>
+        <span />
+      </div>
+      {rows.map((r) => {
+        const keys = lineupOf.get(r.userId) ?? [];
+        const hidden = meta.slots.length - keys.filter(Boolean).length;
+        return (
+          <details key={r.userId} className={`group border-b border-line ${r.userId === me ? mineBg : ""}`}>
+            <summary className={`${grid} cursor-pointer list-none px-2 py-2 text-sm hover:bg-surface [&::-webkit-details-marker]:hidden`}>
+              <Place place={r.place} final={final} />
+              <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
+              <span className="text-right font-bold tabular-nums">{fmt(Math.round(r.points * 100) / 100)}</span>
+              <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4 justify-self-end text-muted transition-transform group-open:rotate-180">
+                <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
+              </svg>
+            </summary>
+            <div className="px-2 pb-2 sm:pl-12">
+              {!keys.some(Boolean) ? (
+                <p className="py-1.5 text-xs text-muted">{r.userId === me ? "No lineup yet." : "Players show as their games start."}</p>
+              ) : (
+                <ul className="text-sm">
+                  {keys.map((k, i) => {
+                    if (!k) return null;
+                    const p = l.players.get(k);
+                    const cpt = meta.slots[i] === "CPT";
+                    return (
+                      <li key={`${i}-${k}`} className="flex items-center gap-2 py-1">
+                        <span className={`w-9 shrink-0 text-[11px] font-bold ${cpt ? "text-[#a8861a]" : "text-muted"}`}>{meta.slots[i]}</span>
+                        <FitText min={10} className="min-w-0 flex-1">{p?.name ?? "Player"}<span className="text-muted"> · {p?.teamAbbr}</span></FitText>
+                        <span className="font-semibold tabular-nums">{p ? fmt(Math.round(dkPoints(l.stats, p) * (cpt ? 1.5 : 1) * 100) / 100) : 0}</span>
+                      </li>
+                    );
+                  })}
+                  {hidden > 0 && r.userId !== me && <li className="py-1 text-xs text-muted">{hidden} more show as their games start.</li>}
                 </ul>
               )}
             </div>
@@ -406,7 +515,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                 )}
                 {open.length > 0 && !ctx.isGuest && firstOpen && (
                   <Link
-                    href={firstOpen.tab === "picks" ? `/p/${slug}/picks` : `/p/${slug}/picks?c=${firstOpen.tab}`}
+                    href={firstOpen.tab === "picks" ? `/p/${slug}/picks` : isDkContest(firstOpen.id) ? `/p/${slug}/picks?c=${firstOpen.tab}&k=${firstOpen.id}` : `/p/${slug}/picks?c=${firstOpen.tab}`}
                     className="mt-3 flex h-10 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 text-[15px] font-semibold text-white shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:brightness-95"
                   >
                     <span className="whitespace-nowrap">
@@ -430,7 +539,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                   return (
                     <li key={c.id}>
                       <Link
-                        href={c.tab === "picks" ? `/p/${slug}/picks` : `/p/${slug}/picks?c=${c.tab}`}
+                        href={c.tab === "picks" ? `/p/${slug}/picks` : isDkContest(c.id) ? `/p/${slug}/picks?c=${c.tab}&k=${c.id}` : `/p/${slug}/picks?c=${c.tab}`}
                         className="flex items-center gap-2 px-1 py-1.5 text-sm transition hover:bg-hover"
                       >
                         <span className="grid size-5 shrink-0 place-items-center">

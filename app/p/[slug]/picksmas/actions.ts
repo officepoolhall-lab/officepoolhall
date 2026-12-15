@@ -74,13 +74,25 @@ export async function savePicksmasLineup(slug: string, contest: string, players:
   return {};
 }
 
+/** A DraftKings-style lineup (All Day, Tiers, Showdown): player keys in roster-spot order, "" for an open spot. */
+export async function savePicksmasDkLineup(slug: string, contest: string, players: string[]): Promise<{ error?: string }> {
+  const ctx = await getPoolBase(slug);
+  if (ctx.isGuest) return { error: "Guests can't set lineups." };
+  if (ctx.managing) return { error: "Only the entry's owner can set Picksmas lineups for now." };
+  const { error } = await dbOf(ctx).rpc("submit_picksmas_dk_lineup", { p_pool_id: ctx.pool.id, p_contest: contest, p_players: players });
+  if (error) return { error: error.code === "P0001" ? error.message : message(error) };
+  refresh(slug);
+  return {};
+}
+
 /** Commissioner: load the day's games, ESPN's lines and the player lists now. */
 export async function reloadPicksmas(slug: string, _: ActionState): Promise<ActionState> {
   const ctx = await requirePoolCommissioner(slug);
   const r = await syncPicksmas(ctx.pool, true);
   if (r.error) return { error: r.error };
   refresh(slug);
-  return { ok: `Loaded ${r.games} games from ESPN.` };
+  const dk = r.dk ? ` DraftKings estimates: ${r.dk.contests} contests, season averages for ${r.dk.withAverages} of ${r.dk.players} players.` : "";
+  return { ok: `Loaded ${r.games} games from ESPN.${dk}` };
 }
 
 /** Site owner: 14 test members with picks and lineups, and lines for unpriced games. */
