@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { poolFormat } from "@/lib/formats";
 import { SurvivorPicksPage } from "@/components/survivor/SurvivorPages";
 import { PfPicksPage } from "@/components/playoff/PfPages";
+import { PmPicksPage } from "@/components/picksmas/PicksmasPages";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { PoolPageHeader } from "@/components/PoolPageHeader";
@@ -33,6 +34,7 @@ export default async function PicksPage({ params, searchParams }: PageProps<"/p/
   if (format === "survivor") return <SurvivorPicksPage ctx={ctx} slug={slug} forUserId={typeof forParam === "string" ? forParam : undefined} weekParam={typeof weekParam === "string" ? weekParam : undefined} />;
   if (format === "playoff_fantasy")
     return <PfPicksPage ctx={ctx} slug={slug} forUserId={typeof forParam === "string" ? forParam : undefined} round={typeof weekParam === "string" && /^\d$/.test(weekParam) ? Number(weekParam) : undefined} />;
+  if (format === "picksmas") return <PmPicksPage ctx={ctx} slug={slug} />;
   // Squares are taken on the board itself.
   if (format === "squares") redirect(`/p/${slug}`);
   const [slates, current, upcoming] = await Promise.all([getPublishedSlates(ctx), getCurrentSlate(ctx), getUpcomingSlate(ctx)]);

@@ -9,7 +9,7 @@ import type { PresetKey } from "./poolSettings";
 
 export type GolfTemplate = "golf_tiers" | "golf_salary";
 /** NFL pools with their own format (settings.format): Survivor, Super Bowl Squares, Playoff Fantasy. */
-export type FormatTemplate = "nfl_survivor" | "nfl_squares" | "nfl_playoff_fantasy" | "ncaaf_squares";
+export type FormatTemplate = "nfl_survivor" | "nfl_squares" | "nfl_playoff_fantasy" | "ncaaf_squares" | "nfl_picksmas";
 /** NCAA Pick X (settings.format = "pick_x"). */
 export type PickXTemplate = "ncaab_pickx";
 export type Template = PresetKey | GolfTemplate | PickXTemplate | FormatTemplate;
@@ -31,6 +31,7 @@ export const LEAGUES: CatalogLeague[] = [
       { live: true, id: "squares", name: "Super Bowl Squares", template: "nfl_squares", text: "Claim squares on a 10-by-10 grid for the Super Bowl. The score at the end of each quarter pays a square." },
       { live: false, id: "guillotine", name: "Guillotine Fantasy", text: "A fantasy league where the lowest-scoring team is cut each week and its players go back up for grabs." },
       { live: true, id: "playoff-fantasy", name: "Playoff Fantasy", template: "nfl_playoff_fantasy", text: "Pick NFL players for the playoffs: one roster for the whole postseason, or a new lineup each round where keeping a player multiplies his points." },
+      { live: true, id: "picksmas", name: "Picksmas", template: "nfl_picksmas", text: "A one-day Christmas contest on every NFL and NBA game: pick each against the spread and the over/under. Each contest's finish earns points toward the overall title." },
     ],
   },
   {
@@ -74,14 +75,15 @@ export const LEAGUES: CatalogLeague[] = [
 ];
 
 /** Each format template's settings.format (and the name of its rules block). */
-export const TEMPLATE_FORMAT: Record<FormatTemplate, "survivor" | "squares" | "playoff_fantasy"> = {
+export const TEMPLATE_FORMAT: Record<FormatTemplate, "survivor" | "squares" | "playoff_fantasy" | "picksmas"> = {
   nfl_survivor: "survivor",
   nfl_squares: "squares",
   nfl_playoff_fantasy: "playoff_fantasy",
   ncaaf_squares: "squares",
+  nfl_picksmas: "picksmas",
 };
 /** The sport each format template's pool is. */
-export const TEMPLATE_SPORT: Record<FormatTemplate, "nfl" | "ncaaf"> = { nfl_survivor: "nfl", nfl_squares: "nfl", nfl_playoff_fantasy: "nfl", ncaaf_squares: "ncaaf" };
+export const TEMPLATE_SPORT: Record<FormatTemplate, "nfl" | "ncaaf"> = { nfl_survivor: "nfl", nfl_squares: "nfl", nfl_playoff_fantasy: "nfl", ncaaf_squares: "ncaaf", nfl_picksmas: "nfl" };
 export const isFormatTemplate = (t: string | null | undefined): t is FormatTemplate => Boolean(t && t in TEMPLATE_FORMAT);
 
 /** The league and type a template belongs to (for opening Start a Pool on it). */

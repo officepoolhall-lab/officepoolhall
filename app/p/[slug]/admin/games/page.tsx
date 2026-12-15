@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { formatInTimeZone } from "date-fns-tz";
+import { ActionButton } from "@/components/ActionButton";
+import { ActionForm, SubmitButton } from "@/components/ActionForm";
+import { SettingsSection, settingInput } from "@/components/SettingsUI";
+import { TeamLogo } from "@/components/ui";
+import { poolFormat } from "@/lib/formats";
+import { pmLocked, spreadLabel } from "@/lib/picksmas";
+import { getPicksmas } from "@/lib/picksmasData";
+import { requireCommissioner } from "@/lib/pool";
+import { reloadPicksmas, savePicksmasLine } from "../../picksmas/actions";
+
+export const metadata: Metadata = { title: "Games" };
+
+/**
+ * A Picksmas pool's games, for the commissioner: the day's NFL and NBA games load from ESPN by
+ * themselves, with ESPN's spread and total kept current until each game starts. A line set here
+ * replaces ESPN's for that game; clearing both fields hands it back to ESPN.
+ */
+export default async function PicksmasGamesAdminPage({ params }: PageProps<"/p/[slug]/admin/games">) {
+  const { slug } = await params;
+  const ctx = await requireCommissioner(slug);
+  if (poolFormat(ctx.pool.settings) !== "picksmas") notFound();
+  const d = await getPicksmas(ctx);
+  const tz = ctx.settings.timezone;
+  return (
+    <div className="space-y-4">
+      <SettingsSection
+        title="Games and lines"
+        description="ESPN's spread and total update by themselves until each game starts. Set your own to fix them; clear both to follow ESPN again."
+      >
+        <div className="flex flex-wrap items-center gap-3 py-2">
+          <ActionButton action={reloadPicksmas.bind(null, slug, null)} pendingLabel="Loading…">Reload from ESPN</ActionButton>
+          {d.syncError && <p className="text-sm text-loss">{d.syncError}</p>}
+        </div>
+        {!d.games.length ? (
+          <p className="py-4 text-sm text-muted">No games yet. ESPN usually lists Christmas Day&apos;s games well ahead; try Reload from ESPN.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {d.games.map((g) => {
+              const locked = pmLocked(g);
+              return (
+                <li key={g.id} className="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <div className="flex min-w-0 items-center gap-2 text-sm">
+                    <span className="rounded bg-hover px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-muted uppercase">{g.league}</span>
+                    <TeamLogo src={g.away.logo} abbr={g.away.abbr} className="size-6" />
+                    <span className="truncate font-medium whitespace-nowrap">{g.away.abbr} at {g.home.abbr}</span>
+                    <TeamLogo src={g.home.logo} abbr={g.home.abbr} className="size-6" />
+                    <span className="text-xs whitespace-nowrap text-muted">{formatInTimeZone(g.startAt, tz, "h:mm a")}</span>
+                    <span className="text-xs whitespace-nowrap text-muted">· {g.lineSource === "commissioner" ? "your line" : "ESPN"}</span>
+                  </div>
+                  {locked ? (
+                    <p className="text-sm whitespace-nowrap tabular-nums text-muted">{spreadLabel(g)} · O/U {g.total ?? "—"} · final</p>
+                  ) : (
+                    <ActionForm action={savePicksmasLine.bind(null, slug, g.id)} className="flex items-center gap-2">
+                      <label className="flex items-center gap-1 text-xs whitespace-nowrap text-muted">
+                        {g.home.abbr}
+                        <input name="home_spread" inputMode="decimal" aria-label={`${g.home.abbr} spread`} defaultValue={g.homeSpread ?? ""} placeholder="-4.5" className={`${settingInput} w-20 text-center tabular-nums`} />
+                      </label>
+                      <label className="flex items-center gap-1 text-xs whitespace-nowrap text-muted">
+                        O/U
+                        <input name="total" inputMode="decimal" aria-label="Total" defaultValue={g.total ?? ""} placeholder="221.5" className={`${settingInput} w-20 text-center tabular-nums`} />
+                      </label>
+                      <SubmitButton kind="secondary">Save</SubmitButton>
+                    </ActionForm>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </SettingsSection>
+    </div>
+  );
+}

@@ -13,6 +13,7 @@ import { pickXSettings, pickXSettingsError } from "@/lib/pickx";
 import { survivorSettings, survivorSettingsError } from "@/lib/survivor";
 import { squaresSettings, squaresSettingsError } from "@/lib/squares";
 import { pfSettings, pfSettingsError } from "@/lib/playoffFantasy";
+import { picksmasSettings } from "@/lib/picksmas";
 import { createClient } from "@/lib/supabase/server";
 import { notifyCreator } from "@/lib/notify";
 import type { Json } from "@/lib/database.types";
@@ -81,6 +82,8 @@ export async function createPool(_: ActionState, form: FormData): Promise<Action
       const problem = pfSettingsError(r);
       if (problem) return { error: problem };
       settings = { ...parsed.data, format, playoff_fantasy: r };
+    } else if (format === "picksmas") {
+      settings = { ...parsed.data, format, picksmas: { ...picksmasSettings({ picksmas: rules }), tiebreak_game_id: null } };
     } else {
       return { error: "Unknown pool type." };
     }

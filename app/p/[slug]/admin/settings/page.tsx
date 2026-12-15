@@ -122,6 +122,8 @@ async function FormatSettingsPage({ slug, ctx, format }: { slug: string; ctx: Aw
       />
     );
     note = "The playoff teams and the player list are on Commissioner → Players.";
+  } else if (format === "picksmas") {
+    note = "The games and their lines are on Commissioner → Games. Each game's picks lock at its start.";
   }
   return (
     <ActionForm action={saveFormatSettings.bind(null, slug)} className="space-y-4 pb-20">

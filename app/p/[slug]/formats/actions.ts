@@ -27,11 +27,18 @@ const refresh = (slug: string) => revalidatePath(`/p/${slug}`, "layout");
 export async function saveFormatSettings(slug: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await requireCommissioner(slug);
   const format = poolFormat(ctx.pool.settings);
-  if (format !== "survivor" && format !== "squares" && format !== "playoff_fantasy") return { error: "This pool's rules are set elsewhere." };
+  if (format !== "survivor" && format !== "squares" && format !== "playoff_fantasy" && format !== "picksmas") return { error: "This pool's rules are set elsewhere." };
   const name = String(form.get("name") ?? "").trim();
   if (!name) return { error: "The pool needs a name." };
   const fee = Number(form.get("entry_fee") || 0);
   if (!Number.isFinite(fee) || fee < 0) return { error: "The entry fee must be 0 or more." };
+  // Picksmas: just the name and fee here; its games and lines are on Commissioner → Games.
+  if (format === "picksmas") {
+    const { error } = await ctx.supabase.from("pools").update({ name, entry_fee: fee }).eq("id", ctx.pool.id);
+    if (error) return { error: error.message };
+    refresh(slug);
+    return { ok: "Settings saved." };
+  }
   let raw: unknown;
   try {
     raw = JSON.parse(String(form.get("rules")));
