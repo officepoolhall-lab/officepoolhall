@@ -5,12 +5,11 @@ import { ActionForm, SubmitButton } from "@/components/ActionForm";
 import { Countdown } from "@/components/Countdown";
 import { FillColumn } from "@/components/FillColumn";
 import { FitText } from "@/components/FitText";
-import { LiveTicker } from "@/components/LiveTicker";
 import { PoolPageHeader } from "@/components/PoolPageHeader";
 import { CheckIcon, Empty, LockIcon, Medal, SectionLabel, chipClass } from "@/components/ui";
 import { settingInput } from "@/components/SettingsUI";
 import { savePicksmasTiebreak } from "@/app/p/[slug]/picksmas/actions";
-import type { PoolBase, SlateGame } from "@/lib/pool";
+import type { PoolBase } from "@/lib/pool";
 import {
   CONTEST_LABEL,
   PM_CONTESTS,
@@ -33,10 +32,10 @@ import { getPicksmas, getPicksmasLineups, type PicksmasData, type PicksmasLineup
 import { PM_GRID, PmBoard, PmDayHeader, PmGameCard } from "./PmBoard";
 import { PmSingleStat } from "./PmSingleStat";
 import { PmTabs } from "./PmTabs";
+import { ChristmasLights } from "./ChristmasLights";
 
 // The pages of a Picksmas pool: Home, My Picks and Standings (settings.format = "picksmas"),
-// built from the same pieces as the other pools: the page header with the live-score ticker,
-// Pick 'Em style game cards, the bottom bar on My Picks, and Home's standings column.
+// built from the same pieces as the other pools: the page header, Pick 'Em style game cards, the bottom bar on My Picks, and Home's standings column.
 
 const tzOf = (ctx: PoolBase) => ((ctx.pool.settings as { timezone?: string } | null)?.timezone ?? "America/Chicago");
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -79,20 +78,6 @@ function tabLinks(status: Record<string, boolean | null>) {
 
 const SOON = "Opens when DraftKings posts the Christmas Day files. Its players, salaries and tiers load from them.";
 
-/** The day's games in the shape the live-score ticker takes. */
-function ticker(games: PmGame[]): SlateGame[] {
-  const team = (t: PmGame["home"]) => ({ id: t.id, espn_id: null, name: t.name, short_name: t.short, abbreviation: t.abbr, logo_url: t.logo, conference: null });
-  return games.map(
-    (g) =>
-      ({
-        id: g.id, startAt: g.startAt, timeTbd: false, manualTime: false, lockAt: null, effectiveLockAt: g.startAt,
-        status: g.status, homeScore: g.home.score, awayScore: g.away.score, overridden: false, neutral: false, venue: null, tv: g.tv,
-        homeRank: null, awayRank: null, spread: g.homeSpread, voided: false, espnId: null, clock: null, lastPlay: null, situation: null, possession: null,
-        home: team(g.home), away: team(g.away),
-      }) as unknown as SlateGame,
-  );
-}
-
 function SyncNotice({ ctx, d }: { ctx: PoolBase; d: PicksmasData }) {
   if (!d.syncError || !ctx.isCommissioner) return null;
   return <p className="mb-4 rounded-lg bg-surface px-3 py-2 text-sm text-muted">ESPN: {d.syncError}</p>;
@@ -118,7 +103,8 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam }: { ctx: PoolBase;
   return (
     <div data-wide>
       <AutoRefresh active={d.games.some(live)} seconds={60} />
-      <PoolPageHeader title="My Picks" sub="10 contests · each game and player locks at its start" games={ticker(d.games)} now={now} timezone={tz} />
+      <ChristmasLights className="-mt-2 mb-2" />
+      <PoolPageHeader title="My Picks" sub="10 contests · each game and player locks at its start" now={now} timezone={tz} />
       <SyncNotice ctx={ctx} d={d} />
       <PmTabs base={`/p/${slug}/picks`} tabs={tabLinks(status)} active={tab} />
       {!d.games.length ? (
@@ -250,7 +236,8 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
   return (
     <div data-wide>
       <AutoRefresh active={d.games.some(live)} seconds={60} />
-      <PoolPageHeader title="Standings" sub={`Each contest's finish earns points: 1st of ${n} earns ${n}, down to 1 for last. Ties split them.`} games={ticker(d.games)} now={now} timezone={tz} />
+      <ChristmasLights className="-mt-2 mb-2" />
+      <PoolPageHeader title="Standings" sub={`Each contest's finish earns points: 1st of ${n} earns ${n}, down to 1 for last. Ties split them.`} now={now} timezone={tz} />
       <PmTabs base={`/p/${slug}/standings`} tabs={tabs} active={tab} />
       {!n ? (
         <Empty>No entries yet.</Empty>
@@ -366,12 +353,15 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   return (
     <div data-wide className="space-y-6">
       <AutoRefresh active={d.games.some(live)} seconds={60} />
+      <ChristmasLights className="-mt-2 !mb-0" />
       <SyncNotice ctx={ctx} d={d} />
-      {d.games.length > 0 && <LiveTicker games={ticker(d.games)} now={now} timezone={tz} />}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-x-0 lg:divide-x lg:divide-[color-mix(in_srgb,var(--accent)_35%,transparent)] xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,23.5rem)_minmax(0,1fr)]">
         <FillColumn className="space-y-6 lg:pr-6">
           <section className="border-b border-line pb-4">
-            <div className="text-lg font-bold whitespace-nowrap text-ink">Picksmas</div>
+            <div className="text-lg font-bold whitespace-nowrap">
+              <span className="text-[#C62828] dark:text-[#EF5350]">Picks</span>
+              <span className="text-[#2E7D32] dark:text-[#66BB6A]">mas</span>
+            </div>
             {!d.games.length ? (
               <p className="mt-1 text-sm text-muted">{NO_GAMES}</p>
             ) : (

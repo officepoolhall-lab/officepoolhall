@@ -115,6 +115,20 @@ textarea {
   .summary-nudge { animation-name: summary-nudge-glow; }
 }
 
+/* Picksmas' string of Christmas lights (components/picksmas/ChristmasLights.tsx): each bulb
+   glows and dims on its own beat, out of step with its neighbors. Reduced motion: they stay lit. */
+@keyframes xmas-twinkle {
+  0%, 100% { opacity: 1; filter: brightness(1.15); }
+  50% { opacity: 0.45; filter: brightness(0.8); }
+}
+.xmas-bulb {
+  animation: xmas-twinkle var(--xmas-speed, 2.4s) ease-in-out infinite;
+  animation-delay: var(--xmas-delay, 0s);
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas-bulb { animation: none; }
+}
+
 /* Scroll bars: a hairline (6px) rounded thumb in a faint grey on a clear track, darker when
    pointed at or dragged. Chrome, Edge and Safari use the ::-webkit rules (thinner than the
    standard "thin"); Firefox, which only has the standard properties, gets its thin bar. Phones
