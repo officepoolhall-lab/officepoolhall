@@ -148,6 +148,30 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
   .xmas-snow { display: none; }
 }
+/* A Picksmas pool's colors (app/p/[slug]/layout.tsx sets data-xmas): the site's blue accent
+   becomes Christmas green everywhere in the pool (links, buttons, tabs, selected picks, the
+   header), and 1st place's medal ribbon turns red and green. */
+[data-xmas] {
+  --accent: #1e7b34;
+  --medal-ribbon-a: #c62828;
+  --medal-ribbon-b: #1e7b34;
+}
+@media (prefers-color-scheme: dark) {
+  [data-xmas] { --accent: #43a047; }
+}
+/* The Picksmas pool's name in wrapping paper: red and green stripes with thin gold ribbons,
+   shown through the letters. -sm: finer stripes for small type (the header). */
+.xmas-wrap,
+.xmas-wrap-sm {
+  background-image: repeating-linear-gradient(135deg, #c62828 0 9px, #e8b923 9px 11px, #1e7b34 11px 20px, #e8b923 20px 22px);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.xmas-wrap-sm {
+  background-image: repeating-linear-gradient(135deg, #c62828 0 4px, #e8b923 4px 5px, #1e7b34 5px 9px, #e8b923 9px 10px);
+}
 /* Candy-cane stripes, for Picksmas' day headings. */
 .xmas-cane {
   border-left-color: transparent !important;

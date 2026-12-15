@@ -11,7 +11,7 @@ type Pool = { name: string; slug: string };
  * The pool name in the header. With more than one pool it opens a menu to jump to another
  * pool's home; with one it's plain text.
  */
-export function PoolSwitcher({ current, pools }: { current: Pool; pools: Pool[] }) {
+export function PoolSwitcher({ current, pools, festive = false }: { current: Pool; pools: Pool[]; /** Picksmas: the name in red-and-green wrapping paper. */ festive?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -34,7 +34,7 @@ export function PoolSwitcher({ current, pools }: { current: Pool; pools: Pool[] 
     };
   }, [open]);
 
-  if (pools.length < 2) return <span className="max-w-48 truncate">{current.name}</span>;
+  if (pools.length < 2) return <span className={`max-w-48 truncate ${festive ? "xmas-wrap-sm font-bold" : ""}`}>{current.name}</span>;
 
   return (
     <div ref={ref} className="relative">
@@ -45,7 +45,7 @@ export function PoolSwitcher({ current, pools }: { current: Pool; pools: Pool[] 
         aria-haspopup="menu"
         className="flex h-11 max-w-56 items-center gap-1 hover:text-ink"
       >
-        <span className="truncate">{current.name}</span>
+        <span className={`truncate ${festive ? "xmas-wrap-sm font-bold" : ""}`}>{current.name}</span>
         <ChevronIcon className={`size-3.5 shrink-0 transition ${open ? "-rotate-90" : "rotate-90"}`} />
       </button>
       {open && (

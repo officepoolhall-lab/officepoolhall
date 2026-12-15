@@ -1,8 +1,8 @@
 // A string of Christmas lights across the top of Picksmas' pages: a drooping wire with bulbs in
-// red, green, gold and blue, each twinkling on its own beat (globals.css: .xmas-bulb). Drawn in
+// reds, greens and golds, each twinkling on its own beat (globals.css: .xmas-bulb). Drawn in
 // SVG, so it scales cleanly; the strand repeats across any width and the overflow is clipped.
 
-const COLORS = ["#E53935", "#2E7D32", "#F9A825", "#1E88E5"];
+const COLORS = ["#E53935", "#2E7D32", "#F9A825", "#C62828", "#43A047", "#FFD54F"];
 const SPAN = 64; // one dip of the wire, in px
 const DIPS = 40; // wide enough for any screen
 
