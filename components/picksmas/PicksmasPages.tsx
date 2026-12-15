@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { formatInTimeZone } from "date-fns-tz";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { ActionForm, SubmitButton } from "@/components/ActionForm";
 import { Countdown } from "@/components/Countdown";
@@ -22,6 +21,7 @@ import {
   dkStandings,
   groupPoints,
   overallStandings,
+  pickValue,
   picksmasSettings,
   playerStat,
   pmLocked,
@@ -70,7 +70,9 @@ function standings(d: PicksmasData, l: PicksmasLineups, settings: unknown) {
       return d.games.some((g) => begun(g) && (!league || g.league === league) && (!meta?.teams || meta.teams.includes(g.home.abbr.toUpperCase())));
     }).map((c) => [c, contests[c]]),
   ) as Partial<Record<PmContest, PmContestRow[]>>;
-  return { contests, overall: overallStandings(scoring, d.entries, d.games, d.tiebreakGameId) };
+  // Spread and total picks: points per correct pick, all of them together weighted like one contest.
+  const perPick = pickValue(d.entries.length, d.games.length * 2);
+  return { contests, perPick, overall: overallStandings(scoring, d.entries, d.games, d.tiebreakGameId, perPick) };
 }
 
 /** Which of the 10 contests the viewer has finished (null: not open yet). */
@@ -309,7 +311,7 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
   const d = await getPicksmas(ctx);
   const l = await getPicksmasLineups(ctx, d.games);
   const tz = tzOf(ctx);
-  const { contests, overall } = standings(d, l, ctx.pool.settings);
+  const { contests, overall, perPick } = standings(d, l, ctx.pool.settings);
   const final = allDecided(d.games);
   const me = ctx.entryUserId;
   // eslint-disable-next-line react-hooks/purity -- render-time snapshot
@@ -326,14 +328,13 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
       <AutoRefresh active={d.games.some(live)} seconds={60} />
       <Snowfall />
       <ChristmasLights className="-mt-2 mb-2" />
-      <PoolPageHeader title="Standings" sub={`Each contest's finish earns points: 1st of ${n} earns ${n}, down to 1 for last. Ties split them.`} now={now} timezone={tz} />
+      <PoolPageHeader title="Standings" sub={`Each correct spread or total pick earns ${fmt(perPick)} points (a push half). Every other contest's finish earns points: 1st of ${n} earns ${n}, down to 1 for last; ties split them.`} now={now} timezone={tz} />
       <PmTabs base={`/p/${slug}/standings`} tabs={tabs} active={tab} />
       {!n ? (
         <Empty>No entries yet.</Empty>
       ) : tab === "overall" ? (
         <section>
           <OverallTable rows={overall} me={me} final={final} />
-          <p className="mt-2 text-xs text-muted">A contest joins the overall standings once its players are loaded.</p>
         </section>
       ) : tab === "ats" || tab === "ou" ? (
         <ContestTable rows={contests[tab]} me={me} final={final} />
@@ -518,11 +519,6 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                     </FitText>
                   </div>
                 </div>
-                {open.length > 0 && (
-                  <FitText min={9} className="mt-1 block text-xs text-muted">
-                    First game: {open[0]!.away.short} at {open[0]!.home.short} · {formatInTimeZone(open[0]!.lockAt, tz, "h:mm a")}
-                  </FitText>
-                )}
                 {open.length > 0 && !ctx.isGuest && firstOpen && (
                   <Link
                     href={firstOpen.tab === "picks" ? `/p/${slug}/picks` : isDkContest(firstOpen.id) ? `/p/${slug}/picks?c=${firstOpen.tab}&k=${firstOpen.id}` : `/p/${slug}/picks?c=${firstOpen.tab}`}
@@ -576,7 +572,6 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
               <Link href={`/p/${slug}/standings`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:bg-hover">All standings ›</Link>
             </div>
             {!overall.length ? <Empty>No entries yet.</Empty> : <OverallTable rows={overall} me={me} final={final} limit={15} />}
-            <FitText min={9} className="mt-1.5 block text-xs text-muted">Points by contest group: each contest&apos;s finish earns points (1st of {overall.length} earns {overall.length}).</FitText>
           </section>
         </div>
       </div>

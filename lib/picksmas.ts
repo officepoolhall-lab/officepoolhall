@@ -294,13 +294,32 @@ export function placePoints(places: number[]): number[] {
 export type PmOverallRow = { userId: string; name: string; total: number; byContest: Partial<Record<PmContest, { place: number; points: number }>>; place: number };
 
 /** Overall: each contest's place points added up; the tiebreaker settles level totals. */
-export function overallStandings(contests: Partial<Record<PmContest, PmContestRow[]>>, entries: PmEntry[], games: PmGame[], tiebreakGameId: string | null): PmOverallRow[] {
+/**
+ * Points for each correct spread or total pick (a push earns half), set so that all the picks
+ * together count as much as one other contest: the usual gap between entries over P coin-flip
+ * picks (√P / 2 picks) times this value matches the usual gap in one contest's place points
+ * (√((N² − 1) / 12) with N entries). 12 entries and 16 picks: 1.7 a pick. Rounded to 0.1.
+ */
+export function pickValue(entries: number, picks: number): number {
+  if (entries < 2 || picks < 1) return 1;
+  const contestSpread = Math.sqrt((entries * entries - 1) / 12);
+  return Math.round(((2 * contestSpread) / Math.sqrt(picks)) * 10) / 10;
+}
+
+export function overallStandings(
+  contests: Partial<Record<PmContest, PmContestRow[]>>,
+  entries: PmEntry[],
+  games: PmGame[],
+  tiebreakGameId: string | null,
+  /** Spread and total picks earn this much each (wins, half for pushes) instead of place points. */
+  perPick?: number,
+): PmOverallRow[] {
   const total = tiebreakTotal(games, tiebreakGameId);
   const rows = new Map<string, PmOverallRow & { tie: number }>(
     entries.map((e) => [e.userId, { userId: e.userId, name: e.name, total: 0, byContest: {}, place: 0, tie: tieDistance(e, total) }]),
   );
   for (const [key, list] of Object.entries(contests) as [PmContest, PmContestRow[]][]) {
-    const pts = placePoints(list.map((r) => r.place));
+    const pts = perPick !== undefined && (key === "ats" || key === "ou") ? list.map((r) => Math.round(r.points * perPick * 100) / 100) : placePoints(list.map((r) => r.place));
     list.forEach((r, i) => {
       const row = rows.get(r.userId);
       if (!row) return;
