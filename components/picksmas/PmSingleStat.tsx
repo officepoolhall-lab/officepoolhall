@@ -123,8 +123,8 @@ export function PmSingleStat({
       {!readOnly && (
         <section>
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <div className="-mx-4 flex overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-              <div className="flex w-max gap-1">
+            <div className="flex">
+              <div className="flex flex-wrap gap-1">
                 <button type="button" onClick={() => setGame("all")} className={`${chipClass(game === "all", "", "xs")} shrink-0`}>All games</button>
                 {games.map((g) => (
                   <button key={g.id} type="button" onClick={() => setGame(g.id)} className={`${chipClass(game === g.id, "", "xs")} shrink-0 whitespace-nowrap`}>
