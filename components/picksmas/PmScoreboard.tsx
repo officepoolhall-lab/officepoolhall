@@ -14,7 +14,7 @@ export function PmScoreboard({ slug, games, timezone }: { slug: string; games: P
   const back = encodeURIComponent(`/p/${slug}`);
   if (!games.length) return null;
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-1">
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 2xl:grid-cols-2">
       {games.map((g) => {
         const live = g.status === "in_progress";
         const final = g.status === "final";
