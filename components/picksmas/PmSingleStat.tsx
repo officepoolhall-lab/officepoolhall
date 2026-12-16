@@ -6,7 +6,7 @@ import { LockIcon, TeamLogo, chipClass } from "@/components/ui";
 import { timeOnly } from "@/lib/format";
 import type { PmGame, PmPlayer } from "@/lib/picksmas";
 import { savePicksmasLineup } from "@/app/p/[slug]/picksmas/actions";
-import { PmPlayerCard } from "./PmPlayerCard";
+import { PlayerDialog } from "@/components/ProfileDialogs";
 
 // NBA Single Stat on My Picks: your 3 players across the top, the player list below (filter by
 // game, search by name). A tap adds or drops a player and saves at once; a player locks at his
@@ -184,12 +184,8 @@ export function PmSingleStat({
       )}
       </div>
       {card && byKey.get(card) && (
-        <PmPlayerCard
-          slug={slug}
-          player={byKey.get(card)!}
-          sub={[byKey.get(card)!.teamAbbr, byKey.get(card)!.position].filter(Boolean).join(" · ")}
-          onClose={() => setCard(null)}
-        />
+        // The player's game log, with each game's fantasy points, as in the college pools.
+        <PlayerDialog sport={byKey.get(card)!.league} id={byKey.get(card)!.espnId} name={byKey.get(card)!.name} fantasy onClose={() => setCard(null)} />
       )}
       <div className="h-16" />
 

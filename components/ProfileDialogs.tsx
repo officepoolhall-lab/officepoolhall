@@ -78,8 +78,30 @@ export function PlayerName({ sport, id, name, className = "" }: { sport: Sport; 
   );
 }
 
-export function PlayerDialog({ sport, id, name, onClose }: { sport: Sport; id: string; name: string; onClose: () => void }) {
-  const data = useJson<PlayerProfile>(`/api/espn/player?sport=${sport}&id=${id}`);
+/** One decimal for fantasy points ("22.4", "18"). */
+const fp = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+export function PlayerDialog({
+  sport,
+  id,
+  name,
+  onClose,
+  fantasy = false,
+  sub,
+  actions,
+}: {
+  sport: Sport;
+  id: string;
+  name: string;
+  onClose: () => void;
+  /** Fantasy contests: add each game's fantasy points as the last column. */
+  fantasy?: boolean;
+  /** A line of your own under the bio (a fantasy contest's salary or tier). */
+  sub?: string;
+  /** Buttons at the foot (a fantasy contest's Add / Captain). */
+  actions?: ReactNode;
+}) {
+  const data = useJson<PlayerProfile>(`/api/espn/player?sport=${sport}&id=${id}${fantasy ? "&fantasy=1" : ""}`);
   const p = typeof data === "object" ? data : null;
   return (
     <Shell
@@ -107,6 +129,7 @@ export function PlayerDialog({ sport, id, name, onClose }: { sport: Sport; id: s
               {[p?.team, p?.position, p?.jersey ? `#${p.jersey}` : null].filter(Boolean).join(" · ")}
             </FitText>
             {p?.year && <p className="text-xs text-muted">{p.year}</p>}
+            {sub && <p className="text-xs font-medium text-ink">{sub}</p>}
           </div>
         </div>
       }
@@ -131,10 +154,11 @@ export function PlayerDialog({ sport, id, name, onClose }: { sport: Sport; id: s
                     {t.labels.map((l, i) => (
                       <th key={i} className="whitespace-nowrap border-b border-line px-1.5 py-1.5 text-right font-medium">{l}</th>
                     ))}
+                    {t.fpts && <th className="whitespace-nowrap border-b border-line py-1.5 pl-3 pr-0.5 text-right font-semibold text-ink">FPTS</th>}
                   </tr>
                 </thead>
                 <tbody>
-                  {t.games.map((g) => (
+                  {t.games.map((g, gi) => (
                     <tr key={g.id}>
                       <td className="sticky left-0 border-b border-line bg-bg py-1.5 pr-3">
                         <span className="flex items-center gap-1.5 whitespace-nowrap">
@@ -148,6 +172,7 @@ export function PlayerDialog({ sport, id, name, onClose }: { sport: Sport; id: s
                       {g.stats.map((v, i) => (
                         <td key={i} className="border-b border-line px-1.5 py-1.5 text-right">{v}</td>
                       ))}
+                      {t.fpts && <td className="border-b border-line py-1.5 pl-3 pr-0.5 text-right font-semibold">{fp(t.fpts.games[gi] ?? 0)}</td>}
                     </tr>
                   ))}
                   {/* Season lines at the bottom, under the games: per-game averages, then the totals. */}
@@ -157,6 +182,7 @@ export function PlayerDialog({ sport, id, name, onClose }: { sport: Sport; id: s
                       {t.averages.map((v, i) => (
                         <td key={i} className="border-b border-line px-1.5 py-1.5 text-right">{v}</td>
                       ))}
+                      {t.fpts && <td className="border-b border-line py-1.5 pl-3 pr-0.5 text-right">{fp(t.fpts.avg)}</td>}
                     </tr>
                   )}
                   {t.totals && (
@@ -165,6 +191,7 @@ export function PlayerDialog({ sport, id, name, onClose }: { sport: Sport; id: s
                       {t.totals.map((v, i) => (
                         <td key={i} className="border-b border-line px-1.5 py-1.5 text-right">{v}</td>
                       ))}
+                      {t.fpts && <td className="border-b border-line py-1.5 pl-3 pr-0.5 text-right">{fp(t.fpts.total)}</td>}
                     </tr>
                   )}
                 </tbody>
@@ -173,6 +200,12 @@ export function PlayerDialog({ sport, id, name, onClose }: { sport: Sport; id: s
           </div>
         ))
       )}
+      {p?.tables.some((t) => t.fpts) && (
+        <p className="mt-2 text-[11px] text-muted">
+          FPTS: fantasy points{p.tables[0]?.fpts ? `, ${fp(p.tables[0].fpts.avg)} a game this season` : ""}.
+        </p>
+      )}
+      {actions && <div className="mt-4 flex justify-end gap-2">{actions}</div>}
     </Shell>
   );
 }

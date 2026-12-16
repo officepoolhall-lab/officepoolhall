@@ -1,6 +1,7 @@
 import "server-only";
 import { basketballOrder, reorder } from "./statOrder";
 import { ESPN_PATH, GAME_PATH, isBasketball, type GameSport, type TeamSport } from "./sports";
+import { expandLog, logPoints } from "./picksmasDk";
 
 // Player and team profiles from ESPN's public APIs, for the box score's player pop-up and My
 // Picks' team pop-up. Every field is read defensively: these feeds are undocumented, and a
@@ -38,7 +39,15 @@ export type PlayerGame = {
   score: string | null;
   stats: string[];
 };
-export type PlayerTable = { name: string; labels: string[]; games: PlayerGame[]; totals: string[] | null; averages: string[] | null };
+export type PlayerTable = {
+  name: string;
+  labels: string[];
+  games: PlayerGame[];
+  totals: string[] | null;
+  averages: string[] | null;
+  /** Fantasy contests (Picksmas): each game's fantasy points, in the games' order, and the season's average and total. */
+  fpts?: { games: number[]; avg: number; total: number };
+};
 export type PlayerProfile = {
   name: string;
   position: string | null;
@@ -54,7 +63,7 @@ export type PlayerProfile = {
 };
 
 /** A player's bio line and this season's game log with totals; null if ESPN has nothing. */
-export async function getPlayerProfile(sport: GameSport, athleteId: string): Promise<PlayerProfile | null> {
+export async function getPlayerProfile(sport: GameSport, athleteId: string, opts: { fantasy?: boolean } = {}): Promise<PlayerProfile | null> {
   const base = `https://site.web.api.espn.com/apis/common/v3/sports/${GAME_PATH[sport]}/athletes/${encodeURIComponent(athleteId)}`;
   // Game logs change after each game: 10 minutes. The bio barely changes: a day.
   const [bio, log, core] = await Promise.all([
@@ -70,6 +79,9 @@ export async function getPlayerProfile(sport: GameSport, athleteId: string): Pro
   if (!name && !log) return null;
 
   const labels: string[] = Array.isArray(log?.labels) ? log.labels.map(String) : [];
+  // ESPN's stat names beside the labels ("passingYards", "fieldGoalsMade-fieldGoalsAttempted"):
+  // what the fantasy points are worked out from.
+  const names: string[] = Array.isArray(log?.names) ? log.names.map(String) : [];
   const events: Record<string, any> = log?.events && typeof log.events === "object" ? log.events : {};
   const seasonType = Array.isArray(log?.seasonTypes) ? log.seasonTypes[0] : null;
   const tables: PlayerTable[] = [];
@@ -112,12 +124,20 @@ export async function getPlayerProfile(sport: GameSport, athleteId: string): Pro
     }
     // Basketball: minutes, points, rebounds, assists, turnovers, steals, blocks, shooting, fouls.
     const order = isBasketball(sport) ? basketballOrder(labels) : labels.map((_, i) => i);
+    // Fantasy contests: each game's fantasy points from its stat line (NFL and NBA).
+    let fpts: PlayerTable["fpts"];
+    if (opts.fantasy && names.length && (sport === "nfl" || sport === "nba")) {
+      const per = games.map((g) => logPoints(sport, expandLog(names, g.stats)));
+      const total = Math.round(per.reduce((a, b) => a + b, 0) * 100) / 100;
+      fpts = { games: per, total, avg: Math.round((total / per.length) * 100) / 100 };
+    }
     tables.push({
       name: str(seasonType?.displayName) ?? "This season",
       labels: reorder(labels, order)!,
       games: games.map((g) => ({ ...g, stats: reorder(g.stats, order)! })),
       totals: reorder(totals, order),
       averages: reorder(averages, order),
+      ...(fpts ? { fpts } : {}),
     });
   }
 
