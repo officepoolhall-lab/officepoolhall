@@ -164,7 +164,7 @@ export function GolfScorecard({
                 .flatMap((node, i) => (i ? [<span key={`dot${i}`} aria-hidden className="mx-1.5">·</span>, node] : [node]))}
             </p>
           </div>
-          <button type="button" onClick={() => dialog.current?.close()} className="-mr-1.5 -mt-1 grid size-9 place-items-center rounded-full text-xl text-muted hover:bg-surface" aria-label="Close">
+          <button type="button" onClick={() => dialog.current?.close()} className="-mr-1.5 -mt-1 grid size-9 place-items-center rounded-full text-xl text-muted hover:text-ink" aria-label="Close">
             ×
           </button>
         </div>

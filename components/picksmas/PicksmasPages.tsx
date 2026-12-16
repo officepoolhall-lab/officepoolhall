@@ -141,7 +141,7 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestPa
       <AutoRefresh active={d.games.some(live)} seconds={60} />
       <Snowfall />
       <ChristmasLights className="-mt-2 mb-2" />
-      <PoolPageHeader title="My Picks" sub={`${PM_CONTESTS.length} contests · everything locks at the first game`} now={now} timezone={tz} />
+      <PoolPageHeader title="My Picks" now={now} timezone={tz} />
       <SyncNotice ctx={ctx} d={d} />
       <PmTabs base={`/p/${slug}/picks`} tabs={tabLinks(status)} active={tab} />
       {!d.games.length ? (
@@ -385,9 +385,9 @@ function SingleStatTable({ rows, l, statKey, me, final }: { rows: PmContestRow[]
         const keys = lineupOf.get(r.userId) ?? [];
         return (
           <details key={r.userId} className={`group border-b border-line ${r.userId === me ? mineBg : ""}`}>
-            <summary className={`${grid} cursor-pointer list-none px-2 py-2 text-sm hover:bg-surface [&::-webkit-details-marker]:hidden`}>
+            <summary className={`${grid} cursor-pointer list-none row-link px-2 py-2 text-sm [&::-webkit-details-marker]:hidden`}>
               <Place place={r.place} final={final} />
-              <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>
+              <FitText min={10} className={`row-name font-semibold ${r.userId === me ? "text-accent" : ""}`}>
                 <span className="md:hidden">{shortName(r.name)}</span>
                 <span className="hidden md:inline">{r.name}</span>
               </FitText>
@@ -439,9 +439,9 @@ function DkTable({ contest, rows, l, me, final }: { contest: DkContest; rows: Pm
         const hidden = meta.slots.length - keys.filter(Boolean).length;
         return (
           <details key={r.userId} className={`group border-b border-line ${r.userId === me ? mineBg : ""}`}>
-            <summary className={`${grid} cursor-pointer list-none px-2 py-2 text-sm hover:bg-surface [&::-webkit-details-marker]:hidden`}>
+            <summary className={`${grid} cursor-pointer list-none row-link px-2 py-2 text-sm [&::-webkit-details-marker]:hidden`}>
               <Place place={r.place} final={final} />
-              <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>
+              <FitText min={10} className={`row-name font-semibold ${r.userId === me ? "text-accent" : ""}`}>
                 <span className="md:hidden">{shortName(r.name)}</span>
                 <span className="hidden md:inline">{r.name}</span>
               </FitText>
@@ -554,7 +554,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
             <li key={c.id}>
               <Link
                 href={c.tab === "picks" ? `/p/${slug}/picks` : isDkContest(c.id) ? `/p/${slug}/picks?c=${c.tab}&k=${c.id}` : `/p/${slug}/picks?c=${c.tab}`}
-                className="flex items-center gap-2 px-1 py-1.5 text-sm transition hover:bg-hover"
+                className="flex items-center gap-2 px-1 py-1.5 text-sm transition hover:text-accent"
               >
                 <span className="grid size-5 shrink-0 place-items-center">
                   {st === true ? <CheckIcon className="size-4 text-win" /> : st === null ? <LockIcon className="size-3.5 text-faint" /> : <span className="block size-3 rounded-full border-2 border-faint" />}
@@ -647,7 +647,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                   <section className="2xl:flex 2xl:flex-1 2xl:flex-col">
                     <div className="mb-1 flex items-baseline justify-between gap-3">
                       <SectionLabel fit className="!text-sm lg:!text-base">Overall Standings</SectionLabel>
-                      <Link href={`/p/${slug}/standings`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:bg-hover">All standings ›</Link>
+                      <Link href={`/p/${slug}/standings`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:underline">All standings ›</Link>
                     </div>
                     {!overall.length ? <Empty>No entries yet.</Empty> : <OverallTable rows={overall} me={me} final={final} limit={15} compact />}
                   </section>

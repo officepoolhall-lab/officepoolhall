@@ -59,7 +59,7 @@ export function GolferHistoryDialog({
               {golfer.rank ? `World Rank #${golfer.rank}` : "Outside the World Top 300"}
             </p>
           </div>
-          <button type="button" onClick={() => dialog.current?.close()} className="-mr-1.5 -mt-1 grid size-9 place-items-center rounded-full text-xl text-muted hover:bg-surface" aria-label="Close">
+          <button type="button" onClick={() => dialog.current?.close()} className="-mr-1.5 -mt-1 grid size-9 place-items-center rounded-full text-xl text-muted hover:text-ink" aria-label="Close">
             ×
           </button>
         </div>

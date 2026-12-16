@@ -204,4 +204,4 @@ async function MajorsTournaments({ slug, ctx, events }: { slug: string; ctx: Awa
 }
 
 const buttonLink =
-  "inline-flex min-h-9 items-center rounded-full bg-bg px-3 text-sm font-semibold text-ink ring-1 ring-line hover:bg-hover";
+  "inline-flex min-h-9 items-center rounded-full bg-bg px-3 text-sm font-semibold text-ink ring-1 ring-line hover:text-accent hover:ring-accent";

@@ -134,7 +134,7 @@ export async function AdminRoster({
                     </ActionForm>
                   </details>
                 ) : emailOf.get(m.user_id) ? (
-                  <a href={`mailto:${emailOf.get(m.user_id)}`} className="-mx-1.5 -my-0.5 block truncate rounded-md px-1.5 py-0.5 text-sm text-muted transition hover:bg-hover hover:text-ink">
+                  <a href={`mailto:${emailOf.get(m.user_id)}`} className="block truncate text-sm text-muted transition hover:text-ink">
                     {emailOf.get(m.user_id)}
                   </a>
                 ) : (
@@ -190,7 +190,7 @@ export async function AdminRoster({
             <p className="text-sm text-muted">No invite link yet.</p>
           )}
           <form action={rotateInvite.bind(null, slug)} className="mt-1">
-            <button className="-mx-2 inline-flex min-h-10 items-center rounded-full px-2 text-sm font-medium text-muted hover:bg-hover hover:text-ink">
+            <button className="-mx-2 inline-flex min-h-10 items-center rounded-full px-2 text-sm font-medium text-muted hover:text-ink">
               {link ? "Make a new link (the old one stops working)" : "Create an invite link"}
             </button>
           </form>
@@ -275,13 +275,13 @@ export async function AdminRoster({
           )}
           <div className="mt-1 flex flex-wrap gap-x-2">
             <form action={rotateGuestInvite.bind(null, slug)}>
-              <button className="-mx-2 inline-flex min-h-10 items-center rounded-full px-2 text-sm font-medium text-muted hover:bg-hover hover:text-ink">
+              <button className="-mx-2 inline-flex min-h-10 items-center rounded-full px-2 text-sm font-medium text-muted hover:text-ink">
                 {guestLink ? "Make a new link (the old one stops working)" : "Create a guest link"}
               </button>
             </form>
             {guestLink && (
               <form action={disableGuestInvite.bind(null, slug)}>
-                <button className="-mx-2 inline-flex min-h-10 items-center rounded-full px-2 text-sm font-medium text-muted hover:bg-hover hover:text-ink">Turn off the link</button>
+                <button className="-mx-2 inline-flex min-h-10 items-center rounded-full px-2 text-sm font-medium text-muted hover:text-ink">Turn off the link</button>
               </form>
             )}
           </div>
@@ -295,7 +295,7 @@ export async function AdminRoster({
                     {g.display_name}
                     <span className="ml-1.5 text-xs font-normal text-muted">Guest</span>
                   </span>
-                  <a href={`mailto:${g.email}`} className="block truncate text-sm text-muted hover:text-ink -mx-1.5 -my-0.5 rounded-md px-1.5 py-0.5 transition hover:bg-hover">{g.email}</a>
+                  <a href={`mailto:${g.email}`} className="block truncate text-sm text-muted hover:text-ink transition hover:text-accent">{g.email}</a>
                   <span className="text-xs text-faint">{signedIn(g.last_sign_in_at)}</span>
                 </span>
                 <form action={removeGuest.bind(null, slug, g.user_id)}>

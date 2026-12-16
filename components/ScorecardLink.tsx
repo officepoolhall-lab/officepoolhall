@@ -32,7 +32,7 @@ export function ScorecardLink({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`text-left -mx-1.5 -my-0.5 rounded-md px-1.5 py-0.5 transition hover:bg-hover ${fit ? "block w-[calc(100%+0.75rem)]" : ""} ${className}`}
+        className={`text-left transition hover:text-accent ${fit ? "block w-full" : ""} ${className}`}
         title={`${golfer.name}: scorecard`}
       >
         {fit ? <FitName name={golfer.name} /> : golfer.name}

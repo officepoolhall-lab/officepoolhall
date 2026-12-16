@@ -71,14 +71,14 @@ export function PfRosterTable({ rows, roundTotals, started, compact = false }: {
             <button
               type="button"
               onClick={() => setOpen(p)}
-              className={`${GRID} w-full cursor-pointer ${compact ? "py-1.5" : "py-2"} text-left hover:bg-surface ${p.out ? "opacity-55" : ""}`}
+              className={`${GRID} w-full cursor-pointer ${compact ? "py-1.5" : "py-2"} row-link text-left ${p.out ? "opacity-55" : ""}`}
               aria-label={`${p.name}: playoff games`}
             >
               <span className="text-center text-[11px] font-bold text-muted">{p.slot ?? p.pos}</span>
               <span className="flex min-w-0 flex-col">
                 <span className="flex min-w-0 items-center gap-2">
                   <TeamLogo src={p.logo} abbr={p.team} className={`${compact ? "size-4" : "size-5"} shrink-0`} />
-                  <FitText min={10} className={`min-w-0 flex-1 font-semibold ${p.out ? "line-through" : ""}`}>{p.name}</FitText>
+                  <FitText min={10} className={`row-name min-w-0 flex-1 font-semibold ${p.out ? "line-through" : ""}`}>{p.name}</FitText>
                 </span>
                 {/* Below sm the round columns don't fit: the rounds go on a line under the name. */}
                 {started > 0 && (
@@ -118,7 +118,7 @@ export function PfPlayerButton({ row, started, className = "", children }: { row
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={`${row.name}: playoff games`} className={`cursor-pointer text-left transition hover:bg-hover ${className}`}>
+      <button type="button" onClick={() => setOpen(true)} aria-label={`${row.name}: playoff games`} className={`cursor-pointer text-left transition hover:text-accent ${className}`}>
         {children}
       </button>
       {open && <PlayoffLog row={row} started={started} onClose={() => setOpen(false)} />}

@@ -38,7 +38,7 @@ export function RosterActions({
     };
   }, [open]);
 
-  const item = "flex min-h-10 w-full items-center rounded-lg px-3 text-left text-sm font-medium hover:bg-hover";
+  const item = "flex min-h-10 w-full items-center rounded-lg px-3 text-left text-sm font-medium hover:text-accent";
   return (
     <div ref={menu} className="relative">
       <button
@@ -47,7 +47,7 @@ export function RosterActions({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex size-10 items-center justify-center rounded-full text-muted transition hover:bg-hover hover:text-ink"
+        className="flex size-10 items-center justify-center rounded-full text-muted transition hover:text-ink"
       >
         <svg aria-hidden viewBox="0 0 20 20" className="size-5">
           <circle cx="4.5" cy="10" r="1.6" fill="currentColor" />
@@ -90,12 +90,12 @@ export function RosterActions({
         </p>
         {!benched && <p className="mt-2 text-sm text-muted">To have them sit out but keep their spot, bench them instead.</p>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={() => dialog.current?.close()} className="inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-line hover:bg-hover">
+          <button type="button" onClick={() => dialog.current?.close()} className="inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-line hover:text-accent hover:ring-accent">
             Cancel
           </button>
           {!benched && (
             <form action={bench} onSubmit={() => dialog.current?.close()}>
-              <button className="inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-line hover:bg-hover">Bench instead</button>
+              <button className="inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold text-ink ring-1 ring-line hover:text-accent hover:ring-accent">Bench instead</button>
             </form>
           )}
           <form action={remove} onSubmit={() => dialog.current?.close()}>

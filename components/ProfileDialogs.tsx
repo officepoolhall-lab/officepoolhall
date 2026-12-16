@@ -48,7 +48,7 @@ export function Shell({ label, onClose, header, children, size = "normal" }: { l
       <div className="max-h-[min(85vh,calc(100dvh-2rem))] overflow-y-auto overscroll-contain p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">{header}</div>
-          <button type="button" onClick={() => dialog.current?.close()} className="-mr-1.5 -mt-1 grid size-9 shrink-0 place-items-center rounded-full text-xl text-muted hover:bg-surface" aria-label="Close">
+          <button type="button" onClick={() => dialog.current?.close()} className="-mr-1.5 -mt-1 grid size-9 shrink-0 place-items-center rounded-full text-xl text-muted hover:text-ink" aria-label="Close">
             ×
           </button>
         </div>
@@ -70,7 +70,7 @@ export function PlayerName({ sport, id, name, className = "" }: { sport: Sport; 
   if (!id) return <span className={className}>{name}</span>;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`-mx-1.5 -my-0.5 rounded-md px-1.5 py-0.5 text-left transition hover:bg-hover ${className}`}>
+      <button type="button" onClick={() => setOpen(true)} className={`text-left transition hover:text-accent ${className}`}>
         {name}
       </button>
       {open && <PlayerDialog sport={sport} id={id} name={name} onClose={() => setOpen(false)} />}

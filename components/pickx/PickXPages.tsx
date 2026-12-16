@@ -375,11 +375,11 @@ export async function PickXStandingsPage({ ctx, slug }: { ctx: PoolBase; slug: s
               const byRound = entryRounds(r, settings);
               return (
                 <details key={r.userId} className={`group border-b border-line ${r.userId === me ? "bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]" : ""}`}>
-                  <summary className={`${grid} cursor-pointer list-none px-2 py-2 text-sm hover:bg-surface [&::-webkit-details-marker]:hidden`}>
+                  <summary className={`${grid} cursor-pointer list-none row-link px-2 py-2 text-sm [&::-webkit-details-marker]:hidden`}>
                     <span className="flex tabular-nums text-muted">{locked ? titleDecided(bracket) ? <Medal place={r.rank} className="size-6" /> : r.rank : ""}</span>
                     <span className="flex min-w-0 items-center gap-4">
                       <span className="min-w-0 sm:w-44 sm:shrink-0 lg:w-52">
-                        <FitText min={10} className={`block font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
+                        <FitText min={10} className={`row-name block font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
                         {locked && tb && r.tiebreak !== null && <span className="block text-[11px] text-muted tabular-nums">Tiebreaker: {r.tiebreak}</span>}
                         {/* Phones: the teams still alive, small, under the name. */}
                         {locked && r.alive > 0 && (

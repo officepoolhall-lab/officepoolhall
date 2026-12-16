@@ -237,3 +237,10 @@ label:has(> input[type="checkbox"]:not(:disabled)),
 label:has(> input[type="radio"]:not(:disabled)) {
   cursor: pointer;
 }
+
+/* A clickable row (a standings row that opens, a roster row, a list link): hovering it colours
+   the row's name (.row-name) in the pool's accent — no grey highlight over the row. */
+.row-link:hover .row-name,
+.row-link:focus-visible .row-name {
+  color: var(--accent);
+}

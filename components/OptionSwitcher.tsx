@@ -95,7 +95,7 @@ export function OptionSwitcher({
               value={active}
               aria-label={ariaLabel}
               onChange={(e) => choose(e.target.value)}
-              className="h-6 max-w-full truncate rounded-full border-0 bg-surface py-0 pl-2.5 pr-7 text-[11px] font-medium text-ink hover:bg-hover"
+              className="h-6 max-w-full truncate rounded-full border-0 bg-surface py-0 pl-2.5 pr-7 text-[11px] font-medium text-ink hover:text-accent"
             >
               {options.map((o) => (
                 <option key={o.id} value={o.id}>

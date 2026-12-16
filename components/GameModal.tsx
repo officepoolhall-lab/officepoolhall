@@ -31,7 +31,7 @@ export function GameModal({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => dialog.current?.close()}
-            className="grid size-9 place-items-center rounded-full bg-bg text-xl text-muted shadow-sm hover:bg-surface"
+            className="grid size-9 place-items-center rounded-full bg-bg text-xl text-muted shadow-sm hover:text-ink"
             aria-label="Close"
           >
             ×

@@ -58,7 +58,7 @@ export function ScoringInfo({ groups, intro, table }: { groups: ScoringGroups; /
         onClick={() => (pinned ? (setPinned(false), setOpen(false)) : (setPinned(true), show()))}
         aria-expanded={open}
         aria-label="Scoring rules"
-        className="grid size-6 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-hover hover:text-ink"
+        className="grid size-6 cursor-pointer place-items-center rounded-full text-muted transition hover:text-ink"
       >
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="size-[18px]" aria-hidden>
           <circle cx="10" cy="10" r="8" />

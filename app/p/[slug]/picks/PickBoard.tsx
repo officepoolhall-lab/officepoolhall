@@ -663,7 +663,7 @@ export function GameRow({
             // The card's background lightens on hover, like the scoreboard's game cards.
             className={`ml-auto shrink-0 font-semibold text-accent ${
               editable
-                ? "relative z-10 rounded px-1 hover:bg-hover"
+                ? "relative z-10 rounded px-1 hover:text-accent"
                 : "after:absolute after:inset-0 after:z-10 after:rounded-lg after:transition after:content-[''] hover:after:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]"
             }`}
           >
@@ -722,7 +722,7 @@ export function GameRow({
               <button
                 type="button"
                 onClick={() => onHistory(side)}
-                className="-mx-1 flex min-h-9 min-w-0 items-center gap-2 rounded-lg px-1 text-left outline-none transition hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent lg:min-h-6"
+                className="flex min-h-9 min-w-0 items-center gap-2 rounded-lg text-left outline-none transition hover:text-accent focus-visible:ring-2 focus-visible:ring-accent lg:min-h-6"
                 aria-label={`${team.short_name ?? team.name}: recent games${settings.pickType === "ats" ? " and record against the spread" : ""}`}
               >
                 {name}
@@ -759,7 +759,7 @@ export function GameRow({
                 disabled={disabled || Boolean(sideDisabled?.[side])}
                 compact
                 // Survivor: a team already used keeps its name and score; only its pick button greys out.
-                className={`lg:min-h-6 lg:[&>span]:text-[13px] ${sideDisabled?.[side] ? "opacity-30" : ""} ${!disabled && !sideDisabled?.[side] && !selected ? "group-hover:bg-hover group-active:scale-[0.98]" : ""}`}
+                className={`lg:min-h-6 lg:[&>span]:text-[13px] ${sideDisabled?.[side] ? "opacity-30" : ""} ${!disabled && !sideDisabled?.[side] && !selected ? "group-hover:ring-1 group-hover:ring-accent group-active:scale-[0.98]" : ""}`}
               />
             </button>
           </div>

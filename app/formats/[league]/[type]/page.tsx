@@ -34,7 +34,7 @@ export default async function PoolTypePage({ params }: PageProps<"/formats/[leag
       <LandingHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
         <div className="text-sm font-semibold text-muted">
-          <Link href="/" className="-mx-1 rounded px-1 hover:bg-hover hover:text-ink">Home</Link>
+          <Link href="/" className="hover:text-ink">Home</Link>
           <span className="mx-1.5 text-faint">/</span>
           {l.full}
         </div>
@@ -121,7 +121,7 @@ export default async function PoolTypePage({ params }: PageProps<"/formats/[leag
             <ul className="mt-3 flex flex-wrap gap-2">
               {others.map((x) => (
                 <li key={x.id}>
-                  <Link href={poolTypeHref(l.id, x.id)} className="inline-flex h-9 items-center rounded-full bg-bg px-4 text-sm font-semibold text-ink ring-1 ring-line hover:bg-hover">
+                  <Link href={poolTypeHref(l.id, x.id)} className="inline-flex h-9 items-center rounded-full bg-bg px-4 text-sm font-semibold text-ink ring-1 ring-line hover:text-accent hover:ring-accent">
                     {x.name}
                     {!x.live && <span className="ml-1.5 text-[11px] uppercase tracking-wide text-faint">Soon</span>}
                   </Link>

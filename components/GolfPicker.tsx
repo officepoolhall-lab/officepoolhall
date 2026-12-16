@@ -126,7 +126,7 @@ export function GolfPicker({
                   ? "cursor-pointer bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] shadow-[inset_4px_0_0_var(--accent)]"
                   : used
                     ? "opacity-60"
-                    : "cursor-pointer hover:bg-surface"
+                    : "row-link cursor-pointer"
               }`}
             >
               <button
@@ -141,7 +141,7 @@ export function GolfPicker({
                 {isSelected && <span className="size-2 rounded-full bg-accent" />}
               </button>
               <span className="min-w-0 flex-1">
-                <FitName name={g.name} className={`${isSelected ? "font-bold" : "font-medium"} ${used ? "line-through decoration-1" : ""}`} />
+                <FitName name={g.name} className={`row-name ${isSelected ? "font-bold" : "font-medium"} ${used ? "line-through decoration-1" : ""}`} />
                 {g.teeLabel && <span className="block text-xs text-muted">{g.teeLabel}</span>}
               </span>
               {used ? (
@@ -159,7 +159,7 @@ export function GolfPicker({
                   setHistoryFor(g);
                 }}
                 aria-label={`${g.name}: history`}
-                className="relative h-7 shrink-0 rounded-full border border-[color-mix(in_srgb,var(--ink)_16%,var(--bg))] bg-[color-mix(in_srgb,var(--ink)_9%,var(--bg))] px-2.5 text-xs font-medium text-ink after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] hover:bg-[color-mix(in_srgb,var(--ink)_15%,var(--bg))]"
+                className="relative h-7 shrink-0 rounded-full border border-[color-mix(in_srgb,var(--ink)_16%,var(--bg))] bg-[color-mix(in_srgb,var(--ink)_9%,var(--bg))] px-2.5 text-xs font-medium text-ink after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] hover:border-accent hover:text-accent"
               >
                 History
               </button>

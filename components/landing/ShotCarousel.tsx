@@ -59,7 +59,7 @@ export function ShotCarousel({ slides }: { slides: Slide[] }) {
             aria-selected={k === i}
             onClick={() => pick(k)}
             className={`relative h-9 shrink-0 overflow-hidden whitespace-nowrap rounded-full px-4 text-sm font-semibold transition ${
-              k === i ? "bg-accent text-white dark:text-black" : "bg-bg text-ink ring-1 ring-line hover:bg-hover"
+              k === i ? "bg-accent text-white dark:text-black" : "bg-bg text-ink ring-1 ring-line hover:text-accent hover:ring-accent"
             }`}
           >
             {x.label}
@@ -77,10 +77,10 @@ export function ShotCarousel({ slides }: { slides: Slide[] }) {
           <p className="mt-1.5 text-[15px] text-muted">{s.text}</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <button type="button" aria-label="Previous page" onClick={() => pick(i - 1)} className="flex size-10 items-center justify-center rounded-full bg-bg text-ink ring-1 ring-line hover:bg-hover">
+          <button type="button" aria-label="Previous page" onClick={() => pick(i - 1)} className="flex size-10 items-center justify-center rounded-full bg-bg text-ink ring-1 ring-line hover:text-accent hover:ring-accent">
             <svg aria-hidden viewBox="0 0 20 20" className="size-5"><path d="M12.5 4.5L7 10l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
-          <button type="button" aria-label="Next page" onClick={() => pick(i + 1)} className="flex size-10 items-center justify-center rounded-full bg-bg text-ink ring-1 ring-line hover:bg-hover">
+          <button type="button" aria-label="Next page" onClick={() => pick(i + 1)} className="flex size-10 items-center justify-center rounded-full bg-bg text-ink ring-1 ring-line hover:text-accent hover:ring-accent">
             <svg aria-hidden viewBox="0 0 20 20" className="size-5"><path d="M7.5 4.5L13 10l-5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
         </div>

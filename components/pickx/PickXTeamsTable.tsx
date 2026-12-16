@@ -71,7 +71,7 @@ export function PickXTeamsTable({ rows, started, compact = false, totalRow = tru
           <li key={t.teamId}>
           <Row
             {...(games ? { type: "button" as const, onClick: () => setOpen(open === t.teamId ? null : t.teamId), "aria-expanded": open === t.teamId } : {})}
-            className={`block w-full text-left ${t.lostIn ? "text-muted" : ""} ${games ? "cursor-pointer hover:bg-hover" : ""}`}
+            className={`block w-full text-left ${t.lostIn ? "text-muted" : ""} ${games ? "row-link cursor-pointer" : ""}`}
           >
             {/* Phones */}
             <span className="flex items-center gap-3 py-2.5 sm:hidden">
@@ -79,7 +79,7 @@ export function PickXTeamsTable({ rows, started, compact = false, totalRow = tru
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex min-w-0 items-baseline gap-1.5">
                   <span className="shrink-0 text-xs font-bold tabular-nums text-muted">{t.seed}</span>
-                  <FitText min={11} className={`min-w-0 flex-1 text-[15px] font-semibold ${t.lostIn ? "line-through decoration-1" : "text-ink"}`}>{t.name}</FitText>
+                  <FitText min={11} className={`row-name min-w-0 flex-1 text-[15px] font-semibold ${t.lostIn ? "line-through decoration-1" : "text-ink"}`}>{t.name}</FitText>
                 </span>
                 <FitText min={9} className="text-xs tabular-nums text-muted">
                   {started > 0
@@ -103,7 +103,7 @@ export function PickXTeamsTable({ rows, started, compact = false, totalRow = tru
             <span className="text-center text-xs font-bold tabular-nums text-muted">{t.seed}</span>
             <span className="flex min-w-0 items-center gap-2">
               <TeamLogo src={t.logo} abbr={t.abbr} className={`${compact ? "size-4" : "size-5"} shrink-0`} />
-              <FitText min={10} className={`min-w-0 flex-1 font-semibold ${t.lostIn ? "line-through decoration-1" : "text-ink"}`}>{t.name}</FitText>
+              <FitText min={10} className={`row-name min-w-0 flex-1 font-semibold ${t.lostIn ? "line-through decoration-1" : "text-ink"}`}>{t.name}</FitText>
             </span>
             <span className="text-right text-xs tabular-nums text-muted">{t.own === null ? "–" : `${t.own}%`}</span>
             {ROUNDS.map((_, i) => {

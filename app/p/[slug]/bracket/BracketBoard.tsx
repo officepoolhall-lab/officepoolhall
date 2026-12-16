@@ -129,7 +129,7 @@ export function BracketBoard({
                 onClick={() => pick(round, game, id)}
                 aria-pressed={selected}
                 className={`flex h-8 w-full items-center gap-1.5 px-2 text-left text-[13px] transition ${i === 0 ? "border-b border-line" : ""} ${
-                  won ? "bg-win/15" : lost ? "bg-loss/10" : selected ? "bg-accent/15" : editable && id ? "hover:bg-hover" : ""
+                  won ? "bg-win/15" : lost ? "bg-loss/10" : selected ? "bg-accent/15" : editable && id ? "hover:text-accent" : ""
                 } disabled:cursor-default`}
               >
                 {info ? (

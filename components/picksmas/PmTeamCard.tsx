@@ -48,7 +48,7 @@ export function PmTeamCard({ slug, team, onClose }: { slug: string; team: { id: 
             <FitText min={12} className="block text-lg font-bold">{team.name}</FitText>
             <p className="text-xs text-muted">Last {log?.games.length || 10} games</p>
           </div>
-          <button type="button" onClick={() => dialog.current?.close()} className="-mr-1.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-xl text-muted hover:bg-surface" aria-label="Close">
+          <button type="button" onClick={() => dialog.current?.close()} className="-mr-1.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-xl text-muted hover:text-ink" aria-label="Close">
             ×
           </button>
         </div>

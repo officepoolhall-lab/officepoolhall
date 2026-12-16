@@ -377,12 +377,12 @@ function SplitBar({ split }: { split: SplitState }) {
             <button type="button" className={`${btn} bg-accent text-white hover:brightness-110`} disabled={pending} onClick={() => send(true)}>
               Split now
             </button>
-            <button type="button" className={`${btn} border border-line text-ink hover:bg-surface`} disabled={pending} onClick={() => setConfirming(false)}>
+            <button type="button" className={`${btn} border border-line text-ink hover:border-accent hover:text-accent`} disabled={pending} onClick={() => setConfirming(false)}>
               Not yet
             </button>
           </span>
         ) : split.mine ? (
-          <button type="button" className={`${btn} border border-line text-ink hover:bg-surface`} disabled={pending} onClick={() => send(false)}>
+          <button type="button" className={`${btn} border border-line text-ink hover:border-accent hover:text-accent`} disabled={pending} onClick={() => send(false)}>
             {pending ? "Saving…" : (<><CheckIcon className="mr-1 size-3.5 text-win" /> Requested · Cancel</>)}
           </button>
         ) : (

@@ -138,7 +138,7 @@ export function TournamentForm({
               const on = chosen.has(t.id);
               return (
                 <li key={t.id}>
-                  <button type="button" onClick={() => toggle(t.id)} aria-pressed={on} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-hover">
+                  <button type="button" onClick={() => toggle(t.id)} aria-pressed={on} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:text-accent">
                     <TeamLogo src={t.logo_url} abbr={t.abbreviation} className="size-5" />
                     <span className="min-w-0 flex-1 truncate font-medium">{t.name}</span>
                     {t.conference && <span className="text-xs text-muted">{t.conference}</span>}

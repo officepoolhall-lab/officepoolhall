@@ -59,7 +59,7 @@ export function PoolSwitcher({ current, pools, festive = false }: { current: Poo
                 href={`/p/${p.slug}`}
                 aria-current={active ? "page" : undefined}
                 onClick={() => setOpen(false)}
-                className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm hover:bg-hover ${active ? "font-semibold text-ink" : "text-ink"}`}
+                className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm hover:text-accent ${active ? "font-semibold text-ink" : "text-ink"}`}
               >
                 <span className="min-w-0 flex-1 truncate">{p.name}</span>
                 {active && <CheckIcon className="size-4 shrink-0 text-accent" />}
@@ -67,7 +67,7 @@ export function PoolSwitcher({ current, pools, festive = false }: { current: Poo
             );
           })}
           <div className="my-1 border-t border-line" />
-          <Link role="menuitem" href="/pools" onClick={() => setOpen(false)} className="flex min-h-11 items-center rounded-xl px-3 text-sm text-muted hover:bg-hover hover:text-ink">
+          <Link role="menuitem" href="/pools" onClick={() => setOpen(false)} className="flex min-h-11 items-center rounded-xl px-3 text-sm text-muted hover:text-ink">
             All pools
           </Link>
         </div>

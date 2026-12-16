@@ -75,7 +75,7 @@ export function NewPoolForm({ defaultSeason, initial, owner = false }: { default
                   if (!l.types.some((t) => t.template && t.template === template)) setTemplate(null);
                 }}
                 className={`flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition ${
-                  on ? "bg-accent text-white ring-1 ring-accent dark:text-black" : "bg-surface text-ink hover:bg-hover"
+                  on ? "bg-accent text-white ring-1 ring-accent dark:text-black" : "bg-surface text-ink hover:text-accent"
                 }`}
               >
                 <SportIcon kind={l.kind} className={`size-6 shrink-0 ${on ? "" : "text-accent"}`} />
