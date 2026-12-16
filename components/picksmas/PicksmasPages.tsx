@@ -513,7 +513,7 @@ function PmRules({ d, perPick, settings }: { d: PicksmasData; perPick: number; s
 
       <h3 className={h}>Contest Points</h3>
       <p className={p}>
-        Daily Fantasy Contests are scored based on user finish. 1st place earns {n ? <b className="text-ink">{n}</b> : "X"} points (one per entry), down to one point for last place. Ties will split.
+        Daily Fantasy Contests are scored based on user finish. 1st place earns {n ? <b className="text-ink">{n}</b> : "X"} points (one per entry), down to <b className="text-ink">1</b> point for last place. Ties will split.
       </p>
 
       <h3 className={h}>Tiebreaker</h3>

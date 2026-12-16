@@ -56,7 +56,9 @@ export function PmScoreboard({ slug, games, timezone }: { slug: string; games: P
                   return (
                     <div key={side} className={`mt-0.5 flex items-center gap-1.5 text-sm 2xl:mt-0 2xl:gap-2 2xl:text-[clamp(14px,22cqh,24px)] 2xl:leading-tight ${lost ? "text-muted" : ""}`}>
                       <TeamLogo src={t.logo} abbr={t.abbr} className="size-4 2xl:size-[clamp(16px,24cqh,28px)]" />
-                      <span className={`min-w-0 flex-1 truncate ${winner === side ? "font-bold" : "font-semibold"}`}>{t.abbr}</span>
+                      <span className={`min-w-0 flex-1 truncate 2xl:hidden ${winner === side ? "font-bold" : "font-semibold"}`}>{t.abbr}</span>
+                      {/* Wide screen: the full name, shrinking to fit beside the score (never cut off). */}
+                      <FitText min={10} className={`hidden min-w-0 flex-1 2xl:block ${winner === side ? "font-bold" : "font-semibold"}`}>{t.name}</FitText>
                       <span className={`tabular-nums ${winner === side ? "font-bold" : "font-semibold"}`}>{started && t.score !== null ? t.score : ""}</span>
                     </div>
                   );

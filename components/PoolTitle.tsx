@@ -11,7 +11,7 @@ import type { PoolKind } from "@/lib/poolType";
  * the kind of pool under it ("NFL Supercontest"). The name is always one line: it starts at
  * 30px on phones and 36px from the sm breakpoint, and shrinks to fit a long name.
  */
-export function PoolTitle({ slug, name, kind, type, festive = false }: { slug: string; name: string; kind: PoolKind; type: string; /** Picksmas: the name in red-and-green wrapping paper. */ festive?: boolean }) {
+export function PoolTitle({ slug, name, kind, type, festive = false }: { slug: string; name: string; kind: PoolKind; type: string; /** Picksmas: the name in green over a candy-cane underline. */ festive?: boolean }) {
   // Home is /p/[slug] for football and basketball, /p/[slug]/golf for golf pools.
   const pathname = usePathname();
   const show = pathname === `/p/${slug}` || pathname === `/p/${slug}/golf`;
@@ -50,7 +50,7 @@ export function PoolTitle({ slug, name, kind, type, festive = false }: { slug: s
           style={{ fontSize: `min(var(--title-max), calc((100vw - 5.5rem) / ${Math.max(1, name.length * 0.6).toFixed(1)}))` }}
           className={`overflow-hidden whitespace-nowrap font-extrabold leading-tight tracking-[-0.03em] [--title-max:30px] sm:[--title-max:36px] ${festive ? "xmas-wrap" : ""}`}
         >
-          {name}
+          {festive ? <span className="xmas-underline">{name}</span> : name}
         </h1>
         <p className="truncate text-[13px] font-medium text-muted sm:text-sm">{type}</p>
       </div>
