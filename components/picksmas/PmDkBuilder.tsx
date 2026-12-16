@@ -8,6 +8,7 @@ import type { PmGame, PmPlayer } from "@/lib/picksmas";
 import { dkLineupError, salaryUsed, slotFor, type DkMeta, type DkPlayer } from "@/lib/picksmasDk";
 import { savePicksmasDkLineup } from "@/app/p/[slug]/picksmas/actions";
 import { PmPlayerCard } from "./PmPlayerCard";
+import { PlayerDialog } from "@/components/ProfileDialogs";
 
 // One DraftKings-style lineup on My Picks (All Day, Tiers or Showdown). Laid out the way
 // DraftKings' builder is, in the site's own style: the games across the top (tap one to show only
@@ -425,15 +426,28 @@ export function PmDkBuilder({
         {lineupPanel}
         {readOnly ? null : playerPanel}
       </div>
-      {cardPlayer && (
-        <PmPlayerCard
-          slug={slug}
-          player={cardPlayer}
-          sub={[cardPlayer.teamAbbr, cardPlayer.position, price(cardPlayer, cardSlot)].filter(Boolean).join(" · ")}
-          onClose={() => setCard(null)}
-          actions={addButtons(cardPlayer, () => setCard(null))}
-        />
-      )}
+      {/* A player's game log with each game's fantasy points, as in the college pools' player
+          pop-up; a team defense (no ESPN game log) gets the short card. */}
+      {cardPlayer &&
+        (cardPlayer.position === "DST" ? (
+          <PmPlayerCard
+            slug={slug}
+            player={cardPlayer}
+            sub={[cardPlayer.teamAbbr, cardPlayer.position, price(cardPlayer, cardSlot)].filter(Boolean).join(" · ")}
+            onClose={() => setCard(null)}
+            actions={addButtons(cardPlayer, () => setCard(null))}
+          />
+        ) : (
+          <PlayerDialog
+            sport={cardPlayer.league}
+            id={cardPlayer.espnId}
+            name={cardPlayer.name}
+            fantasy
+            sub={meta.cap ? `Salary ${price(cardPlayer, cardSlot)}` : `Tier ${cardPlayer.tier}`}
+            onClose={() => setCard(null)}
+            actions={addButtons(cardPlayer, () => setCard(null))}
+          />
+        ))}
     </>
   );
 }
