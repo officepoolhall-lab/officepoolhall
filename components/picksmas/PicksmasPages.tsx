@@ -576,7 +576,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                 <div className="grid grid-cols-2 gap-4 [&>*]:min-w-0">
                   {!ctx.isGuest && (
                     <div>
-                      <FitText min={9} className="text-xs text-muted">{started && mine ? "My Points" : "My Contests"}</FitText>
+                      <FitText min={9} className="text-xs text-muted">{started && mine ? "My Points" : "Contests Completed"}</FitText>
                       <FitText min={18} className={stat}>
                         {started && mine ? (
                           fmt(mine.total)
