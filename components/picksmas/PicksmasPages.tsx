@@ -617,27 +617,34 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
         </FillColumn>
 
         {/* The overall standings (points by contest group). The games themselves are on My Picks. */}
-        <div className="order-last space-y-5 lg:order-none lg:pl-6">
-          {d.games.length > 0 && (
-            <section>
-              <div className="mb-2 flex items-baseline justify-between gap-3">
-                <SectionLabel fit className="!text-sm lg:!text-base">Scoreboard</SectionLabel>
-                <Link href={`/p/${slug}/picks`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:bg-hover">My picks ›</Link>
-              </div>
-              <PmScoreboard games={d.games} timezone={tz} />
-            </section>
-          )}
+        <div className="order-last lg:order-none lg:pl-6">
           <PmHomePanels
-            standings={
-              <section>
-                <div className="mb-1 flex items-baseline justify-between gap-3">
-                  <SectionLabel fit className="!text-sm lg:!text-base">Overall Standings</SectionLabel>
-                  <Link href={`/p/${slug}/standings`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:bg-hover">All standings ›</Link>
-                </div>
-                {!overall.length ? <Empty>No entries yet.</Empty> : <OverallTable rows={overall} me={me} final={final} limit={15} compact />}
-              </section>
-            }
-            rules={<PmRules d={d} perPick={perPick} settings={ctx.pool.settings} />}
+            panels={[
+              {
+                id: "standings",
+                label: "Standings",
+                content: (
+                  <section>
+                    <div className="mb-1 flex items-baseline justify-between gap-3">
+                      <SectionLabel fit className="!text-sm lg:!text-base">Overall Standings</SectionLabel>
+                      <Link href={`/p/${slug}/standings`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:bg-hover">All standings ›</Link>
+                    </div>
+                    {!overall.length ? <Empty>No entries yet.</Empty> : <OverallTable rows={overall} me={me} final={final} limit={15} compact />}
+                  </section>
+                ),
+              },
+              {
+                id: "scoreboard",
+                label: "Scoreboard",
+                content: (
+                  <section>
+                    <SectionLabel fit className="mb-2 !text-sm lg:!text-base">Scoreboard</SectionLabel>
+                    {d.games.length ? <PmScoreboard slug={slug} games={d.games} timezone={tz} /> : <p className="text-sm text-muted">{NO_GAMES}</p>}
+                  </section>
+                ),
+              },
+              { id: "rules", label: "Rules", content: <PmRules d={d} perPick={perPick} settings={ctx.pool.settings} /> },
+            ]}
           />
         </div>
       </div>

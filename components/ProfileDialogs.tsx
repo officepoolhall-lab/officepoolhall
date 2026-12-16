@@ -8,7 +8,7 @@ import { useScrollLock } from "@/lib/useScrollLock";
 import { CheckIcon, TeamLogo } from "./ui";
 import { FitText } from "./FitText";
 
-type Sport = "ncaaf" | "ncaab" | "nfl";
+type Sport = "ncaaf" | "ncaab" | "nfl" | "nba";
 
 /** Fetch once per open; "failed" shows a short note instead of the content. */
 function useJson<T>(url: string) {
