@@ -227,10 +227,7 @@ function DkTab({ ctx, slug, tab, contestParam, d, l, status, tz, readOnly }: { c
           tabs={ids.map((c) => ({ id: c, label: DK[c].kind === "showdown" ? DK[c].short : DK[c].label, done: status[c] === true }))}
         />
       )}
-      <p className="mb-1 text-sm text-muted">{DK_RULES[meta.kind]} Lineups lock when the first game starts.</p>
-      {l.dkSource !== "dk" && (
-        <p className="mb-4 text-xs text-muted">{meta.kind === "tiers" ? "Tiers" : "Salaries"} are estimated from season averages and may change before Christmas Day.</p>
-      )}
+      <p className="mb-4 text-sm text-muted">{DK_RULES[meta.kind]} Lineups lock when the first game starts.</p>
       {!players.length ? (
         <Empty>{SOON}</Empty>
       ) : (
