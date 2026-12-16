@@ -153,7 +153,7 @@ export function PmDkBuilder({
           const g = p && gameOf.get(p.gameId);
           const cpt = slot === "CPT";
           return (
-            <li key={i} className={`flex min-h-12 items-center gap-2 rounded-[10px] px-2 py-1.5 ${p ? "bg-accent/10 ring-1 ring-accent" : "border border-dashed border-line"}`}>
+            <li key={i} className={`flex min-h-12 items-center gap-2 rounded-[10px] px-2 py-1.5 ${p ? "bg-[var(--pick-soft)] ring-1 ring-[var(--pick-ring)]" : "border border-dashed border-line"}`}>
               <span className={`grid h-6 w-10 shrink-0 place-items-center rounded text-[11px] font-bold ${cpt ? "bg-[#c9a227] text-white" : "bg-surface text-muted"}`}>{slot}</span>
               {p ? (
                 <>
@@ -193,7 +193,7 @@ export function PmDkBuilder({
     if (readOnly) return null;
     if (on)
       return (
-        <button type="button" onClick={() => (add(p), after?.())} aria-label={`Drop ${p.name}`} className="grid h-7 min-w-7 shrink-0 cursor-pointer place-items-center rounded-full bg-accent px-2 text-xs font-semibold text-white transition hover:brightness-110">
+        <button type="button" onClick={() => (add(p), after?.())} aria-label={`Drop ${p.name}`} className="grid h-7 min-w-7 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--pick-cell)] px-2 text-xs font-semibold text-[var(--pick-text)] transition hover:brightness-110">
           {meta.kind === "showdown" ? (lineup[0] === p.key ? "✓ CPT" : "✓ Flex") : "✓"}
         </button>
       );
@@ -262,11 +262,11 @@ export function PmDkBuilder({
               const inj = injuryShort(p.status);
               const g = gameOf.get(p.gameId);
               return (
-                <li key={p.key} className={`grid ${cols} items-center gap-2 px-1 py-1.5 ${on ? "bg-accent/10" : ""} ${locked(p) ? "opacity-60" : ""}`}>
+                <li key={p.key} className={`grid ${cols} items-center gap-2 px-1 py-1.5 ${on ? "bg-[var(--pick-soft)]" : ""} ${locked(p) ? "opacity-60" : ""}`}>
                   <button type="button" onClick={() => setCard(p.key)} className="flex min-w-0 cursor-pointer items-center gap-2 rounded text-left hover:bg-hover" aria-label={`${p.name}: stats`}>
                     <PlayerFace p={p} />
                     <span className="min-w-0 flex-1">
-                      <FitText min={10} className={`block text-sm leading-tight font-semibold ${on ? "text-accent" : "text-ink"}`}>{p.name}</FitText>
+                      <FitText min={10} className={`block text-sm leading-tight font-semibold text-ink`}>{p.name}</FitText>
                       <FitText min={9} className="block text-xs text-muted">
                         {p.teamAbbr}
                         {g ? <span className="sm:hidden"> · {g.away.abbr}@{g.home.abbr}</span> : ""}

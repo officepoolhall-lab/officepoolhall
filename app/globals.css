@@ -10,6 +10,12 @@
   --faint: #aeaeb2;
   --line: #e5e5ea;
   --accent: #0066d6;
+  /* A selected pick (Cell) and a player in your lineup: the accent everywhere but Picksmas,
+     which uses gold so a pick never looks like a result (green right, red wrong). */
+  --pick-cell: color-mix(in srgb, var(--accent) 15%, transparent);
+  --pick-ring: var(--accent);
+  --pick-text: var(--accent);
+  --pick-soft: color-mix(in srgb, var(--accent) 10%, transparent);
   --live: #c2410c;
   --win: #15803d;
   --loss: #c8262c;
@@ -153,6 +159,11 @@ textarea {
    header), and 1st place's medal ribbon turns red and green. */
 [data-xmas] {
   --accent: #1e7b34;
+  /* Selected picks and lineup players in gold, with dark text: never mistaken for a result. */
+  --pick-cell: #d4a017;
+  --pick-ring: #a87d0c;
+  --pick-text: #1a1a1a;
+  --pick-soft: color-mix(in srgb, #d4a017 22%, transparent);
   --medal-ribbon-a: #c62828;
   --medal-ribbon-b: #1e7b34;
 }

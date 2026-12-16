@@ -131,12 +131,12 @@ export function Cell({
   compact?: boolean;
 }) {
   const classes = `flex ${compact ? "min-h-10" : "min-h-14"} flex-col items-center justify-center rounded-[10px] px-2 text-center tabular-nums transition ${
-    selected ? "bg-accent/15 ring-1 ring-accent" : "bg-surface"
+    selected ? "bg-[var(--pick-cell)] ring-1 ring-[var(--pick-ring)]" : "bg-surface"
   } ${onClick && !disabled ? "hover:bg-hover active:scale-[0.98]" : ""} ${disabled && !selected ? "text-muted" : ""} ${className}`;
   const inner = (
     <>
-      <span className={`text-[15px] font-medium leading-tight ${selected ? "text-accent" : disabled ? "" : "text-ink"}`}>{value}</span>
-      {sub !== undefined && <span className={`text-[15px] font-semibold leading-tight ${disabled && !selected ? "" : "text-accent"}`}>{sub}</span>}
+      <span className={`text-[15px] font-medium leading-tight ${selected ? "text-[var(--pick-text)]" : disabled ? "" : "text-ink"}`}>{value}</span>
+      {sub !== undefined && <span className={`text-[15px] font-semibold leading-tight ${selected ? "text-[var(--pick-text)]" : disabled ? "" : "text-accent"}`}>{sub}</span>}
     </>
   );
   if (!onClick) return <div className={classes} aria-label={label}>{inner}</div>;
