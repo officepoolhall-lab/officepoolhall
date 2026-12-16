@@ -494,7 +494,9 @@ function PmRules({ d, perPick, settings }: { d: PicksmasData; perPick: number; s
       <p className={p}>In each lineup contest, 1st place earns {n || "one point per entry"}{n ? " points" : ""}, down to 1 for last. Ties split them.</p>
 
       <h3 className={h}>Tiebreaker</h3>
-      <p className={p}>Closest to the total points{tie ? <> in {tie.away.short} at {tie.home.short}</> : " in the last game"}.</p>
+      <p className={p}>
+        Each user will submit a total points scored for the listed game{tie ? <> ({tie.away.short} at {tie.home.short})</> : null} to serve as a tiebreaker, if needed.
+      </p>
     </section>
   );
 }
