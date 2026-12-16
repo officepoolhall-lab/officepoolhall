@@ -42,6 +42,7 @@ import { PmTabs } from "./PmTabs";
 import { ChristmasLights } from "./ChristmasLights";
 import { Snowfall } from "./Snowfall";
 import { PmHomePanels } from "./PmHomePanels";
+import { PmScoreboard } from "./PmScoreboard";
 
 // The pages of a Picksmas pool: Home, My Picks and Standings (settings.format = "picksmas"),
 // built from the same pieces as the other pools: the page header, Pick 'Em style game cards, the bottom bar on My Picks, and Home's standings column.
@@ -251,9 +252,9 @@ function Place({ place, final }: { place: number; final: boolean }) {
 function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOverallRow[]; me: string; final: boolean; limit?: number; compact?: boolean }) {
   // Compact (Home): tighter rows and the short group names at every width.
   const grid = compact
-    ? "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(5,2.4rem)_2.9rem] items-center gap-1.5 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(5,2.75rem)_3rem]"
+    ? "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(5,2.4rem)_2.9rem] items-center gap-1.5 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(5,2.75rem)_3rem] xl:grid-cols-[1.25rem_minmax(0,1fr)_repeat(5,2.1rem)_2.5rem] xl:gap-1"
     : "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(5,2.4rem)_2.9rem] items-center gap-1.5 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(5,3.6rem)_3.75rem] sm:gap-2";
-  const rowPad = compact ? "py-1.5" : "py-2";
+  const rowPad = compact ? "py-1.5 xl:py-1 xl:text-[13px]" : "py-2";
   const shown = limit ? rows.slice(0, limit) : rows;
   const mine = limit ? rows.find((r) => r.userId === me && rows.indexOf(r) >= limit) : undefined;
   const line = (r: PmOverallRow) => (
@@ -616,7 +617,16 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
         </FillColumn>
 
         {/* The overall standings (points by contest group). The games themselves are on My Picks. */}
-        <div className="order-last lg:order-none lg:pl-6">
+        <div className="order-last space-y-5 lg:order-none lg:pl-6">
+          {d.games.length > 0 && (
+            <section>
+              <div className="mb-2 flex items-baseline justify-between gap-3">
+                <SectionLabel fit className="!text-sm lg:!text-base">Scoreboard</SectionLabel>
+                <Link href={`/p/${slug}/picks`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:bg-hover">My picks ›</Link>
+              </div>
+              <PmScoreboard games={d.games} timezone={tz} />
+            </section>
+          )}
           <PmHomePanels
             standings={
               <section>
