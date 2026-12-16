@@ -254,7 +254,7 @@ export function MajorsSettings({
             </div>
           </SettingRow>
           <div className="py-3 text-xs text-muted">
-            Scoring follows DraftKings: double eagle +13, eagle +8, birdie +3, par +0.5, bogey −0.5, double bogey or worse −1; +3 for three birdies in a row (once a
+            Scoring: double eagle +13, eagle +8, birdie +3, par +0.5, bogey −0.5, double bogey or worse −1; +3 for three birdies in a row (once a
             round), +3 for a bogey-free round, +5 for all four rounds under 70, +5 for a hole in one; finishing place from 30 points for 1st down to 1 for 41st–50th.
           </div>
         </SettingsSection>

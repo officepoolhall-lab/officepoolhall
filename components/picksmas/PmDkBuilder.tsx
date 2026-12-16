@@ -323,7 +323,7 @@ export function PmDkBuilder({
             ) : (
               <span />
             )}
-            <span>FPPG: DraftKings points a game this season. Tap a name for his game log.</span>
+            <span>FPPG: fantasy points a game this season. Tap a name for his game log.</span>
           </div>
         </>
       )}

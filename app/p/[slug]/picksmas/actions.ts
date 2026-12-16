@@ -121,7 +121,7 @@ export async function reloadPicksmas(slug: string, _: ActionState): Promise<Acti
   const r = await syncPicksmas(ctx.pool, true);
   if (r.error) return { error: r.error };
   refresh(slug);
-  const dk = r.dk ? ` DraftKings estimates: ${r.dk.contests} contests, season averages for ${r.dk.withAverages} of ${r.dk.players} players.` : "";
+  const dk = r.dk ? ` Salary and tier estimates: ${r.dk.contests} contests, season averages for ${r.dk.withAverages} of ${r.dk.players} players.` : "";
   return { ok: `Loaded ${r.games} games from ESPN.${dk}` };
 }
 

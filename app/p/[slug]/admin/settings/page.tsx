@@ -126,7 +126,7 @@ async function FormatSettingsPage({ slug, ctx, format }: { slug: string; ctx: Aw
   } else if (format === "picksmas") {
     const stat = picksmasSettings(ctx.pool.settings).single_stat;
     fields = (
-      <SettingsSection title="NBA Single Stat" description="Every lineup's 3 players count one stat, as in DraftKings' Single Stat contests.">
+      <SettingsSection title="NBA Single Stat" description="Every lineup's 3 players count one stat.">
         <SettingRow label="Stat">
           <select name="single_stat" defaultValue={stat} aria-label="Single Stat stat" className={`${settingInput} w-40`}>
             <option value="points">Points</option>

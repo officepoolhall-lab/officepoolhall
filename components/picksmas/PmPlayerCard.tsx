@@ -75,7 +75,7 @@ export function PmPlayerCard({
 
         {dst ? (
           <p className="mt-4 border-y border-line py-3 text-sm text-muted">
-            Team defenses have no game log. Season average: <span className="font-semibold text-ink">{player.fppg != null ? `${fmt(player.fppg)} DraftKings points a game` : "not available"}</span> (sacks, takeaways, defensive scores, about 1 point for points allowed).
+            Team defenses have no game log. Season average: <span className="font-semibold text-ink">{player.fppg != null ? `${fmt(player.fppg)} fantasy points a game` : "not available"}</span> (sacks, takeaways, defensive scores, about 1 point for points allowed).
           </p>
         ) : !log ? (
           <p className="mt-4 text-sm text-muted">Loading…</p>
@@ -88,7 +88,7 @@ export function PmPlayerCard({
               <div className="mt-2 grid grid-cols-3 gap-3 border-y border-line py-3 text-center">
                 <div>
                   <div className="text-2xl font-extrabold tabular-nums">{fmt(log.season.fppg)}</div>
-                  <div className="text-[11px] text-muted">DK points a game</div>
+                  <div className="text-[11px] text-muted">Fantasy pts a game</div>
                 </div>
                 <div>
                   <div className="text-2xl font-extrabold tabular-nums">{log.season.gp}</div>
@@ -109,7 +109,7 @@ export function PmPlayerCard({
                     <th className="w-12 py-2 font-medium">Date</th>
                     <th className="w-16 py-2 font-medium">Opp</th>
                     <th className="py-2 font-medium">Stats</th>
-                    <th className="w-12 py-2 text-right font-medium">DK</th>
+                    <th className="w-12 py-2 text-right font-medium">FPTS</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -127,7 +127,7 @@ export function PmPlayerCard({
                   ))}
                 </tbody>
               </table>
-              <p className="mt-1.5 text-[11px] text-muted">DraftKings points from ESPN&apos;s box scores; bonuses for 300 passing or 100 rushing/receiving yards, double-doubles and triple-doubles included.</p>
+              <p className="mt-1.5 text-[11px] text-muted">Fantasy points from ESPN&apos;s box scores; bonuses for 300 passing or 100 rushing/receiving yards, double-doubles and triple-doubles included.</p>
             </section>
           </>
         )}

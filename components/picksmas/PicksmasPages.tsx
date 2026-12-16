@@ -198,8 +198,8 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestPa
 }
 
 const DK_RULES: Record<string, string> = {
-  classic: "Build a lineup under the $50,000 salary cap from players in at least 2 games. DraftKings scoring.",
-  tiers: "Pick one player from each tier. No salary cap. DraftKings scoring.",
+  classic: "Build a lineup under the $50,000 salary cap from players in at least 2 games.",
+  tiers: "Pick one player from each tier. No salary cap.",
   showdown: "Pick a Captain and 5 more from this game, under the $50,000 cap. The Captain costs 1.5x and scores 1.5x. You need players from both teams.",
 };
 
@@ -229,7 +229,7 @@ function DkTab({ ctx, slug, tab, contestParam, d, l, status, tz, readOnly }: { c
       )}
       <p className="mb-1 text-sm text-muted">{DK_RULES[meta.kind]} Lineups lock when the first game starts.</p>
       {l.dkSource !== "dk" && (
-        <p className="mb-4 text-xs text-muted">{meta.kind === "tiers" ? "Tiers" : "Salaries"} are estimated from season averages until DraftKings posts its Christmas Day files; they may change before then.</p>
+        <p className="mb-4 text-xs text-muted">{meta.kind === "tiers" ? "Tiers" : "Salaries"} are estimated from season averages and may change before Christmas Day.</p>
       )}
       {!players.length ? (
         <Empty>{SOON}</Empty>
