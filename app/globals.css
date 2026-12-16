@@ -194,15 +194,31 @@ textarea {
   border-image: repeating-linear-gradient(-45deg, #D32F2F 0 6px, #FFFFFF 6px 12px) 1;
 }
 
-/* Scroll bars: a hairline (6px) rounded thumb in a faint grey on a clear track, darker when
-   pointed at or dragged. Chrome, Edge and Safari use the ::-webkit rules (thinner than the
-   standard "thin"); Firefox, which only has the standard properties, gets its thin bar. Phones
-   keep their own overlay scroll bars. (Not hidden until hover: Chrome doesn't repaint a scroll
-   bar when the pointer enters its box, so it could stay invisible.) */
+/* Scroll bars: a hairline (6px) rounded thumb in the pool's colour on a clear track (blue; green
+   in the Picksmas pool), stronger when pointed at or dragged. Chrome, Edge and Safari use the
+   ::-webkit rules (thinner than the standard "thin"); Firefox, which only has the standard
+   properties, gets its thin bar. Phones keep their own overlay scroll bars. (Not hidden until
+   hover: Chrome doesn't repaint a scroll bar when the pointer enters its box, so it could stay
+   invisible.) --scroll is the colour: the accent wherever it's read (green inside the Picksmas
+   pool's [data-xmas]), and on a Picksmas page the page's own bar (the root's) is green too. */
+:root {
+  --scroll: var(--accent);
+}
+:root:has([data-xmas]) {
+  --scroll: #1e7b34;
+}
+@media (prefers-color-scheme: dark) {
+  :root:has([data-xmas]) {
+    --scroll: #43a047;
+  }
+}
+[data-xmas] * {
+  --scroll: var(--accent);
+}
 @supports (-moz-appearance: none) {
   * {
     scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--muted) 30%, transparent) transparent;
+    scrollbar-color: color-mix(in srgb, var(--scroll) 70%, transparent) transparent;
   }
 }
 ::-webkit-scrollbar {
@@ -214,12 +230,12 @@ textarea {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted) 28%, transparent);
+  background: color-mix(in srgb, var(--scroll) 70%, transparent);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:active {
-  background: color-mix(in srgb, var(--muted) 65%, transparent);
+  background: var(--scroll);
 }
 
 /* Landing preview carousel: the bar under the current page name fills until the next slide. */
