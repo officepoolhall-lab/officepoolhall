@@ -132,15 +132,9 @@ export function PlayerDialog({
             {p?.year && <p className="text-xs text-muted">{p.year}</p>}
             {sub && <p className="text-xs font-medium text-ink">{sub}</p>}
           </div>
-          {/* Fantasy contests: the season's fantasy points a game (and the last 10, in basketball), up by the name. */}
+          {/* Fantasy contests: the season's fantasy points a game, up by the name. */}
           {fpts && (
             <div className="ml-auto flex shrink-0 gap-4 pl-2 text-right">
-              {fpts.recentAvg !== undefined && (
-                <div>
-                  <div className="text-2xl leading-none font-extrabold tabular-nums">{fp(fpts.recentAvg)}</div>
-                  <div className="mt-1 text-[11px] text-muted">FPPG last 10</div>
-                </div>
-              )}
               <div>
                 <div className="text-2xl leading-none font-extrabold tabular-nums">{fp(fpts.avg)}</div>
                 <div className="mt-1 text-[11px] text-muted">FPPG season</div>
