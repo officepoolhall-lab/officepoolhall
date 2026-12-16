@@ -245,49 +245,6 @@ function Place({ place, final }: { place: number; final: boolean }) {
 }
 
 /**
- * Home's overall standings, kept narrow: place, entry, Picks points, Daily Fantasy points (every
- * lineup contest together) and the total. The full breakdown by group is on Standings.
- */
-function CompactStandings({ rows, me, final, limit }: { rows: PmOverallRow[]; me: string; final: boolean; limit: number }) {
-  const grid = "grid grid-cols-[1.25rem_minmax(0,1fr)_2.5rem_2.5rem_2.75rem] items-center gap-1.5";
-  const shown = rows.slice(0, limit);
-  const mine = rows.find((r) => r.userId === me && rows.indexOf(r) >= limit);
-  const dfs = PM_GROUPS.filter((g) => g.id !== "picks").flatMap((g) => g.contests);
-  const line = (r: PmOverallRow) => {
-    const row = r as unknown as { byContest: Partial<Record<string, { points: number }>> };
-    const picks = groupPoints(row, ["ats", "ou"]);
-    const fantasy = groupPoints(row, dfs);
-    return (
-      <div key={r.userId} className={`${grid} border-b border-line px-1 py-1 text-[13px] ${r.userId === me ? mineBg : ""}`}>
-        <Place place={r.place} final={final} />
-        <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
-        <span className={`text-right text-xs tabular-nums ${picks === null ? "text-faint" : "text-muted"}`}>{picks === null ? "–" : fmt(picks)}</span>
-        <span className={`text-right text-xs tabular-nums ${fantasy === null ? "text-faint" : "text-muted"}`}>{fantasy === null ? "–" : fmt(fantasy)}</span>
-        <span className="text-right font-bold tabular-nums">{fmt(r.total)}</span>
-      </div>
-    );
-  };
-  return (
-    <div>
-      <div className={`${grid} ${headRow} !px-1`}>
-        <span>#</span>
-        <span>Entry</span>
-        <span className="text-right">Picks</span>
-        <span className="text-right">DFS</span>
-        <span className="text-right">Total</span>
-      </div>
-      {shown.map(line)}
-      {mine && (
-        <>
-          <div aria-hidden className="py-0.5 text-center text-xs leading-none text-faint">···</div>
-          {line(mine)}
-        </>
-      )}
-    </div>
-  );
-}
-
-/**
  * The overall standings, on Home and Standings: each entry's place points by contest group
  * (Picks, All Day, Tiers, Showdown, Single Stat) and the total. A group shows "–" until one of
  * its contests opens. Every cell stays on one line; the names shrink to fit.
@@ -314,7 +271,8 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
     </div>
   );
   return (
-    <div>
+    // Compact (Home): never wider than it needs, so names sit close to the points.
+    <div className={compact ? "max-w-[27rem]" : ""}>
       <div className={`${grid} ${headRow} !px-1 sm:!px-2`}>
         <span>#</span>
         <span>Entry</span>
@@ -672,7 +630,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                       <SectionLabel fit className="!text-sm lg:!text-base">Overall Standings</SectionLabel>
                       <Link href={`/p/${slug}/standings`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:bg-hover">All standings ›</Link>
                     </div>
-                    {!overall.length ? <Empty>No entries yet.</Empty> : <CompactStandings rows={overall} me={me} final={final} limit={15} />}
+                    {!overall.length ? <Empty>No entries yet.</Empty> : <OverallTable rows={overall} me={me} final={final} limit={15} compact />}
                   </section>
                 ),
               },
