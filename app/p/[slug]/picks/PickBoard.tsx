@@ -660,11 +660,11 @@ export function GameRow({
         {(live || (final && !g.voided)) && (
           <Link
             href={gameHref}
-            // The card's background lightens on hover, like the scoreboard's game cards.
+            // Hovering the card outlines it in the accent colour, like the scoreboard's game cards.
             className={`ml-auto shrink-0 font-semibold text-accent ${
               editable
                 ? "relative z-10 rounded px-1 hover:text-accent"
-                : "after:absolute after:inset-0 after:z-10 after:rounded-lg after:transition after:content-[''] hover:after:ring-1 hover:after:ring-accent"
+                : "after:absolute after:inset-0 after:z-10 after:rounded-lg after:border after:border-transparent after:transition after:content-[''] hover:after:border-accent"
             }`}
           >
             Box Score ›
@@ -696,7 +696,7 @@ export function GameRow({
             <TeamLogo src={team.logo_url} abbr={team.abbreviation} className="size-6 lg:size-4" />
             {/* The full name and record on one line: the font steps down to fit a long name
                 rather than wrapping or cutting it off. */}
-            <FitText min={10} className={`text-[15px] font-semibold leading-tight lg:text-[13px] ${g.voided ? "text-muted" : "text-ink"}`}>
+            <FitText min={10} className={`row-name text-[15px] font-semibold leading-tight transition lg:text-[13px] ${g.voided ? "text-muted" : "text-ink"}`}>
               {rank ? <span className="mr-1 text-[0.8em] font-medium tabular-nums text-muted">{rank}</span> : null}
               {team.short_name ?? team.name}
               {team.espn_id && records[team.espn_id] && (
@@ -722,7 +722,7 @@ export function GameRow({
               <button
                 type="button"
                 onClick={() => onHistory(side)}
-                className="flex min-h-9 min-w-0 items-center gap-2 rounded-lg text-left outline-none transition hover:text-accent focus-visible:ring-2 focus-visible:ring-accent lg:min-h-6"
+                className="row-link flex min-h-9 min-w-0 cursor-pointer items-center gap-2 rounded-lg text-left outline-none transition focus-visible:ring-2 focus-visible:ring-accent lg:min-h-6"
                 aria-label={`${team.short_name ?? team.name}: recent games${settings.pickType === "ats" ? " and record against the spread" : ""}`}
               >
                 {name}

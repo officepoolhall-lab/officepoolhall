@@ -96,9 +96,9 @@ export function PmGameCard({
           // Its own columns matching the card's (not a CSS subgrid, which older Chromebooks stack).
           <div key={side} className="col-span-full grid grid-cols-[minmax(0,1fr)_auto_4.5rem_4.5rem] items-center gap-x-2 lg:grid-cols-[minmax(0,1fr)_auto_3.5rem_4.25rem] lg:gap-x-1.5">
             {onTeam ? (
-              <button type="button" onClick={() => onTeam(team)} aria-label={`${team.name}: recent results against the spread and total`} className="flex min-w-0 cursor-pointer items-center gap-2 text-left transition hover:text-accent">
+              <button type="button" onClick={() => onTeam(team)} aria-label={`${team.name}: recent results against the spread and total`} className="row-link flex min-w-0 cursor-pointer items-center gap-2 text-left">
                 <TeamLogo src={team.logo} abbr={team.abbr} className="size-6 lg:size-4" />
-                <FitText min={10} className="text-[15px] leading-tight font-semibold text-ink underline decoration-line decoration-dotted underline-offset-4 lg:text-[13px]">{team.short}</FitText>
+                <FitText min={10} className="row-name text-[15px] leading-tight font-semibold text-ink underline decoration-line decoration-dotted underline-offset-4 transition lg:text-[13px]">{team.short}</FitText>
                 <span className="-ml-1 shrink-0 text-[9px] font-medium tracking-wide text-faint uppercase lg:text-[8px]">{side === "home" ? "Home" : "Away"}</span>
               </button>
             ) : (

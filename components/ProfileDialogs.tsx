@@ -103,6 +103,7 @@ export function PlayerDialog({
 }) {
   const data = useJson<PlayerProfile>(`/api/espn/player?sport=${sport}&id=${id}${fantasy ? "&fantasy=1" : ""}`);
   const p = typeof data === "object" ? data : null;
+  const fpts = p?.tables.find((t) => t.fpts)?.fpts;
   return (
     <Shell
       label={`${p?.name ?? name}: game log`}
@@ -131,6 +132,15 @@ export function PlayerDialog({
             {p?.year && <p className="text-xs text-muted">{p.year}</p>}
             {sub && <p className="text-xs font-medium text-ink">{sub}</p>}
           </div>
+          {/* Fantasy contests: the season's fantasy points a game, up by the name. */}
+          {fpts && (
+            <div className="ml-auto flex shrink-0 gap-4 pl-2 text-right">
+              <div>
+                <div className="text-2xl leading-none font-extrabold tabular-nums">{fp(fpts.avg)}</div>
+                <div className="mt-1 text-[11px] text-muted">FPPG season</div>
+              </div>
+            </div>
+          )}
         </div>
       }
     >
@@ -212,11 +222,6 @@ export function PlayerDialog({
             </div>
           </div>
         ))
-      )}
-      {p?.tables.some((t) => t.fpts) && (
-        <p className="mt-2 text-[11px] text-muted">
-          FPTS: fantasy points{p.tables[0]?.fpts ? `, ${fp(p.tables[0].fpts.avg)} a game this season` : ""}.
-        </p>
       )}
       {actions && <div className="mt-4 flex justify-end gap-2">{actions}</div>}
     </Shell>
