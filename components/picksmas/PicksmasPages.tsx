@@ -491,7 +491,9 @@ function PmRules({ d, perPick, settings }: { d: PicksmasData; perPick: number; s
       <p className={p}>Each user will submit a Single Stat lineup ({stat === "points" ? "points scored" : stat}) consisting of three players across the full NBA slate.</p>
 
       <h3 className={h}>Contest Points</h3>
-      <p className={p}>In each lineup contest, 1st place earns {n || "one point per entry"}{n ? " points" : ""}, down to 1 for last. Ties split them.</p>
+      <p className={p}>
+        Daily Fantasy Contests are scored based on user finish. 1st place earns {n ? <b className="text-ink">{n}</b> : "X"} points (one per entry), down to one point for last place. Ties will split.
+      </p>
 
       <h3 className={h}>Tiebreaker</h3>
       <p className={p}>
