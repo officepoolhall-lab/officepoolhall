@@ -89,7 +89,7 @@ export default async function GolfHomePage({ params }: PageProps<"/p/[slug]">) {
                         {myPick ? (
                           myPick.golfer_name
                         ) : isOpenForPicks(current, now) ? (
-                          <Link href={`/p/${slug}/golf/picks`} className="text-accent -mx-1.5 -my-0.5 rounded-md px-1.5 py-0.5 transition hover:bg-hover">Make Pick</Link>
+                          <Link href={`/p/${slug}/golf/picks`} className="text-accent transition hover:underline">Make Pick</Link>
                         ) : (
                           <span className="text-muted">None</span>
                         )}
@@ -119,7 +119,7 @@ export default async function GolfHomePage({ params }: PageProps<"/p/[slug]">) {
             )}
             {/* Another tournament already open for picks (the next one, opened early). */}
             {nextOpen && !ctx.isGuest && (
-              <Link href={`/p/${slug}/golf/picks`} className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-surface px-3 py-2 text-sm hover:bg-hover">
+              <Link href={`/p/${slug}/golf/picks`} className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-transparent transition hover:ring-accent">
                 <span className="min-w-0">
                   <span className="block text-xs text-muted">Picks Open · {nextOpen.name}</span>
                   <span className="font-medium">{myPicks.some((p) => p.event_id === nextOpen.id) ? "Change Your Pick" : "Make Your Pick"}</span>

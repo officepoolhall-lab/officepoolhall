@@ -126,7 +126,7 @@ export function PoolNav({ slug, sport, isCommissioner, week, majors = false, for
                         href={t.href}
                         aria-current={active ? "page" : undefined}
                         onClick={() => setOpen(false)}
-                        className={`flex h-11 items-center px-4 text-[15px] ${active ? "font-semibold text-accent" : "text-ink hover:bg-hover"}`}
+                        className={`flex h-11 items-center px-4 text-[15px] ${active ? "font-semibold text-accent" : "text-ink hover:text-accent"}`}
                       >
                         {t.label}
                       </Link>

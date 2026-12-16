@@ -120,7 +120,7 @@ export function MajorPicker({
           disabled={readOnly}
           onClick={() => toggle(g)}
           aria-pressed={on}
-          className={`flex min-h-10 min-w-0 flex-1 items-center gap-2 px-1.5 py-1 text-left text-sm ${on ? "" : "enabled:hover:bg-surface"} ${tooMuch ? "opacity-45" : ""}`}
+          className={`flex min-h-10 min-w-0 flex-1 items-center gap-2 px-1.5 py-1 text-left text-sm ${on ? "" : "enabled:hover:text-accent"} ${tooMuch ? "opacity-45" : ""}`}
         >
           <span className={`flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-accent bg-accent text-bg" : "border-faint"}`}>
             {on && <CheckIcon className="size-3" />}
@@ -139,7 +139,7 @@ export function MajorPicker({
           type="button"
           onClick={() => setHistoryFor(g)}
           aria-label={`${g.golfer_name}: history`}
-          className="relative h-7 shrink-0 rounded-full border border-[color-mix(in_srgb,var(--ink)_16%,var(--bg))] bg-[color-mix(in_srgb,var(--ink)_9%,var(--bg))] px-2.5 text-xs font-medium text-ink after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] hover:bg-[color-mix(in_srgb,var(--ink)_15%,var(--bg))]"
+          className="relative h-7 shrink-0 rounded-full border border-[color-mix(in_srgb,var(--ink)_16%,var(--bg))] bg-[color-mix(in_srgb,var(--ink)_9%,var(--bg))] px-2.5 text-xs font-medium text-ink after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] hover:border-accent hover:text-accent"
         >
           History
         </button>
@@ -232,7 +232,7 @@ export function MajorPicker({
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a golfer" className={`${inputClass} h-9 min-w-0 max-w-sm flex-1 basis-40`} />
         <div className="flex gap-1 text-xs" role="group" aria-label="Sort">
           {(contest === "salary" ? SORTS : SORTS.slice(1)).map((k) => (
-            <button key={k} type="button" onClick={() => setSort(k)} aria-pressed={sort === k} className={`h-8 rounded-full px-2.5 font-medium ${sort === k ? "bg-ink text-bg" : "text-muted hover:bg-surface"}`}>
+            <button key={k} type="button" onClick={() => setSort(k)} aria-pressed={sort === k} className={`h-8 rounded-full px-2.5 font-medium ${sort === k ? "bg-ink text-bg" : "text-muted hover:text-ink"}`}>
               {k === "salary" ? "Salary" : k === "rank" ? "World Rank" : "Odds"}
             </button>
           ))}

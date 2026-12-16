@@ -104,7 +104,7 @@ export default async function SquaresBoardAdminPage({ params }: PageProps<"/p/[s
         </div>
         {shareLink && (
           <div className="flex flex-wrap items-center gap-3 py-3">
-            <a href={`/board/${board.shareToken}/pdf`} className="inline-flex h-11 items-center rounded-full bg-bg px-5 text-[15px] font-semibold text-ink ring-1 ring-line hover:bg-hover">
+            <a href={`/board/${board.shareToken}/pdf`} className="inline-flex h-11 items-center rounded-full bg-bg px-5 text-[15px] font-semibold text-ink ring-1 ring-line hover:text-accent hover:ring-accent">
               Download the board as a PDF
             </a>
             <span className="text-sm text-muted">One page, ready to email or print for anyone without the link. Download it again after the game for the winners.</span>

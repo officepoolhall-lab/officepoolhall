@@ -117,13 +117,13 @@ export function GolfLeaderboard({
                 )}
                 <tr
                   onClick={() => started && tournamentId && setOpen(r)}
-                  className={`${started && tournamentId ? "cursor-pointer hover:bg-surface" : ""} ${r.mine ? "[&>td]:bg-[color-mix(in_srgb,var(--accent)_18%,var(--bg))] hover:[&>td]:bg-[color-mix(in_srgb,var(--accent)_24%,var(--bg))]" : ""}`}
+                  className={`${started && tournamentId ? "row-link cursor-pointer" : ""} ${r.mine ? "[&>td]:bg-[color-mix(in_srgb,var(--accent)_18%,var(--bg))]" : ""}`}
                 >
                   <td className={`border-b border-line py-2 pl-4 pr-1 tabular-nums text-muted sm:pl-2 ${r.mine ? "shadow-[inset_3px_0_0_var(--accent)]" : ""}`}>{r.pos}</td>
                   <td className="border-b border-line px-2 py-2">
                     <div className="flex flex-wrap items-baseline gap-x-1.5">
                       {started && tournamentId ? (
-                        <button type="button" className={`text-left font-medium -mx-1.5 -my-0.5 rounded-md px-1.5 py-0.5 transition hover:bg-hover ${r.mine ? "text-accent" : ""}`} onClick={(e) => (e.stopPropagation(), setOpen(r))}>
+                        <button type="button" className={`row-name text-left font-medium transition hover:text-accent ${r.mine ? "text-accent" : ""}`} onClick={(e) => (e.stopPropagation(), setOpen(r))}>
                           {r.name}
                         </button>
                       ) : (

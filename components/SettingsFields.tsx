@@ -251,7 +251,7 @@ export function SettingsFields({ initial, lockedCore = false, sport }: { initial
                     <span className="text-muted">% were on the other side</span>
                     {s.upset_bonus!.tiers.length > 1 && (
                       <button
-                        type="button" aria-label="Remove this bonus" className="ml-auto rounded-full px-2 py-1 text-xs font-semibold text-muted hover:bg-hover hover:text-loss"
+                        type="button" aria-label="Remove this bonus" className="ml-auto rounded-full px-2 py-1 text-xs font-semibold text-muted hover:text-ink hover:text-loss"
                         onClick={() => set({ upset_bonus: { tiers: s.upset_bonus!.tiers.filter((_, j) => j !== i) } })}
                       >
                         Remove
@@ -261,7 +261,7 @@ export function SettingsFields({ initial, lockedCore = false, sport }: { initial
                 ))}
               {s.upset_bonus.tiers.length < 6 && (
                 <button
-                  type="button" className="rounded-full px-3 py-1.5 text-sm font-semibold text-accent hover:bg-hover"
+                  type="button" className="rounded-full px-3 py-1.5 text-sm font-semibold text-accent hover:underline"
                   onClick={() => {
                     const top = Math.max(...s.upset_bonus!.tiers.map((t) => t.min_share));
                     const bonus = Math.max(...s.upset_bonus!.tiers.map((t) => t.bonus)) + 1;

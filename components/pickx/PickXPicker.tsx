@@ -173,7 +173,7 @@ export function PickXPicker({
             {t.logo_url || t.abbreviation ? <TeamLogo src={t.logo_url} abbr={t.abbreviation} className="size-5 shrink-0" /> : <span className="size-5 shrink-0" aria-hidden />}
             <FitText min={10} className="min-w-0 flex-1 font-semibold">{nameOf(t)}</FitText>
             <span className="shrink-0 text-[11px] text-muted">{regions[Math.floor(slot / 16)]}</span>
-            <button type="button" onClick={() => toggle(t.id)} aria-label={`Drop ${nameOf(t)}`} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-lg leading-none text-muted hover:bg-hover hover:text-ink">
+            <button type="button" onClick={() => toggle(t.id)} aria-label={`Drop ${nameOf(t)}`} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-lg leading-none text-muted hover:text-ink">
               ×
             </button>
           </li>
@@ -258,7 +258,7 @@ export function PickXPicker({
                     return (
                       <li key={team.id} className={`flex h-10 items-center gap-1 rounded-[10px] transition ${on ? "bg-accent/15 ring-1 ring-accent" : "bg-surface"} ${!on && blocked ? "opacity-45" : ""}`}>
                         {/* The team: opens its pod of the bracket. */}
-                        <button type="button" onClick={() => setPod({ slot, team })} className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg px-2 text-left hover:bg-hover" aria-label={`${nameOf(team)}: see its pod`}>
+                        <button type="button" onClick={() => setPod({ slot, team })} className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg px-2 text-left transition hover:text-accent" aria-label={`${nameOf(team)}: see its pod`}>
                           <span className={`w-6 shrink-0 text-center text-xs font-bold tabular-nums ${on ? "text-accent" : "text-muted"}`}>{seedAt(slot)}</span>
                           {team.logo_url || team.abbreviation ? <TeamLogo src={team.logo_url} abbr={team.abbreviation} className="size-6 shrink-0 dark:rounded-full dark:bg-white/90 dark:p-0.5" /> : <span className="size-6 shrink-0" aria-hidden />}
                           <FitText min={10} className={`min-w-0 flex-1 text-sm font-semibold ${on ? "text-accent" : "text-ink"}`}>{nameOf(team)}</FitText>
@@ -273,7 +273,7 @@ export function PickXPicker({
                           aria-pressed={on}
                           title={blocked ?? (on ? "Drop" : "Add")}
                           aria-label={`${on ? "Drop" : "Add"} ${nameOf(team)}`}
-                          className="grid h-full w-10 shrink-0 cursor-pointer place-items-center rounded-lg transition hover:bg-hover disabled:cursor-not-allowed"
+                          className="grid h-full w-10 shrink-0 cursor-pointer place-items-center rounded-lg transition hover:text-accent disabled:cursor-not-allowed"
                         >
                           {/* As on the other pools' pick cells: an empty circle, a check once picked. */}
                           {on ? <CheckIcon className="size-5 text-accent" /> : <span className="block size-4 rounded-full border-2 border-faint" />}
@@ -406,7 +406,7 @@ function PodDialog({ slot, team, field, playIn, regions, picked, settings, onTog
             type="button"
             onClick={() => onToggle(team.id)}
             disabled={Boolean(why)}
-            className={`h-9 cursor-pointer rounded-lg px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${on ? "bg-surface text-ink hover:bg-hover" : "bg-accent text-white hover:brightness-110"}`}
+            className={`h-9 cursor-pointer rounded-lg px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${on ? "bg-surface text-ink hover:text-accent" : "bg-accent text-white hover:brightness-110"}`}
           >
             {on ? "Drop from my picks" : "Add to my picks"}
           </button>

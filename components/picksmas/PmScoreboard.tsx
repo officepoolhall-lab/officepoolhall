@@ -31,7 +31,7 @@ export function PmScoreboard({ slug, games, timezone }: { slug: string; games: P
               href={`/p/${slug}/game/${g.id}?back=${back}`}
               scroll={false}
               aria-label={`${g.away.name} at ${g.home.name}: play-by-play and box score`}
-              className={`grid h-full cursor-pointer grid-cols-1 content-center rounded-lg border px-2.5 py-1.5 transition hover:bg-hover 2xl:flex-1 2xl:grid-cols-[minmax(0,1fr)_auto] 2xl:gap-x-3 2xl:px-3 2xl:[container-type:size] ${live ? "border-live/60" : "border-line hover:border-accent"} ${off ? "opacity-60" : ""}`}
+              className={`grid h-full cursor-pointer grid-cols-1 content-center rounded-lg border px-2.5 py-1.5 transition 2xl:flex-1 2xl:grid-cols-[minmax(0,1fr)_auto] 2xl:gap-x-3 2xl:px-3 2xl:[container-type:size] ${live ? "border-live/60" : "border-line hover:border-accent"} ${off ? "opacity-60" : ""}`}
             >
               {/* Status: time, live clock or Final, and the league. */}
               <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted 2xl:text-[clamp(11px,15cqh,15px)] 2xl:col-start-2 2xl:row-start-1 2xl:justify-end 2xl:self-end">

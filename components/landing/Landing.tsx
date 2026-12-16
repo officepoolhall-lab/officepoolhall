@@ -193,7 +193,7 @@ export function LandingHeader() {
             <Wordmark className="text-[19px]" />
           </Link>
           <nav className="ml-auto flex items-center gap-1 sm:gap-2">
-            <Link href={SIGN_IN} className="flex h-11 items-center rounded-full px-3 text-sm font-semibold text-muted hover:bg-surface hover:text-ink">
+            <Link href={SIGN_IN} className="flex h-11 items-center rounded-full px-3 text-sm font-semibold text-muted hover:text-ink">
               Sign in
             </Link>
             <LinkButton href={START} kind="accent" className="!h-9 !px-4 !text-sm">
@@ -223,7 +223,7 @@ export function LandingFooter() {
             <ul className="mt-3 space-y-2 text-sm">
               {league.types.map((t) => (
                 <li key={t.id}>
-                  <Link href={poolTypeHref(league.id, t.id)} className="-mx-1.5 rounded-md px-1.5 py-0.5 font-medium text-ink hover:bg-hover">
+                  <Link href={poolTypeHref(league.id, t.id)} className="font-medium text-ink transition hover:text-accent">
                     {t.name}
                   </Link>
                   {!t.live && <span className="ml-1 text-[11px] font-semibold uppercase tracking-wide text-faint">Soon</span>}

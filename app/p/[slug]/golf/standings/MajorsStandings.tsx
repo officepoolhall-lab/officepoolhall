@@ -155,9 +155,9 @@ export async function MajorsStandings({
       <div className="border-t border-line lg:hidden">
         {rows.map((r) => (
           <details key={r.user_id} className={`group border-b border-line ${r.user_id === me ? "bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]" : ""}`}>
-            <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-2 text-sm hover:bg-surface [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-2 row-link text-sm [&::-webkit-details-marker]:hidden">
               <span className="flex w-7 shrink-0 tabular-nums text-muted">{placeNode(r)}</span>
-              <span className={`min-w-0 flex-1 truncate font-medium ${r.user_id === me ? "text-accent" : ""}`}>{r.name}</span>
+              <span className={`row-name min-w-0 flex-1 truncate font-medium ${r.user_id === me ? "text-accent" : ""}`}>{r.name}</span>
               <span className="shrink-0 font-semibold tabular-nums">{fmt(shownSort, r.v)}</span>
               {/* Tap to show the lineup: a small arrow that turns when it's open. */}
               <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180">

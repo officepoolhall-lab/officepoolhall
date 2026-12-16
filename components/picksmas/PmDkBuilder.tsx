@@ -206,16 +206,16 @@ export function PmDkBuilder({
     if (meta.kind === "showdown")
       return (
         <span className="flex shrink-0 gap-1">
-          <button type="button" onClick={() => (add(p, "CPT"), after?.())} aria-label={`${p.name} as Captain, ${money(capCost("CPT", p.salary))}`} className="grid h-7 w-10 cursor-pointer place-items-center rounded-full bg-surface text-[11px] font-bold text-[#a8741a] transition hover:bg-hover">
+          <button type="button" onClick={() => (add(p, "CPT"), after?.())} aria-label={`${p.name} as Captain, ${money(capCost("CPT", p.salary))}`} className="grid h-7 w-10 cursor-pointer place-items-center rounded-full bg-surface text-[11px] font-bold text-[#a8741a] transition hover:ring-1 hover:ring-accent">
             CPT
           </button>
-          <button type="button" onClick={() => (add(p, "FLEX"), after?.())} aria-label={`Add ${p.name}`} className={`${round} bg-surface text-accent hover:bg-hover`}>
+          <button type="button" onClick={() => (add(p, "FLEX"), after?.())} aria-label={`Add ${p.name}`} className={`${round} bg-surface text-accent hover:ring-1 hover:ring-accent`}>
             +
           </button>
         </span>
       );
     return (
-      <button type="button" onClick={() => (add(p), after?.())} aria-label={`Add ${p.name}`} className={`${round} bg-surface text-accent hover:bg-hover`}>
+      <button type="button" onClick={() => (add(p), after?.())} aria-label={`Add ${p.name}`} className={`${round} bg-surface text-accent hover:ring-1 hover:ring-accent`}>
         +
       </button>
     );
@@ -238,7 +238,7 @@ export function PmDkBuilder({
         type="button"
         onClick={() => setGame("all")}
         aria-pressed={game === "all"}
-        className={`grid h-[3.75rem] min-w-24 cursor-pointer place-items-center rounded-lg border px-3 text-sm font-semibold transition ${game === "all" ? "border-accent bg-accent/10 text-accent" : "border-line text-ink hover:bg-hover"}`}
+        className={`grid h-[3.75rem] min-w-24 cursor-pointer place-items-center rounded-lg border px-3 text-sm font-semibold transition ${game === "all" ? "border-accent bg-accent/10 text-accent" : "border-line text-ink hover:border-accent"}`}
       >
         All games ({games.length})
       </button>
@@ -249,7 +249,7 @@ export function PmDkBuilder({
           onClick={() => setGame(game === g.id ? "all" : g.id)}
           aria-pressed={game === g.id}
           aria-label={`Only ${g.away.name} at ${g.home.name}`}
-          className={`h-[3.75rem] min-w-24 cursor-pointer rounded-lg border px-2.5 text-left text-[13px] leading-tight transition ${game === g.id ? "border-accent bg-accent/10" : "border-line hover:bg-hover"}`}
+          className={`h-[3.75rem] min-w-24 cursor-pointer rounded-lg border px-2.5 text-left text-[13px] leading-tight transition ${game === g.id ? "border-accent bg-accent/10" : "border-line hover:border-accent"}`}
         >
           {[g.away, g.home].map((t) => (
             <span key={t.id} className="flex items-center gap-1.5 font-semibold">
@@ -383,7 +383,7 @@ export function PmDkBuilder({
                       <LockIcon className="size-3.5 text-muted" />
                     ) : (
                       !readOnly && (
-                        <button type="button" onClick={() => drop(i)} aria-label={`Drop ${p.name}`} className="grid size-6 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-hover hover:text-ink">
+                        <button type="button" onClick={() => drop(i)} aria-label={`Drop ${p.name}`} className="grid size-6 cursor-pointer place-items-center rounded-full text-muted transition hover:text-ink">
                           ×
                         </button>
                       )
@@ -404,7 +404,7 @@ export function PmDkBuilder({
       )}
       {!readOnly && (
         <div className="mt-2 flex items-center justify-between gap-3">
-          <button type="button" onClick={clear} disabled={!lineup.some(Boolean)} className="cursor-pointer rounded px-1 text-sm text-muted transition hover:bg-hover hover:text-ink disabled:cursor-default disabled:opacity-50">
+          <button type="button" onClick={clear} disabled={!lineup.some(Boolean)} className="cursor-pointer rounded px-1 text-sm text-muted transition hover:text-ink disabled:cursor-default disabled:opacity-50">
             Clear lineup
           </button>
           <span role="status" aria-live="polite" className="text-xs text-muted">

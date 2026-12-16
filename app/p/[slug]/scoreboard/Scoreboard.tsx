@@ -257,7 +257,7 @@ function GameCard({
   const homeScore = g.homeScore ?? 0;
 
   const card = (
-    <div className={`rounded-lg border border-line bg-surface/60 px-3 py-2 ${g.voided ? "opacity-50" : ""} ${live || final ? "transition hover:bg-hover" : ""}`}>
+    <div className={`rounded-lg border border-line bg-surface/60 px-3 py-2 ${g.voided ? "opacity-50" : ""} ${live || final ? "transition hover:border-accent" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-semibold text-muted">
         {g.voided ? (
           <span className="text-loss">{g.status === "postponed" ? "Postponed" : g.status === "cancelled" ? "Cancelled" : "Void"}</span>

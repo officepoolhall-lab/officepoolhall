@@ -83,7 +83,7 @@ function Drawer({ title, onClose, children }: { title: string; onClose: () => vo
           <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-3">
             <h2 className="text-base font-bold">{title}</h2>
             {/* Phones: Hide in the corner of the bottom sheet. */}
-            <button type="button" onClick={() => dialog.current?.close()} className="-mr-2 flex h-9 items-center gap-1 rounded-full px-2.5 text-sm font-medium text-muted hover:bg-surface lg:hidden" aria-label={`Hide ${title}`}>
+            <button type="button" onClick={() => dialog.current?.close()} className="-mr-2 flex h-9 items-center gap-1 rounded-full px-2.5 text-sm font-medium text-muted hover:text-ink lg:hidden" aria-label={`Hide ${title}`}>
               Hide <span aria-hidden className="text-lg leading-none">×</span>
             </button>
           </div>

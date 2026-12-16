@@ -217,7 +217,7 @@ export function PfLineupBuilder({
                     type="button"
                     onClick={() => setInfo(pl)}
                     title={pl.pos === "DEF" ? "Recent games" : "Game log and season stats"}
-                    className="-mx-1 flex min-w-0 flex-1 items-center gap-1.5 self-stretch rounded-md px-1 text-left transition hover:bg-hover"
+                    className="flex min-w-0 flex-1 items-center gap-1.5 self-stretch text-left transition hover:text-accent"
                   >
                     <span className="min-w-0 truncate text-sm font-semibold text-ink">{pl.name}</span>
                     {injuryTag(pl)}
@@ -230,13 +230,13 @@ export function PfLineupBuilder({
                       <span className="sr-only">Locked</span>
                     </span>
                   ) : (
-                    <button type="button" onClick={() => toggle(pl)} aria-label={`Remove ${pl.name}`} className="grid size-7 shrink-0 place-items-center rounded-full text-lg leading-none text-muted transition hover:bg-hover hover:text-loss lg:size-6">
+                    <button type="button" onClick={() => toggle(pl)} aria-label={`Remove ${pl.name}`} className="grid size-7 shrink-0 place-items-center rounded-full text-lg leading-none text-muted transition hover:text-ink hover:text-loss lg:size-6">
                       ×
                     </button>
                   )}
                 </>
               ) : (
-                <button type="button" onClick={() => setPos(p === "FLEX" ? "ALL" : p)} className="-mx-1.5 flex-1 rounded-md px-1.5 py-1 text-left text-sm text-faint transition hover:bg-hover hover:text-accent">
+                <button type="button" onClick={() => setPos(p === "FLEX" ? "ALL" : p)} className="-mx-1.5 flex-1 rounded-md px-1.5 py-1 text-left text-sm text-faint transition hover:text-accent">
                   {p === "FLEX" ? "Open · RB, WR or TE" : "Open"}
                 </button>
               )}
@@ -353,7 +353,7 @@ export function PfLineupBuilder({
                               type="button"
                               onClick={() => setInfo(p)}
                               title={p.pos === "DEF" ? "Recent games" : "Game log and season stats"}
-                              className={`-my-0.5 flex min-h-8 min-w-0 flex-1 items-center gap-2 self-stretch rounded-md px-1.5 text-left transition hover:bg-hover ${blocked ? "opacity-50" : ""}`}
+                              className={`-my-0.5 flex min-h-8 min-w-0 flex-1 items-center gap-2 self-stretch px-1.5 text-left transition hover:text-accent ${blocked ? "opacity-50" : ""}`}
                             >
                               <span className={`shrink-0 whitespace-nowrap text-[13px] ${on ? "font-bold text-accent" : "font-semibold text-ink"}`}>{p.name}</span>
                               {injuryTag(p)}

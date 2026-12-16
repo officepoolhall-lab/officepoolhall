@@ -83,12 +83,12 @@ export function PickXOwnership({ rows, regions, entries, games }: { rows: PickXO
               type="button"
               onClick={() => setOpen(open === r.teamId ? null : r.teamId)}
               aria-expanded={open === r.teamId}
-              className={`${grid} w-full cursor-pointer py-1.5 text-left text-sm hover:bg-hover ${r.alive ? "" : "text-muted"}`}
+              className={`${grid} w-full cursor-pointer py-1.5 row-link text-left text-sm ${r.alive ? "" : "text-muted"}`}
             >
               <span className="text-center text-xs font-bold tabular-nums text-muted">{r.seed}</span>
               <span className="flex min-w-0 items-center gap-2">
                 <TeamLogo src={r.logo} abbr={r.abbr} className="size-5 shrink-0" />
-                <FitText min={10} className={`min-w-0 flex-1 font-medium ${r.alive ? "" : "line-through decoration-1"}`}>{r.name}</FitText>
+                <FitText min={10} className={`row-name min-w-0 flex-1 font-medium ${r.alive ? "" : "line-through decoration-1"}`}>{r.name}</FitText>
               </span>
               <span className="hidden truncate text-xs text-muted sm:block">{r.region}</span>
               <span className="text-right font-semibold tabular-nums">{r.own.toFixed(1)}%</span>

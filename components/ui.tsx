@@ -132,7 +132,7 @@ export function Cell({
 }) {
   const classes = `flex ${compact ? "min-h-10" : "min-h-14"} flex-col items-center justify-center rounded-[10px] px-2 text-center tabular-nums transition ${
     selected ? "bg-[var(--pick-cell)] ring-1 ring-[var(--pick-ring)]" : "bg-surface"
-  } ${onClick && !disabled ? "hover:bg-hover active:scale-[0.98]" : ""} ${disabled && !selected ? "text-muted" : ""} ${className}`;
+  } ${onClick && !disabled ? "hover:ring-1 hover:ring-accent active:scale-[0.98]" : ""} ${disabled && !selected ? "text-muted" : ""} ${className}`;
   const inner = (
     <>
       <span className={`text-[15px] font-medium leading-tight ${selected ? "text-[var(--pick-text)]" : disabled ? "" : "text-ink"}`}>{value}</span>
@@ -175,9 +175,9 @@ export function Panel({ className = "", ...props }: ComponentProps<"div">) {
 
 const BUTTON = {
   primary: "bg-ink text-bg hover:opacity-90",
-  secondary: "bg-surface text-ink hover:bg-hover",
+  secondary: "bg-surface text-ink hover:text-accent",
   accent: "bg-accent text-white hover:opacity-90 dark:text-black",
-  danger: "bg-surface text-loss hover:bg-hover",
+  danger: "bg-surface text-loss hover:ring-1 hover:ring-loss",
   ghost: "text-muted hover:text-ink",
 };
 export type ButtonKind = keyof typeof BUTTON;
@@ -208,7 +208,7 @@ export function chipClass(active: boolean, extra = "", size: "md" | "sm" | "xs" 
         ? "relative h-7 px-2.5 text-xs after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']"
         : "h-9 px-3.5 text-sm";
   return `inline-flex ${shape} shrink-0 items-center gap-1.5 rounded-full font-medium transition ${
-    active ? "bg-ink text-bg" : "bg-surface text-ink hover:bg-hover"
+    active ? "bg-ink text-bg" : "bg-surface text-ink hover:text-accent"
   } ${extra}`;
 }
 

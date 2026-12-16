@@ -95,7 +95,7 @@ export function PmSingleStat({
               <li key={i} className={`flex min-h-14 items-center gap-2.5 rounded-[10px] px-3 py-2 ${p ? "bg-[var(--pick-soft)] ring-1 ring-[var(--pick-ring)]" : "border border-dashed border-line"}`}>
                 {p ? (
                   <>
-                    <button type="button" onClick={() => setCard(p.key)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded text-left hover:bg-hover">
+                    <button type="button" onClick={() => setCard(p.key)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left transition hover:text-accent">
                     <PlayerFace p={p} />
                     <span className="min-w-0 flex-1">
                       <FitText min={10} className="block text-[15px] leading-tight font-semibold text-ink">{p.name}</FitText>
@@ -109,7 +109,7 @@ export function PmSingleStat({
                       <LockIcon className="size-3.5 text-muted" />
                     ) : (
                       !readOnly && (
-                        <button type="button" onClick={() => toggle(p)} aria-label={`Drop ${p.name}`} className="-mr-1 grid size-7 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-hover hover:text-ink">
+                        <button type="button" onClick={() => toggle(p)} aria-label={`Drop ${p.name}`} className="-mr-1 grid size-7 cursor-pointer place-items-center rounded-full text-muted transition hover:text-ink">
                           ×
                         </button>
                       )
@@ -158,7 +158,7 @@ export function PmSingleStat({
                 const g = gameOf.get(p.gameId);
                 return (
                   <li key={p.key} className={`flex items-center gap-2.5 px-1 py-1.5 ${on ? "bg-[var(--pick-soft)]" : ""} ${lock ? "opacity-60" : ""}`}>
-                    <button type="button" onClick={() => setCard(p.key)} aria-label={`${p.name}: stats`} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded text-left hover:bg-hover">
+                    <button type="button" onClick={() => setCard(p.key)} aria-label={`${p.name}: stats`} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded text-left transition hover:text-accent">
                       <PlayerFace p={p} />
                       <span className="min-w-0 flex-1">
                         <FitText min={10} className={`block text-sm leading-tight font-semibold text-ink`}>{p.name}</FitText>
@@ -171,7 +171,7 @@ export function PmSingleStat({
                     {lock ? (
                       <LockIcon className="size-3.5 shrink-0 text-muted" />
                     ) : (
-                      <button type="button" onClick={() => toggle(p)} aria-pressed={on} aria-label={on ? `Drop ${p.name}` : `Add ${p.name}`} className={`grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-base font-semibold transition ${on ? "bg-[var(--pick-cell)] text-[var(--pick-text)] hover:brightness-110" : "bg-surface text-accent hover:bg-hover"}`}>
+                      <button type="button" onClick={() => toggle(p)} aria-pressed={on} aria-label={on ? `Drop ${p.name}` : `Add ${p.name}`} className={`grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-base font-semibold transition ${on ? "bg-[var(--pick-cell)] text-[var(--pick-text)] hover:brightness-110" : "bg-surface text-accent hover:ring-1 hover:ring-accent"}`}>
                         {on ? "✓" : "+"}
                       </button>
                     )}

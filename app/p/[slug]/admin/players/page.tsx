@@ -75,7 +75,7 @@ export default async function PfPlayersAdminPage({ params }: PageProps<"/p/[slug
               <li key={e.userId} className="flex items-center gap-3 py-2.5 text-sm">
                 <span className="min-w-0 flex-1 truncate font-medium">{e.name}</span>
                 <span className={`tabular-nums ${e.playerIds.length >= size ? "text-win" : "text-muted"}`}>{e.playerIds.length}/{size}</span>
-                <Link href={`/p/${slug}/picks?for=${e.userId}`} className="rounded-full px-3 py-1.5 font-semibold text-accent hover:bg-hover">
+                <Link href={`/p/${slug}/picks?for=${e.userId}`} className="rounded-full px-3 py-1.5 font-semibold text-accent hover:underline">
                   Open roster
                 </Link>
               </li>

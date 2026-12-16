@@ -20,7 +20,7 @@ export function PmHomePanels({ panels }: { panels: PmPanel[] }) {
             role="tab"
             aria-selected={tab === p.id}
             onClick={() => setTab(p.id)}
-            className={`h-8 min-w-0 flex-1 cursor-pointer truncate rounded-md px-2 text-sm font-semibold transition sm:flex-none sm:px-3 ${tab === p.id ? "bg-accent text-white" : "text-muted hover:bg-hover hover:text-ink"}`}
+            className={`h-8 min-w-0 flex-1 cursor-pointer truncate rounded-md px-2 text-sm font-semibold transition sm:flex-none sm:px-3 ${tab === p.id ? "bg-accent text-white" : "text-muted hover:text-ink"}`}
           >
             {p.label}
           </button>

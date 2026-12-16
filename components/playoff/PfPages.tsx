@@ -602,9 +602,9 @@ export async function PfStandingsPage({ ctx, slug }: { ctx: PoolBase; slug: stri
           <div id="pf-standings">
             {rows.map((r) => (
               <details key={r.userId} className={`group border-b border-line ${r.userId === me ? "bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]" : ""}`}>
-                <summary className={`${grid} cursor-pointer list-none px-2 py-2 text-sm hover:bg-surface [&::-webkit-details-marker]:hidden`}>
+                <summary className={`${grid} cursor-pointer list-none row-link px-2 py-2 text-sm [&::-webkit-details-marker]:hidden`}>
                   <span className="flex tabular-nums text-muted">{locked ? playoffsOver(games) ? <Medal place={r.rank} className="size-6" /> : r.rank : ""}</span>
-                  <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
+                  <FitText min={10} className={`row-name font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
                   {[0, 1, 2, 3].map((i) => (
                     <span key={i} className={`hidden text-right tabular-nums sm:block ${i >= started ? "text-muted" : ""}`}>{round(r, i)}</span>
                   ))}

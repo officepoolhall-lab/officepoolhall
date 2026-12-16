@@ -490,7 +490,7 @@ export async function SurvivorStandingsPage({ ctx, slug }: { ctx: PoolBase; slug
             href={`/p/${slug}/game/${g.id}?back=${back}`}
             scroll={false}
             title={`${label} · play-by-play and box score`}
-            className="flex h-12 flex-col items-center justify-center px-1 outline-none transition hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+            className="flex h-12 flex-col items-center justify-center px-1 outline-none transition hover:ring-1 hover:ring-inset hover:ring-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
           >
             {content}
           </Link>
