@@ -272,7 +272,7 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
   );
   return (
     // Compact (Home): never wider than it needs, so names sit close to the points.
-    <div className={compact ? "max-w-[27rem]" : ""}>
+    <div className={compact ? "max-w-[30rem] xl:max-w-none" : ""}>
       <div className={`${grid} ${headRow} !px-1 sm:!px-2`}>
         <span>#</span>
         <span>Entry</span>
