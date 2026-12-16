@@ -259,7 +259,9 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
   const grid = compact
     ? "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(6,2.75rem)] xl:grid-cols-[1.25rem_minmax(0,1fr)_repeat(6,2.4rem)]"
     : "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(6,3.75rem)] sm:gap-2";
-  const rowPad = compact ? "py-1.5 xl:py-1 xl:text-[13px]" : "py-2";
+  // Compact on a wide screen: rows share the column's height (up to 3rem each), so the
+  // standings end level with the scoreboard and rules beside them.
+  const rowPad = compact ? "py-1.5 xl:py-1 xl:text-[13px] 2xl:max-h-12 2xl:flex-1" : "py-2";
   const shown = limit ? rows.slice(0, limit) : rows;
   const mine = limit ? rows.find((r) => r.userId === me && rows.indexOf(r) >= limit) : undefined;
   const line = (r: PmOverallRow) => (
@@ -280,7 +282,7 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
   );
   return (
     // Compact (Home): never wider than it needs, so names sit close to the points.
-    <div className={compact ? "max-w-[30rem] 2xl:max-w-none" : ""}>
+    <div className={compact ? "max-w-[30rem] 2xl:flex 2xl:max-w-none 2xl:flex-1 2xl:flex-col" : ""}>
       <div className={`${grid} ${headRow} !px-1 sm:!px-2`}>
         <span>#</span>
         <span>Entry</span>
@@ -546,16 +548,16 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   // My Contests: in the left column on a laptop; on a phone or tablet, under the standings,
   // scoreboard and rules.
   const myContests = (
-    <section>
+    <section className="2xl:flex 2xl:flex-1 2xl:flex-col">
       <SectionLabel fit className="!text-sm lg:!text-base">My Contests</SectionLabel>
-      <ul className="mt-2 divide-y divide-line border-y border-line">
+      <ul className="mt-2 divide-y divide-line border-y border-line 2xl:flex 2xl:flex-1 2xl:flex-col">
         {PM_CONTESTS.map((c) => {
           const st = status[c.id];
           return (
-            <li key={c.id}>
+            <li key={c.id} className="2xl:flex 2xl:max-h-14 2xl:flex-1">
               <Link
                 href={c.tab === "picks" ? `/p/${slug}/picks` : isDkContest(c.id) ? `/p/${slug}/picks?c=${c.tab}&k=${c.id}` : `/p/${slug}/picks?c=${c.tab}`}
-                className="flex items-center gap-2 px-1 py-1.5 text-sm transition hover:bg-hover"
+                className="flex items-center gap-2 px-1 py-1.5 text-sm transition hover:bg-hover 2xl:flex-1"
               >
                 <span className="grid size-5 shrink-0 place-items-center">
                   {st === true ? <CheckIcon className="size-4 text-win" /> : st === null ? <LockIcon className="size-3.5 text-faint" /> : <span className="block size-3 rounded-full border-2 border-faint" />}
@@ -579,7 +581,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
       <ChristmasLights className="-mt-2 !mb-0" />
       <SyncNotice ctx={ctx} d={d} />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-x-0 lg:divide-x lg:divide-[color-mix(in_srgb,var(--accent)_35%,transparent)] xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,23.5rem)_minmax(0,1fr)]">
-        <FillColumn className="space-y-6 lg:pr-6">
+        <FillColumn className="space-y-6 lg:pr-6 2xl:flex 2xl:flex-col">
           <section className="border-b border-line pb-4">
             {!d.games.length ? (
               <p className="text-sm text-muted">{NO_GAMES}</p>
@@ -634,7 +636,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
               </>
             )}
           </section>
-          {!ctx.isGuest && d.games.length > 0 && <div className="hidden lg:block">{myContests}</div>}
+          {!ctx.isGuest && d.games.length > 0 && <div className="hidden lg:block 2xl:flex 2xl:flex-1 2xl:flex-col">{myContests}</div>}
         </FillColumn>
 
         {/* The overall standings (points by contest group). The games themselves are on My Picks. */}
@@ -645,7 +647,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                 id: "standings",
                 label: "Standings",
                 content: (
-                  <section>
+                  <section className="2xl:flex 2xl:flex-1 2xl:flex-col">
                     <div className="mb-1 flex items-baseline justify-between gap-3">
                       <SectionLabel fit className="!text-sm lg:!text-base">Overall Standings</SectionLabel>
                       <Link href={`/p/${slug}/standings`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:bg-hover">All standings ›</Link>
@@ -658,7 +660,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                 id: "scoreboard",
                 label: "Scoreboard",
                 content: (
-                  <section>
+                  <section className="2xl:flex 2xl:flex-1 2xl:flex-col">
                     <SectionLabel fit className="mb-2 !text-sm lg:!text-base">Scoreboard</SectionLabel>
                     {d.games.length ? <PmScoreboard slug={slug} games={d.games} timezone={tz} /> : <p className="text-sm text-muted">{NO_GAMES}</p>}
                   </section>
