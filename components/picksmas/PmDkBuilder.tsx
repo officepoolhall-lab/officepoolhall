@@ -78,7 +78,12 @@ export function PmDkBuilder({
   // Position chips: the roster spots (All Day: QB … FLEX, DST; Tiers: T1–T6), or in a Showdown
   // the positions on the field; then All.
   const tabs = useMemo(() => {
-    if (meta.kind === "showdown") return [...new Set(players.map((p) => p.position ?? "").filter(Boolean))];
+    if (meta.kind === "showdown") {
+      // In a set order: NFL QB, RB, WR, TE, DST, PK; NBA PG, SG, SF, PF, C; anything else after.
+      const ORDER = ["QB", "RB", "WR", "TE", "DST", "PK", "K", "PG", "SG", "SF", "PF", "C", "G", "F"];
+      const rank = (pos: string) => (ORDER.includes(pos) ? ORDER.indexOf(pos) : ORDER.length);
+      return [...new Set(players.map((p) => p.position ?? "").filter(Boolean))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    }
     return [...new Set(meta.slots)];
   }, [meta, players]);
   const firstOpenTab = (keys: string[]) => {
