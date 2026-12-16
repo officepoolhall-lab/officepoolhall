@@ -7,7 +7,7 @@ import { SubTabs } from "@/components/SubTabs";
 import { ViewTabs } from "@/components/ViewTabs";
 import { getGameSummary, type GameSummary, type Play } from "@/lib/gameSummary";
 import { getPoolContext } from "@/lib/pool";
-import { teamSport } from "@/lib/sports";
+import { gameSport, isBasketball, type GameSport } from "@/lib/sports";
 import { PlayerName } from "@/components/ProfileDialogs";
 import { BoxStatsToggle } from "@/components/BoxStatsToggle";
 
@@ -61,7 +61,7 @@ export async function GameView({
     </Link>
   );
 
-  const sport = teamSport(game.sport);
+  const sport = gameSport(game.sport);
   const summary = game.espn_id && !game.espn_id.startsWith("demo-") ? await getGameSummary(sport, game.espn_id, game.status !== "final") : null;
   if (!summary || !summary.away || !summary.home) {
     return (
@@ -211,11 +211,11 @@ function PlayByPlay({ summary }: { summary: GameSummary }) {
 /** Basketball's basic counting stats: the columns a box score shows until Full stats is on. */
 const BASIC = new Set(["MIN", "PTS", "REB", "AST", "STL", "BLK", "TO"]);
 /** The other basketball columns: hidden until Expand is tapped (BoxStatsToggle). */
-const extra = (sport: string, label: string | undefined) =>
-  sport === "ncaab" && label && !BASIC.has(label) ? "hidden group-data-[full=true]/box:table-cell" : "";
+const extra = (sport: GameSport, label: string | undefined) =>
+  isBasketball(sport) && label && !BASIC.has(label) ? "hidden group-data-[full=true]/box:table-cell" : "";
 
 /** Box score, one part at a time: Team Stats, then each team's player stats (home, away). */
-function BoxScore({ summary, sport }: { summary: GameSummary; sport: "ncaaf" | "ncaab" | "nfl" }) {
+function BoxScore({ summary, sport }: { summary: GameSummary; sport: GameSport }) {
   const { away, home } = summary;
   if (!summary.teamStats.length && !summary.players.length) {
     return <p className="border-y border-line py-3 text-sm text-muted">No box score yet.</p>;
@@ -245,7 +245,7 @@ function BoxScore({ summary, sport }: { summary: GameSummary; sport: "ncaaf" | "
     if (!t) return <p className="border-y border-line py-3 text-sm text-muted">No player stats yet.</p>;
     return (
         // Basketball: the basic counting stats until "Full stats" is on (wide screens show all).
-        <BoxStatsToggle enabled={sport === "ncaab"}>
+        <BoxStatsToggle enabled={isBasketball(sport)}>
         <div className="space-y-4">
           {t.groups.map((g) => (
             // Full names and stat titles, never cut off. Basketball shows the basic stats until
@@ -268,12 +268,12 @@ function BoxScore({ summary, sport }: { summary: GameSummary; sport: "ncaaf" | "
                 </thead>
                 <tbody className="divide-y divide-line">
                   {/* Basketball: the starting five first, then the bench, each under a label. */}
-                  {(sport === "ncaab" && g.rows.some((r) => r.starter)
+                  {(isBasketball(sport) && g.rows.some((r) => r.starter)
                     ? [...g.rows.filter((r) => r.starter), ...g.rows.filter((r) => !r.starter)]
                     : g.rows
                   ).map((r, i, rows) => (
                     <Fragment key={r.id ?? r.name}>
-                    {sport === "ncaab" && rows.some((x) => x.starter) && (i === 0 || (!r.starter && rows[i - 1].starter)) && (
+                    {isBasketball(sport) && rows.some((x) => x.starter) && (i === 0 || (!r.starter && rows[i - 1].starter)) && (
                       <tr>
                         <td colSpan={g.labels.length + 1} className="bg-surface py-1 pl-4 text-[11px] font-semibold uppercase tracking-wide text-muted">
                           {/* Stays in view while the row scrolls sideways on phones. */}

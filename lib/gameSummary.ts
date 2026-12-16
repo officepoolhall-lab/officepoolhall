@@ -1,6 +1,6 @@
 import "server-only";
 import { fresh } from "./microCache";
-import { ESPN_PATH, isFootball, type TeamSport } from "./sports";
+import { GAME_PATH, isBasketball, type GameSport } from "./sports";
 import { basketballOrder, reorder } from "./statOrder";
 
 // One game's play-by-play and box score from ESPN's game summary
@@ -58,15 +58,15 @@ function play(p: any): Play {
   };
 }
 
-export async function getGameSummary(sport: TeamSport, espnId: string, live: boolean): Promise<GameSummary | null> {
+export async function getGameSummary(sport: GameSport, espnId: string, live: boolean): Promise<GameSummary | null> {
   // Live: fresh within 10 seconds, shared by everyone watching the game (and each open pop-up's refresh).
   return live ? fresh(`sum:${sport}:${espnId}`, 10_000, () => readGameSummary(sport, espnId, true)) : readGameSummary(sport, espnId, false);
 }
 
-async function readGameSummary(sport: TeamSport, espnId: string, live: boolean): Promise<GameSummary | null> {
+async function readGameSummary(sport: GameSport, espnId: string, live: boolean): Promise<GameSummary | null> {
   let data: any;
   try {
-    const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${ESPN_PATH[sport]}/summary?event=${encodeURIComponent(espnId)}`, {
+    const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${GAME_PATH[sport]}/summary?event=${encodeURIComponent(espnId)}`, {
       headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; OfficePoolHall/1.0)" },
       // Not final yet: always fresh from ESPN. (A timed cache hands the first viewer after it
       // expires the old copy, which could be from before kickoff, while it refetches.)
@@ -155,7 +155,7 @@ async function readGameSummary(sport: TeamSport, espnId: string, live: boolean):
       .filter((g: StatGroup) => g.rows.length)
       // Basketball: minutes, points, rebounds, assists, turnovers, steals, blocks, shooting, fouls.
       .map((g: StatGroup): StatGroup => {
-        if (sport !== "ncaab") return g;
+        if (!isBasketball(sport)) return g;
         const p = withPercentages(g);
         const order = basketballOrder(p.labels);
         return {
@@ -167,7 +167,7 @@ async function readGameSummary(sport: TeamSport, espnId: string, live: boolean):
       }),
   }));
 
-  const football = isFootball(sport);
+  const football = !isBasketball(sport);
   return {
     status: { detail: str(comp?.status?.type?.shortDetail) ?? str(comp?.status?.type?.detail), state: state === "pre" || state === "in" || state === "post" ? state : null },
     away,
@@ -178,7 +178,7 @@ async function readGameSummary(sport: TeamSport, espnId: string, live: boolean):
     teamStats,
     players,
     periodLabel: (n: number) =>
-      football ? (n <= 4 ? `Q${n}` : n === 5 ? "OT" : `${n - 4}OT`) : n <= 2 ? (n === 1 ? "1st Half" : "2nd Half") : n === 3 ? "OT" : `${n - 2}OT`,
+      football || sport === "nba" ? (n <= 4 ? `Q${n}` : n === 5 ? "OT" : `${n - 4}OT`) : n <= 2 ? (n === 1 ? "1st Half" : "2nd Half") : n === 3 ? "OT" : `${n - 2}OT`,
   };
 }
 

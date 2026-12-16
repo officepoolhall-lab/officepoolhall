@@ -1,6 +1,6 @@
 import "server-only";
 import { basketballOrder, reorder } from "./statOrder";
-import { ESPN_PATH, type TeamSport } from "./sports";
+import { ESPN_PATH, GAME_PATH, isBasketball, type GameSport, type TeamSport } from "./sports";
 
 // Player and team profiles from ESPN's public APIs, for the box score's player pop-up and My
 // Picks' team pop-up. Every field is read defensively: these feeds are undocumented, and a
@@ -54,14 +54,14 @@ export type PlayerProfile = {
 };
 
 /** A player's bio line and this season's game log with totals; null if ESPN has nothing. */
-export async function getPlayerProfile(sport: TeamSport, athleteId: string): Promise<PlayerProfile | null> {
-  const base = `https://site.web.api.espn.com/apis/common/v3/sports/${ESPN_PATH[sport]}/athletes/${encodeURIComponent(athleteId)}`;
+export async function getPlayerProfile(sport: GameSport, athleteId: string): Promise<PlayerProfile | null> {
+  const base = `https://site.web.api.espn.com/apis/common/v3/sports/${GAME_PATH[sport]}/athletes/${encodeURIComponent(athleteId)}`;
   // Game logs change after each game: 10 minutes. The bio barely changes: a day.
   const [bio, log, core] = await Promise.all([
     getJson(base, 86400),
     getJson(`${base}/gamelog`, 600),
     // ESPN's detailed record: a college player's class (experience.years) when the bio lacks it.
-    sport === "nfl"
+    sport === "nfl" || sport === "nba"
       ? Promise.resolve(null)
       : getJson(`https://sports.core.api.espn.com/v2/sports/${corePath(sport)}/athletes/${encodeURIComponent(athleteId)}`, 86400),
   ]);
@@ -101,9 +101,9 @@ export async function getPlayerProfile(sport: TeamSport, athleteId: string): Pro
   if (!totals && Array.isArray(seasonType?.summary?.stats?.[0]?.stats)) totals = seasonType.summary.stats[0].stats.map(String);
   if (labels.length && games.length) {
     // Basketball: per-game averages over the games in the log.
-    const averages = sport === "ncaab" ? perGame(labels, games.map((g) => g.stats), totals) : null;
+    const averages = isBasketball(sport) ? perGame(labels, games.map((g) => g.stats), totals) : null;
     // The season line's percentages too: made over attempted, not ESPN's average of game percentages.
-    if (sport === "ncaab" && totals) {
+    if (isBasketball(sport) && totals) {
       labels.forEach((l, i) => {
         if (!/%/.test(l)) return;
         const pct = shootingPct(labels, games.map((g) => g.stats), i);
@@ -111,7 +111,7 @@ export async function getPlayerProfile(sport: TeamSport, athleteId: string): Pro
       });
     }
     // Basketball: minutes, points, rebounds, assists, turnovers, steals, blocks, shooting, fouls.
-    const order = sport === "ncaab" ? basketballOrder(labels) : labels.map((_, i) => i);
+    const order = isBasketball(sport) ? basketballOrder(labels) : labels.map((_, i) => i);
     tables.push({
       name: str(seasonType?.displayName) ?? "This season",
       labels: reorder(labels, order)!,
@@ -126,7 +126,7 @@ export async function getPlayerProfile(sport: TeamSport, athleteId: string): Pro
     position: str(a?.position?.abbreviation) ?? str(a?.position?.displayName),
     jersey: str(a?.jersey),
     // ESPN's experience for college players is their class; for the NFL it's seasons played.
-    year: sport === "nfl" ? null : (collegeYear(a?.experience, core?.experience) ?? (await rosterYear(sport, a?.team?.id ?? core?.team?.id, athleteId))),
+    year: sport === "nfl" || sport === "nba" ? null : (collegeYear(a?.experience, core?.experience) ?? (await rosterYear(sport, a?.team?.id ?? core?.team?.id, athleteId))),
     team: str(a?.team?.displayName) ?? str(a?.team?.name),
     teamLogo: logoOf(a?.team),
     headshot: str(a?.headshot?.href),

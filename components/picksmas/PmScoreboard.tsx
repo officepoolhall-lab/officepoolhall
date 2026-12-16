@@ -1,16 +1,20 @@
+import Link from "next/link";
 import { FitText } from "@/components/FitText";
 import { LiveDot, TeamLogo } from "@/components/ui";
 import { timeOnly } from "@/lib/format";
 import { spreadLabel, type PmGame } from "@/lib/picksmas";
 
 // Home's scoreboard: every Picksmas game as a small tile (status and clock, both teams and
-// scores, the spread and total), in a grid that wraps; no scrolling strip. The page refreshes
-// itself every minute while a game is live.
+// scores, the spread and total): one column beside the standings on a wide screen, a grid that
+// wraps on smaller ones; no scrolling strip. The page refreshes
+// itself every minute while a game is live. A tap opens the game's play-by-play and box score
+// in the same pop-up the other pools use (@modal/(.)game), over Home.
 
-export function PmScoreboard({ games, timezone }: { games: PmGame[]; timezone: string }) {
+export function PmScoreboard({ slug, games, timezone }: { slug: string; games: PmGame[]; timezone: string }) {
+  const back = encodeURIComponent(`/p/${slug}`);
   if (!games.length) return null;
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-1">
       {games.map((g) => {
         const live = g.status === "in_progress";
         const final = g.status === "final";
@@ -18,7 +22,13 @@ export function PmScoreboard({ games, timezone }: { games: PmGame[]; timezone: s
         const off = g.status === "postponed" || g.status === "cancelled";
         const winner = final && g.home.score !== null && g.away.score !== null ? (g.home.score > g.away.score ? "home" : g.away.score > g.home.score ? "away" : null) : null;
         return (
-          <li key={g.id} className={`min-w-0 rounded-lg border px-2.5 py-1.5 ${live ? "border-live/60" : "border-line"} ${off ? "opacity-60" : ""}`}>
+          <li key={g.id} className="min-w-0">
+            <Link
+              href={`/p/${slug}/game/${g.id}?back=${back}`}
+              scroll={false}
+              aria-label={`${g.away.name} at ${g.home.name}: play-by-play and box score`}
+              className={`block cursor-pointer rounded-lg border px-2.5 py-1.5 transition hover:bg-hover ${live ? "border-live/60" : "border-line hover:border-accent"} ${off ? "opacity-60" : ""}`}
+            >
             <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted">
               <FitText min={8} className="min-w-0 flex-1">
                 {off ? (
@@ -47,6 +57,7 @@ export function PmScoreboard({ games, timezone }: { games: PmGame[]; timezone: s
             <FitText min={8} className="mt-0.5 block text-[11px] text-muted tabular-nums">
               {spreadLabel(g)}{g.total !== null ? ` · O/U ${g.total}` : ""}
             </FitText>
+            </Link>
           </li>
         );
       })}
