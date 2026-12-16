@@ -548,16 +548,16 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   // My Contests: in the left column on a laptop; on a phone or tablet, under the standings,
   // scoreboard and rules.
   const myContests = (
-    <section className="2xl:flex 2xl:flex-1 2xl:flex-col">
+    <section>
       <SectionLabel fit className="!text-sm lg:!text-base">My Contests</SectionLabel>
-      <ul className="mt-2 divide-y divide-line border-y border-line 2xl:flex 2xl:flex-1 2xl:flex-col">
+      <ul className="mt-2 divide-y divide-line border-y border-line">
         {PM_CONTESTS.map((c) => {
           const st = status[c.id];
           return (
-            <li key={c.id} className="2xl:flex 2xl:max-h-14 2xl:flex-1">
+            <li key={c.id}>
               <Link
                 href={c.tab === "picks" ? `/p/${slug}/picks` : isDkContest(c.id) ? `/p/${slug}/picks?c=${c.tab}&k=${c.id}` : `/p/${slug}/picks?c=${c.tab}`}
-                className="flex items-center gap-2 px-1 py-1.5 text-sm transition hover:bg-hover 2xl:flex-1"
+                className="flex items-center gap-2 px-1 py-1.5 text-sm transition hover:bg-hover"
               >
                 <span className="grid size-5 shrink-0 place-items-center">
                   {st === true ? <CheckIcon className="size-4 text-win" /> : st === null ? <LockIcon className="size-3.5 text-faint" /> : <span className="block size-3 rounded-full border-2 border-faint" />}
@@ -581,7 +581,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
       <ChristmasLights className="-mt-2 !mb-0" />
       <SyncNotice ctx={ctx} d={d} />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-x-0 lg:divide-x lg:divide-[color-mix(in_srgb,var(--accent)_35%,transparent)] xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,23.5rem)_minmax(0,1fr)]">
-        <FillColumn className="space-y-6 lg:pr-6 2xl:flex 2xl:flex-col">
+        <FillColumn className="space-y-6 lg:pr-6">
           <section className="border-b border-line pb-4">
             {!d.games.length ? (
               <p className="text-sm text-muted">{NO_GAMES}</p>
@@ -636,7 +636,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
               </>
             )}
           </section>
-          {!ctx.isGuest && d.games.length > 0 && <div className="hidden lg:block 2xl:flex 2xl:flex-1 2xl:flex-col">{myContests}</div>}
+          {!ctx.isGuest && d.games.length > 0 && <div className="hidden lg:block">{myContests}</div>}
         </FillColumn>
 
         {/* The overall standings (points by contest group). The games themselves are on My Picks. */}
@@ -661,7 +661,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                 label: "Scoreboard",
                 content: (
                   <section className="2xl:flex 2xl:flex-1 2xl:flex-col">
-                    <SectionLabel fit className="mb-2 !text-sm lg:!text-base">Scoreboard</SectionLabel>
+                    <SectionLabel fit className="mb-2 flex-none !text-sm lg:!text-base">Scoreboard</SectionLabel>
                     {d.games.length ? <PmScoreboard slug={slug} games={d.games} timezone={tz} /> : <p className="text-sm text-muted">{NO_GAMES}</p>}
                   </section>
                 ),

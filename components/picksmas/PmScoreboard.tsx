@@ -15,7 +15,9 @@ export function PmScoreboard({ slug, games, timezone }: { slug: string; games: P
   const back = encodeURIComponent(`/p/${slug}`);
   if (!games.length) return null;
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 2xl:flex-1 2xl:auto-rows-fr 2xl:grid-cols-1">
+    // Wide screen: a column whose boxes share its height from the top down, so the last game
+    // ends level with the standings and rules.
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 2xl:flex 2xl:flex-1 2xl:flex-col">
       {games.map((g) => {
         const live = g.status === "in_progress";
         const final = g.status === "final";
@@ -23,12 +25,12 @@ export function PmScoreboard({ slug, games, timezone }: { slug: string; games: P
         const off = g.status === "postponed" || g.status === "cancelled";
         const winner = final && g.home.score !== null && g.away.score !== null ? (g.home.score > g.away.score ? "home" : g.away.score > g.home.score ? "away" : null) : null;
         return (
-          <li key={g.id} className="min-w-0">
+          <li key={g.id} className="min-w-0 2xl:flex 2xl:min-h-[4.5rem] 2xl:flex-1 2xl:flex-col">
             <Link
               href={`/p/${slug}/game/${g.id}?back=${back}`}
               scroll={false}
               aria-label={`${g.away.name} at ${g.home.name}: play-by-play and box score`}
-              className={`grid h-full cursor-pointer grid-cols-1 content-center rounded-lg border px-2.5 py-1.5 transition hover:bg-hover 2xl:grid-cols-[minmax(0,1fr)_auto] 2xl:gap-x-3 ${live ? "border-live/60" : "border-line hover:border-accent"} ${off ? "opacity-60" : ""}`}
+              className={`grid h-full cursor-pointer grid-cols-1 content-center rounded-lg border px-2.5 py-1.5 transition hover:bg-hover 2xl:flex-1 2xl:grid-cols-[minmax(0,1fr)_auto] 2xl:gap-x-3 2xl:px-3 ${live ? "border-live/60" : "border-line hover:border-accent"} ${off ? "opacity-60" : ""}`}
             >
               {/* Status: time, live clock or Final, and the league. */}
               <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted 2xl:col-start-2 2xl:row-start-1 2xl:justify-end 2xl:self-end">

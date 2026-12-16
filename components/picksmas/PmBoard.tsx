@@ -60,7 +60,7 @@ export function PmGameCard({
   const ou = pickResult(g, choice.ou ? { userId: "", gameId: g.id, kind: "ou", teamId: null, side: choice.ou } : undefined);
 
   return (
-    <li className={`grid grid-cols-[minmax(0,1fr)_auto_4.5rem_4.5rem] gap-x-2 gap-y-1 border-b border-line py-2 lg:grid-cols-[minmax(0,1fr)_auto_3.5rem_3.5rem] lg:gap-x-1.5 lg:gap-y-0.5 lg:py-1 ${off ? "opacity-50" : ""}`}>
+    <li className={`grid grid-cols-[minmax(0,1fr)_auto_4.5rem_4.5rem] gap-x-2 gap-y-1 border-b border-line py-2 lg:grid-cols-[minmax(0,1fr)_auto_3.5rem_4.25rem] lg:gap-x-1.5 lg:gap-y-0.5 lg:py-1 ${off ? "opacity-50" : ""}`}>
       {/* Status line: time (or Live / Final) · TV · league, the lock countdown on the right. */}
       <div className="col-span-2 flex min-w-0 items-center gap-x-1.5 text-xs font-semibold text-muted lg:text-[11px]">
         <FitText min={8} className="flex-1 leading-normal">
@@ -94,7 +94,7 @@ export function PmGameCard({
         const ouReady = editable && g.total !== null;
         return (
           // Its own columns matching the card's (not a CSS subgrid, which older Chromebooks stack).
-          <div key={side} className="col-span-full grid grid-cols-[minmax(0,1fr)_auto_4.5rem_4.5rem] items-center gap-x-2 lg:grid-cols-[minmax(0,1fr)_auto_3.5rem_3.5rem] lg:gap-x-1.5">
+          <div key={side} className="col-span-full grid grid-cols-[minmax(0,1fr)_auto_4.5rem_4.5rem] items-center gap-x-2 lg:grid-cols-[minmax(0,1fr)_auto_3.5rem_4.25rem] lg:gap-x-1.5">
             {onTeam ? (
               <button type="button" onClick={() => onTeam(team)} aria-label={`${team.name}: recent results against the spread and total`} className="-ml-1 flex min-w-0 cursor-pointer items-center gap-2 rounded px-1 text-left transition hover:bg-hover">
                 <TeamLogo src={team.logo} abbr={team.abbr} className="size-6 lg:size-4" />
@@ -120,12 +120,12 @@ export function PmGameCard({
             />
             <Cell
               compact
-              value={g.total === null ? "—" : `${side === "away" ? "O" : "U"} ${g.total}`}
+              value={g.total === null ? "—" : `${side === "away" ? "O" : "U"}\u00a0${g.total}`}
               selected={ouOn}
               disabled={!ouReady}
               onClick={ouReady ? () => onPick?.("ou", ouSide) : undefined}
               label={`${ouSide === "over" ? "Over" : "Under"} ${g.total ?? ""}`}
-              className="lg:min-h-6 lg:[&>span]:text-[13px]"
+              className="lg:min-h-6 [&>span]:whitespace-nowrap lg:[&>span]:text-[13px]"
             />
           </div>
         );
