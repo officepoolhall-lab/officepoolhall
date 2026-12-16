@@ -92,7 +92,7 @@ export function PmSingleStat({
             const p = byKey.get(lineup[i] ?? "");
             const g = p && gameOf.get(p.gameId);
             return (
-              <li key={i} className={`flex min-h-14 items-center gap-2.5 rounded-[10px] px-3 py-2 ${p ? "bg-accent/10 ring-1 ring-accent" : "border border-dashed border-line"}`}>
+              <li key={i} className={`flex min-h-14 items-center gap-2.5 rounded-[10px] px-3 py-2 ${p ? "bg-[var(--pick-soft)] ring-1 ring-[var(--pick-ring)]" : "border border-dashed border-line"}`}>
                 {p ? (
                   <>
                     <button type="button" onClick={() => setCard(p.key)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded text-left hover:bg-hover">
@@ -157,11 +157,11 @@ export function PmSingleStat({
                 const inj = injuryShort(p.status);
                 const g = gameOf.get(p.gameId);
                 return (
-                  <li key={p.key} className={`flex items-center gap-2.5 px-1 py-1.5 ${on ? "bg-accent/10" : ""} ${lock ? "opacity-60" : ""}`}>
+                  <li key={p.key} className={`flex items-center gap-2.5 px-1 py-1.5 ${on ? "bg-[var(--pick-soft)]" : ""} ${lock ? "opacity-60" : ""}`}>
                     <button type="button" onClick={() => setCard(p.key)} aria-label={`${p.name}: stats`} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded text-left hover:bg-hover">
                       <PlayerFace p={p} />
                       <span className="min-w-0 flex-1">
-                        <FitText min={10} className={`block text-sm leading-tight font-semibold ${on ? "text-accent" : "text-ink"}`}>{p.name}</FitText>
+                        <FitText min={10} className={`block text-sm leading-tight font-semibold text-ink`}>{p.name}</FitText>
                         <FitText min={9} className="block text-xs text-muted">
                           {p.teamAbbr}{p.position ? ` · ${p.position}` : ""}{g ? ` · ${g.away.abbr} @ ${g.home.abbr} ${g.status === "scheduled" ? timeOnly(g.startAt, timezone) : g.status === "final" ? "Final" : "Live"}` : ""}
                         </FitText>
@@ -171,7 +171,7 @@ export function PmSingleStat({
                     {lock ? (
                       <LockIcon className="size-3.5 shrink-0 text-muted" />
                     ) : (
-                      <button type="button" onClick={() => toggle(p)} aria-pressed={on} aria-label={on ? `Drop ${p.name}` : `Add ${p.name}`} className={`grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-base font-semibold transition ${on ? "bg-accent text-white hover:brightness-110" : "bg-surface text-accent hover:bg-hover"}`}>
+                      <button type="button" onClick={() => toggle(p)} aria-pressed={on} aria-label={on ? `Drop ${p.name}` : `Add ${p.name}`} className={`grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-base font-semibold transition ${on ? "bg-[var(--pick-cell)] text-[var(--pick-text)] hover:brightness-110" : "bg-surface text-accent hover:bg-hover"}`}>
                         {on ? "✓" : "+"}
                       </button>
                     )}
