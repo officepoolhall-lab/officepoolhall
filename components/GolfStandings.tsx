@@ -12,7 +12,7 @@ const head = "text-[11px] font-medium text-muted";
 function Player({ r, href }: { r: { userId: string; name: string; isMe: boolean }; href: (userId: string) => string }) {
   return (
     <>
-      <Link href={href(r.userId)} className={`transition hover:underline ${r.isMe ? "text-accent" : ""}`}>
+      <Link href={href(r.userId)} className={`transition hover:text-accent ${r.isMe ? "text-accent" : ""}`}>
         {r.name}
       </Link>
     </>
