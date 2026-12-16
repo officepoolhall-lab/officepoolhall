@@ -298,9 +298,8 @@ export function PmDkBuilder({
           </div>
           <ul className="divide-y divide-line border-b border-line">
             {sorted.map((p) => {
-              const on = lineup.includes(p.key);
               return (
-                <li key={p.key} className={`${cols} px-1 py-1.5 text-sm ${on ? "bg-[var(--pick-soft)]" : ""} ${locked(p) ? "opacity-60" : ""}`}>
+                <li key={p.key} className={`${cols} px-1 py-1.5 text-sm ${locked(p) ? "opacity-60" : ""}`}>
                   <span className="text-xs font-semibold text-muted">{meta.kind === "tiers" ? `T${p.tier}` : p.position}</span>
                   <span className="min-w-0">
                     {nameCell(p)}
@@ -368,7 +367,7 @@ export function PmDkBuilder({
           const p = byKey.get(lineup[i] ?? "");
           const cpt = slot === "CPT";
           return (
-            <li key={i} className={`${lcols} min-h-10 px-1 py-1.5 text-sm ${p ? "bg-[var(--pick-soft)]" : ""}`}>
+            <li key={i} className={`${lcols} min-h-10 px-1 py-1.5 text-sm`}>
               <span className={`text-xs font-bold ${cpt ? "text-[#a8741a]" : "text-ink"}`}>{meta.kind === "tiers" ? `T${slot.slice(1)}` : slot}</span>
               {p ? (
                 <>
