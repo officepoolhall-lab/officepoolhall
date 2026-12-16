@@ -42,7 +42,6 @@ import { PmTabs } from "./PmTabs";
 import { ChristmasLights } from "./ChristmasLights";
 import { Snowfall } from "./Snowfall";
 import { PmHomePanels } from "./PmHomePanels";
-import { formatInTimeZone } from "date-fns-tz";
 
 // The pages of a Picksmas pool: Home, My Picks and Standings (settings.format = "picksmas"),
 // built from the same pieces as the other pools: the page header, Pick 'Em style game cards, the bottom bar on My Picks, and Home's standings column.
@@ -461,52 +460,45 @@ function DkTable({ contest, rows, l, me, final }: { contest: DkContest; rows: Pm
   );
 }
 
-/** Home's Rules & Scoring: how the day works, in short. */
-function PmRules({ d, perPick, settings, tz }: { d: PicksmasData; perPick: number; settings: unknown; tz: string }) {
-  const n = d.entries.length;
-  const lockAt = d.games[0]?.lockAt;
+/** Home's Rules & Scoring: how the day works, in the commissioner's words. */
+function PmRules({ d, perPick, settings }: { d: PicksmasData; perPick: number; settings: unknown }) {
   const tie = d.games.find((g) => g.id === d.tiebreakGameId);
-  const stat = SINGLE_STAT_LABEL[picksmasSettings(settings).single_stat];
-  const picks = d.games.length * 2;
+  const stat = SINGLE_STAT_LABEL[picksmasSettings(settings).single_stat].toLowerCase();
+  const n = d.entries.length;
   const h = "mt-4 text-xs font-bold tracking-wide text-accent uppercase first:mt-0";
-  const li = "flex gap-2 before:mt-[0.55em] before:size-1 before:shrink-0 before:rounded-full before:bg-accent before:content-['']";
+  const p = "mt-1 text-muted";
   return (
     <section className="text-sm leading-snug">
       <SectionLabel fit className="mb-2 !text-sm lg:!text-base">Rules &amp; Scoring</SectionLabel>
-      <h3 className={h}>The lock</h3>
-      <p className="mt-1 text-muted">
-        Everything locks when the first game starts{lockAt ? <> ({formatInTimeZone(lockAt, tz, "h:mm a")})</> : null}. Picks and lineups show for everyone then.
+      <h3 className={h}>The Lock</h3>
+      <p className={p}>All games and picks lock when the first game starts.</p>
+
+      <h3 className={h}>Picks</h3>
+      <p className={p}>
+        Each user will make a pick against the spread and an over/under pick for each game. Correct picks are worth <b className="text-ink">{fmt(perPick)}</b> and a push is worth <b className="text-ink">{fmt(perPick / 2)}</b>.
       </p>
 
-      <h3 className={h}>Picks ({picks})</h3>
-      <ul className="mt-1 space-y-1 text-muted">
-        <li className={li}><span>Every game against the spread and over/under.</span></li>
-        <li className={li}><span>Correct pick: <b className="text-ink">{fmt(perPick)} pts</b>. Push: <b className="text-ink">{fmt(perPick / 2)}</b>. A missed pick earns nothing.</span></li>
-        <li className={li}><span>A postponed or cancelled game is no action.</span></li>
-      </ul>
+      <h3 className={h}>All Day Contests</h3>
+      <p className={p}>Each user will submit a traditional daily fantasy lineup for the full NFL slate and full NBA slate.</p>
 
-      <h3 className={h}>DraftKings contests (8)</h3>
-      <ul className="mt-1 space-y-1 text-muted">
-        <li className={li}><span><b className="text-ink">All Day</b> (NFL, NBA): $50,000 cap, players from 2+ games.</span></li>
-        <li className={li}><span><b className="text-ink">Tiers</b> (NFL, NBA): one player from each tier.</span></li>
-        <li className={li}><span><b className="text-ink">Showdowns</b> (GB–CHI, LAR–SEA, PHI–LAL): Captain + 5; Captain costs and scores 1.5×.</span></li>
-        <li className={li}><span><b className="text-ink">Single Stat</b>: 3 NBA players, total {stat.toLowerCase()}.</span></li>
-        <li className={li}><span>Each finish earns points: 1st of {n || "N"} earns {n || "N"}, down to 1 for last. Ties split them.</span></li>
-      </ul>
+      <h3 className={h}>Tiers</h3>
+      <p className={p}>Each user will submit a Tiers daily fantasy lineup for the full NFL slate and full NBA slate.</p>
 
-      <h3 className={h}>DraftKings scoring</h3>
-      <p className="mt-1 text-muted">
-        <b className="text-ink">NBA:</b> point 1, 3-pointer +0.5, rebound 1.25, assist 1.5, steal 2, block 2, turnover −0.5, double-double +1.5, triple-double +3.
-      </p>
-      <p className="mt-1 text-muted">
-        <b className="text-ink">NFL:</b> pass yd 0.04, pass TD 4, INT −1, rush/rec yd 0.1, TD 6, catch 1, fumble lost −1; 300 pass / 100 rush / 100 rec yds +3. DST: sack 1, takeaway 2, TD 6, points allowed 10 to −4.
+      <h3 className={h}>Showdowns</h3>
+      <p className={p}>Each user will submit a Showdown daily fantasy lineup for the three listed games: Packers–Bears, Rams–Seahawks and 76ers–Lakers.</p>
+
+      <h3 className={h}>Single Stat</h3>
+      <p className={p}>Each user will submit a Single Stat lineup ({stat === "points" ? "points scored" : stat}) consisting of three players across the full NBA slate.</p>
+
+      <h3 className={h}>Contest Points</h3>
+      <p className={p}>
+        Daily Fantasy Contests are scored based on user finish. 1st place earns {n ? <b className="text-ink">{n}</b> : "X"} points (one per entry), down to one point for last place. Ties will split.
       </p>
 
-      <h3 className={h}>Winning</h3>
-      <ul className="mt-1 space-y-1 text-muted">
-        <li className={li}><span>Most total points wins. Picks and the 8 contests offer about the same points.</span></li>
-        <li className={li}><span>Tiebreaker: closest to the total points{tie ? <> in {tie.away.short} at {tie.home.short}</> : " in the last game"}.</span></li>
-      </ul>
+      <h3 className={h}>Tiebreaker</h3>
+      <p className={p}>
+        Each user will submit a total points scored for the listed game{tie ? <> ({tie.away.short} at {tie.home.short})</> : null} to serve as a tiebreaker, if needed.
+      </p>
     </section>
   );
 }
@@ -635,7 +627,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                 {!overall.length ? <Empty>No entries yet.</Empty> : <OverallTable rows={overall} me={me} final={final} limit={15} compact />}
               </section>
             }
-            rules={<PmRules d={d} perPick={perPick} settings={ctx.pool.settings} tz={tz} />}
+            rules={<PmRules d={d} perPick={perPick} settings={ctx.pool.settings} />}
           />
         </div>
       </div>
