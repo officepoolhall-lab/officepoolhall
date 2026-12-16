@@ -137,7 +137,7 @@ export function PlayerDialog({
             <div className="ml-auto flex shrink-0 gap-4 pl-2 text-right">
               <div>
                 <div className="text-2xl leading-none font-extrabold tabular-nums">{fp(fpts.avg)}</div>
-                <div className="mt-1 text-[11px] text-muted">FPPG season</div>
+                <div className="mt-1 text-[11px] text-muted">FPPG</div>
               </div>
             </div>
           )}
