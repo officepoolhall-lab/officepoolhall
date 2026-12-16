@@ -118,10 +118,10 @@ export const PM_TABS: { id: PmTab; label: string; short: string; contests: strin
  */
 export const PM_GROUPS: { id: string; label: string; short: string; contests: string[] }[] = [
   { id: "picks", label: "Picks", short: "Picks", contests: ["ats", "ou"] },
-  { id: "allday", label: "All Day", short: "Day", contests: ["nfl_classic", "nba_classic"] },
+  { id: "allday", label: "All Day", short: "AD", contests: ["nfl_classic", "nba_classic"] },
   { id: "tiers", label: "Tiers", short: "Tiers", contests: ["nfl_tiers", "nba_tiers"] },
   { id: "showdown", label: "Showdown", short: "SD", contests: ["sd_gb_chi", "sd_lar_sea", "sd_phi_lal"] },
-  { id: "single", label: "Single Stat", short: "Stat", contests: ["nba_single"] },
+  { id: "single", label: "Single Stat", short: "Single", contests: ["nba_single"] },
 ];
 
 /** A group's place points for one entry, or null while none of its contests is open. */

@@ -26,7 +26,7 @@ export function PmHomePanels({ panels }: { panels: PmPanel[] }) {
           </button>
         ))}
       </div>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,10.5rem)_minmax(0,15rem)] xl:gap-0 xl:divide-x xl:divide-[color-mix(in_srgb,var(--accent)_35%,transparent)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_minmax(0,18rem)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,25rem)_minmax(0,11rem)_minmax(0,1fr)] xl:gap-0 xl:divide-x xl:divide-[color-mix(in_srgb,var(--accent)_35%,transparent)] 2xl:grid-cols-[minmax(0,27rem)_minmax(0,12rem)_minmax(0,1fr)]">
         {panels.map((p, i) => (
           <div key={p.id} className={`min-w-0 xl:block ${i === 0 ? "xl:pr-4" : i === panels.length - 1 ? "xl:pl-4" : "xl:px-4"} ${tab === p.id ? "" : "hidden"}`}>
             {p.content}
