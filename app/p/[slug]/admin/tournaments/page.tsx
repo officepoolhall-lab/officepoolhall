@@ -48,7 +48,7 @@ export default async function TournamentsAdminPage({ params }: PageProps<"/p/[sl
           // Collapsed to one line each (there can be 20 in a season); open to enter results or edit.
           <Panel key={t.id} className="p-0">
             <details className="group">
-            <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 p-4 [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 p-4 transition hover:text-accent [&::-webkit-details-marker]:hidden">
               <ChevronIcon className="size-4 shrink-0 self-center text-muted transition group-open:rotate-90" />
               <h2 className="text-[17px] font-extrabold tracking-[-0.03em]">{t.name}</h2>
               <span className="text-sm text-muted">

@@ -111,7 +111,7 @@ export function GolfGrid({ rows, weeks }: { rows: GridRow[]; weeks: GridWeek[] }
                     ) : !c.golfer ? (
                       <span className="text-[11px] text-faint">{w.final ? <><span aria-hidden>–</span><span className="sr-only">No pick</span></> : ""}</span>
                     ) : (
-                      <button type="button" onClick={() => setDetail(open ? null : id)} title={`${c.golfer}${c.finish ? ` · ${c.finish}` : ""}${c.final ? ` · ${money(c.earned)}` : ""}${c.own !== null ? ` · ${c.own}% own` : ""}`} className="block h-full w-full px-1 leading-tight">
+                      <button type="button" onClick={() => setDetail(open ? null : id)} title={`${c.golfer}${c.finish ? ` · ${c.finish}` : ""}${c.final ? ` · ${money(c.earned)}` : ""}${c.own !== null ? ` · ${c.own}% own` : ""}`} className="block h-full w-full px-1 leading-tight transition hover:text-accent">
                         <div className="flex items-center justify-center gap-0.5 text-[11px] font-medium text-ink">
                           {c.won && (
                             <span className="text-[#b8860b] dark:text-[#e0b84c]">
