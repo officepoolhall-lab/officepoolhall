@@ -526,6 +526,34 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   const final = allDecided(d.games);
   const started = d.games.some((g) => pmLocked(g, now));
   const stat = "mt-0.5 text-4xl font-extrabold tracking-[-0.03em] tabular-nums";
+  // My Contests: in the left column on a laptop; on a phone or tablet, under the standings,
+  // scoreboard and rules.
+  const myContests = (
+    <section>
+      <SectionLabel fit className="!text-sm lg:!text-base">My Contests</SectionLabel>
+      <ul className="mt-2 divide-y divide-line border-y border-line">
+        {PM_CONTESTS.map((c) => {
+          const st = status[c.id];
+          return (
+            <li key={c.id}>
+              <Link
+                href={c.tab === "picks" ? `/p/${slug}/picks` : isDkContest(c.id) ? `/p/${slug}/picks?c=${c.tab}&k=${c.id}` : `/p/${slug}/picks?c=${c.tab}`}
+                className="flex items-center gap-2 px-1 py-1.5 text-sm transition hover:bg-hover"
+              >
+                <span className="grid size-5 shrink-0 place-items-center">
+                  {st === true ? <CheckIcon className="size-4 text-win" /> : st === null ? <LockIcon className="size-3.5 text-faint" /> : <span className="block size-3 rounded-full border-2 border-faint" />}
+                </span>
+                <FitText min={10} className={`min-w-0 flex-1 ${st === null ? "text-muted" : "font-medium"}`}>{c.label}</FitText>
+                <span className={`shrink-0 text-xs whitespace-nowrap ${st === true ? "text-win" : st === null ? "text-faint" : "font-semibold text-loss"}`}>
+                  {st === true ? "Done" : st === null ? "Opens soon" : "To Do"}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 
   return (
     <div data-wide className="space-y-6">
@@ -589,32 +617,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
               </>
             )}
           </section>
-          {!ctx.isGuest && d.games.length > 0 && (
-            <section>
-              <SectionLabel fit className="!text-sm lg:!text-base">My Contests</SectionLabel>
-              <ul className="mt-2 divide-y divide-line border-y border-line">
-                {PM_CONTESTS.map((c) => {
-                  const st = status[c.id];
-                  return (
-                    <li key={c.id}>
-                      <Link
-                        href={c.tab === "picks" ? `/p/${slug}/picks` : isDkContest(c.id) ? `/p/${slug}/picks?c=${c.tab}&k=${c.id}` : `/p/${slug}/picks?c=${c.tab}`}
-                        className="flex items-center gap-2 px-1 py-1.5 text-sm transition hover:bg-hover"
-                      >
-                        <span className="grid size-5 shrink-0 place-items-center">
-                          {st === true ? <CheckIcon className="size-4 text-win" /> : st === null ? <LockIcon className="size-3.5 text-faint" /> : <span className="block size-3 rounded-full border-2 border-faint" />}
-                        </span>
-                        <FitText min={10} className={`min-w-0 flex-1 ${st === null ? "text-muted" : "font-medium"}`}>{c.label}</FitText>
-                        <span className={`shrink-0 text-xs whitespace-nowrap ${st === true ? "text-win" : st === null ? "text-faint" : "font-semibold text-loss"}`}>
-                          {st === true ? "Done" : st === null ? "Opens soon" : "To Do"}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
+          {!ctx.isGuest && d.games.length > 0 && <div className="hidden lg:block">{myContests}</div>}
         </FillColumn>
 
         {/* The overall standings (points by contest group). The games themselves are on My Picks. */}
@@ -647,6 +650,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
               { id: "rules", label: "Rules", content: <PmRules d={d} perPick={perPick} settings={ctx.pool.settings} /> },
             ]}
           />
+          {!ctx.isGuest && d.games.length > 0 && <div className="mt-6 lg:hidden">{myContests}</div>}
         </div>
       </div>
     </div>
