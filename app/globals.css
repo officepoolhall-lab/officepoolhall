@@ -171,18 +171,18 @@ textarea {
 @media (prefers-color-scheme: dark) {
   [data-xmas] { --accent: #43a047; }
 }
-/* The Picksmas pool's name in wrapping paper: red and green stripes with thin gold ribbons,
-   shown through the letters. -sm: finer stripes for small type (the header). */
+/* The Picksmas pool's name: green letters with a red outline. -sm: a thinner outline for small
+   type (the header). */
 .xmas-wrap,
 .xmas-wrap-sm {
-  background-image: repeating-linear-gradient(135deg, #c62828 0 9px, #e8b923 9px 11px, #1e7b34 11px 20px, #e8b923 20px 22px);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
+  color: #1e7b34;
+  -webkit-text-fill-color: #1e7b34;
+  /* The outline sits behind the fill (paint-order), so the letters keep their full weight. */
+  -webkit-text-stroke: 1.5px #c62828;
+  paint-order: stroke fill;
 }
 .xmas-wrap-sm {
-  background-image: repeating-linear-gradient(135deg, #c62828 0 4px, #e8b923 4px 5px, #1e7b34 5px 9px, #e8b923 9px 10px);
+  -webkit-text-stroke-width: 0.75px;
 }
 /* Candy-cane stripes, for Picksmas' day headings. */
 .xmas-cane {

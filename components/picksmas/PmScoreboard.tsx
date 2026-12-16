@@ -9,7 +9,8 @@ import { spreadLabel, type PmGame } from "@/lib/picksmas";
 // the left, time and line on the right) that stretch to end level with the standings and rules;
 // smaller screens get a grid of tiles that wraps; no scrolling strip. The page refreshes itself
 // every minute while a game is live. A tap opens the game's play-by-play and box score in the
-// same pop-up the other pools use (@modal/(.)game), over Home.
+// same pop-up the other pools use (@modal/(.)game), over Home. On a wide screen each box is a
+// size container: the text scales with the box's height (cqh), within sensible limits.
 
 export function PmScoreboard({ slug, games, timezone }: { slug: string; games: PmGame[]; timezone: string }) {
   const back = encodeURIComponent(`/p/${slug}`);
@@ -30,10 +31,10 @@ export function PmScoreboard({ slug, games, timezone }: { slug: string; games: P
               href={`/p/${slug}/game/${g.id}?back=${back}`}
               scroll={false}
               aria-label={`${g.away.name} at ${g.home.name}: play-by-play and box score`}
-              className={`grid h-full cursor-pointer grid-cols-1 content-center rounded-lg border px-2.5 py-1.5 transition hover:bg-hover 2xl:flex-1 2xl:grid-cols-[minmax(0,1fr)_auto] 2xl:gap-x-3 2xl:px-3 ${live ? "border-live/60" : "border-line hover:border-accent"} ${off ? "opacity-60" : ""}`}
+              className={`grid h-full cursor-pointer grid-cols-1 content-center rounded-lg border px-2.5 py-1.5 transition hover:bg-hover 2xl:flex-1 2xl:grid-cols-[minmax(0,1fr)_auto] 2xl:gap-x-3 2xl:px-3 2xl:[container-type:size] ${live ? "border-live/60" : "border-line hover:border-accent"} ${off ? "opacity-60" : ""}`}
             >
               {/* Status: time, live clock or Final, and the league. */}
-              <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted 2xl:col-start-2 2xl:row-start-1 2xl:justify-end 2xl:self-end">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted 2xl:text-[clamp(11px,15cqh,15px)] 2xl:col-start-2 2xl:row-start-1 2xl:justify-end 2xl:self-end">
                 <FitText min={8} className="min-w-0 flex-1 2xl:flex-none">
                   {off ? (
                     <span className="text-loss">{g.status === "postponed" ? "Postponed" : "Cancelled"}</span>
@@ -53,8 +54,8 @@ export function PmScoreboard({ slug, games, timezone }: { slug: string; games: P
                   const t = side === "home" ? g.home : g.away;
                   const lost = winner !== null && winner !== side;
                   return (
-                    <div key={side} className={`mt-0.5 flex items-center gap-1.5 text-sm 2xl:mt-0 ${lost ? "text-muted" : ""}`}>
-                      <TeamLogo src={t.logo} abbr={t.abbr} className="size-4" />
+                    <div key={side} className={`mt-0.5 flex items-center gap-1.5 text-sm 2xl:mt-0 2xl:gap-2 2xl:text-[clamp(14px,22cqh,24px)] 2xl:leading-tight ${lost ? "text-muted" : ""}`}>
+                      <TeamLogo src={t.logo} abbr={t.abbr} className="size-4 2xl:size-[clamp(16px,24cqh,28px)]" />
                       <span className={`min-w-0 flex-1 truncate ${winner === side ? "font-bold" : "font-semibold"}`}>{t.abbr}</span>
                       <span className={`tabular-nums ${winner === side ? "font-bold" : "font-semibold"}`}>{started && t.score !== null ? t.score : ""}</span>
                     </div>
@@ -62,7 +63,7 @@ export function PmScoreboard({ slug, games, timezone }: { slug: string; games: P
                 })}
               </div>
               {/* The spread and total. */}
-              <FitText min={8} className="mt-0.5 block text-[11px] text-muted tabular-nums 2xl:col-start-2 2xl:row-start-2 2xl:mt-0 2xl:self-start 2xl:text-right">
+              <FitText min={8} className="mt-0.5 block text-[11px] text-muted tabular-nums 2xl:text-[clamp(11px,15cqh,15px)] 2xl:col-start-2 2xl:row-start-2 2xl:mt-0 2xl:self-start 2xl:text-right">
                 {spreadLabel(g)}{g.total !== null ? ` · O/U ${g.total}` : ""}
               </FitText>
             </Link>
