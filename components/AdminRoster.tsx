@@ -118,7 +118,7 @@ export async function AdminRoster({
                 {unclaimed(m.user_id) ? (
                   // Imported, no real email yet: add one here; they then sign in with it.
                   <details>
-                    <summary className="inline-flex cursor-pointer items-center gap-2 text-sm">
+                    <summary className="inline-flex cursor-pointer items-center gap-2 text-sm hover:underline">
                       <span className="text-muted">No email yet</span>
                       <span className="font-semibold text-accent">Add email</span>
                     </summary>

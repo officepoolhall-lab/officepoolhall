@@ -157,6 +157,7 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestPa
             players={[...l.players.values()].filter((p) => p.league === "nba").map((p) => ({ ...p, stat: playerStat(l.stats, p, SINGLE_STAT_KEY[picksmasSettings(ctx.pool.settings).single_stat]) }))}
             initial={l.lineups.find((x) => x.userId === me && x.contest === "nba_single")?.players ?? []}
             statLabel={SINGLE_STAT_LABEL[picksmasSettings(ctx.pool.settings).single_stat]}
+            statKey={SINGLE_STAT_KEY[picksmasSettings(ctx.pool.settings).single_stat]}
             timezone={tz}
             readOnly={readOnly}
           />

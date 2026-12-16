@@ -146,7 +146,7 @@ export default async function BracketAdminPage({ params }: PageProps<"/p/[slug]/
             const done = Array.from({ length: gamesIn(round) }, (_, g) => bracket.results[gameKey(round, g)]).filter(Boolean).length;
             return (
               <details key={round} open={round === openRound} className="group rounded-lg border border-line">
-                <summary className="flex cursor-pointer list-none items-baseline gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-baseline gap-2 px-3 py-2 transition hover:text-accent [&::-webkit-details-marker]:hidden">
                   <span className="text-[15px] font-semibold">{name}</span>
                   <span className="text-xs text-muted tabular-nums">{done}/{gamesIn(round)} in</span>
                 </summary>

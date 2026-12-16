@@ -358,7 +358,7 @@ async function MajorsHome({ slug, ctx }: { slug: string; ctx: GolfContext }) {
                     Locks {formatInTimeZone(next.start_at, ctx.displayTz, "EEE, MMM d · h:mm a")} {tzAbbrev(next.start_at, ctx.displayTz)}
                   </p>
                 )}
-                <Link href={`/p/${slug}/golf/picks?event=${next.id}`} className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-surface px-3 py-2 text-sm">
+                <Link href={`/p/${slug}/golf/picks?event=${next.id}`} className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-transparent transition hover:ring-accent">
                   <span>
                     <span className="block text-xs text-muted">{ctx.managing ? `${ctx.managing.ownerName}'s Lineup` : "My Lineup"}</span>
                     <span className="font-semibold">

@@ -169,7 +169,7 @@ function PlayByPlay({ summary }: { summary: GameSummary }) {
           const team = logo(d.teamId);
           return (
             <details key={d.id} open={i === 0} className="group">
-              <summary className="flex cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-2 py-2 transition hover:text-accent [&::-webkit-details-marker]:hidden">
                 <ChevronIcon className="size-4 shrink-0 text-muted transition group-open:rotate-90" />
                 {team && <TeamLogo src={team.logo} abbr={team.abbreviation} className="size-5" />}
                 <span className="font-semibold">{d.result ?? abbr(d.teamId)}</span>

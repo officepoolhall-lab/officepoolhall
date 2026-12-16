@@ -260,3 +260,11 @@ label:has(> input[type="radio"]:not(:disabled)) {
 .row-link:focus-visible .row-name {
   color: var(--accent);
 }
+/* Anything that turns its text the accent colour on hover (hover:text-accent, and a group's
+   group-hover:text-accent) takes its name along even when the name is pinned to the ink
+   colour (text-ink): the name is what shows it can be clicked. Muted and faint parts (records,
+   times) keep their colour. */
+.hover\:text-accent:hover .text-ink,
+.group:hover .group-hover\:text-accent .text-ink {
+  color: var(--accent);
+}

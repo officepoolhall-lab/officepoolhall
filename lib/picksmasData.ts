@@ -169,7 +169,9 @@ export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ gam
     // again whenever a contest still has no players (its league's rosters loaded later).
     const { data: dkHave } = await db.from("picksmas_dk").select("contest").eq("pool_id", pool.id);
     const dkContests = new Set(((dkHave ?? []) as Row[]).map((r) => r.contest as string));
-    const missing = DK_CONTESTS.some((c) => !dkContests.has(c));
+    // NBA players without their per-game averages yet (Single Stat sorts by them) count as missing too.
+    const { count: noAverages } = await db.from("picksmas_players").select("espn_id", { count: "exact", head: true }).eq("pool_id", pool.id).eq("league", "nba").is("averages", null);
+    const missing = DK_CONTESTS.some((c) => !dkContests.has(c)) || Boolean(noAverages);
     let dk: DkBuild | undefined;
     if (force || !dkContests.size || (missing && (nflMissing || Date.now() - (lastDkTry.get(pool.id) ?? 0) > 30 * 60_000))) {
       lastDkTry.set(pool.id, Date.now());
@@ -420,7 +422,7 @@ export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promis
   await freshenStats(ctx.pool.id);
   const db = admin();
   const [{ data: playerRows }, { data: lineupRows }, { data: statRows }, { data: dkRows }] = await Promise.all([
-    db.from("picksmas_players").select("league, espn_id, name, position, team_id, game_id, headshot, status, fppg").eq("pool_id", ctx.pool.id),
+    db.from("picksmas_players").select("league, espn_id, name, position, team_id, game_id, headshot, status, fppg, averages").eq("pool_id", ctx.pool.id),
     db.from("picksmas_lineups").select("user_id, contest, players, captain").eq("pool_id", ctx.pool.id),
     db.from("picksmas_stats").select("game_id, espn_id, stats").in("game_id", games.map((g) => g.id)),
     db.from("picksmas_dk").select("contest, player_key, salary, tier, positions, source").eq("pool_id", ctx.pool.id),
@@ -433,7 +435,7 @@ export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promis
   const players = new Map<string, PmPlayer>();
   for (const r of (playerRows ?? []) as Row[]) {
     const key = `${r.league}:${r.espn_id}`;
-    players.set(key, { key, league: r.league, espnId: r.espn_id, name: r.name, position: r.position, teamId: r.team_id, teamAbbr: abbr.get(r.team_id) ?? "", gameId: r.game_id, headshot: r.headshot, status: r.status, fppg: r.fppg === null || r.fppg === undefined ? null : Number(r.fppg) });
+    players.set(key, { key, league: r.league, espnId: r.espn_id, name: r.name, position: r.position, teamId: r.team_id, teamAbbr: abbr.get(r.team_id) ?? "", gameId: r.game_id, headshot: r.headshot, status: r.status, fppg: r.fppg === null || r.fppg === undefined ? null : Number(r.fppg), averages: r.averages ?? null });
   }
   // Every lineup shows once the pool locks (its first game starts).
   const now = Date.now();
@@ -505,7 +507,8 @@ async function core(url: string): Promise<Row | null> {
 }
 
 /** A player's (or defense's) season average of DraftKings points, or null when ESPN has none. */
-async function seasonAverage(league: PicksmasLeague, season: number, espnId: string): Promise<number | null> {
+type SeasonAvg = { fppg: number; averages: Record<string, number> | null } | null;
+async function seasonAverage(league: PicksmasLeague, season: number, espnId: string): Promise<SeasonAvg> {
   if (espnId.startsWith("dst-")) {
     const body = await core(`${CORE.nfl}/seasons/${season}/types/2/teams/${espnId.slice(4)}/statistics`);
     if (!body) return null;
@@ -513,7 +516,7 @@ async function seasonAverage(league: PicksmasLeague, season: number, espnId: str
     const gp = v("gamesPlayed", "teamGamesPlayed") || 0;
     const fp = v("sacks") * 1 + v("interceptions") * 2 + v("fumblesRecovered") * 2 + v("defensiveTouchdowns") * 6 + v("safeties") * 2;
     // Points allowed aren't in the season totals: about 1 point a game is DraftKings' usual.
-    return gp ? Math.round((fp / gp + 1) * 100) / 100 : null;
+    return gp ? { fppg: Math.round((fp / gp + 1) * 100) / 100, averages: null } : null;
   }
   const body = await core(`${CORE[league]}/seasons/${season}/types/2/athletes/${encodeURIComponent(espnId)}/statistics`);
   if (!body) return null;
@@ -521,6 +524,9 @@ async function seasonAverage(league: PicksmasLeague, season: number, espnId: str
   const gp = v("gamesPlayed");
   if (!gp) return null;
   let fp: number;
+  // NBA: the per-game points and rebounds too (Single Stat sorts by the contest's stat).
+  const per = (n: number) => Math.round((n / gp) * 10) / 10;
+  const averages = league === "nba" ? { PTS: per(v("points")), REB: per(v("rebounds", "totalRebounds")) } : null;
   if (league === "nba") {
     fp =
       v("points") +
@@ -547,7 +553,7 @@ async function seasonAverage(league: PicksmasLeague, season: number, espnId: str
     // Only the passing interceptions count against a quarterback.
     if (!v("passingAttempts")) fp -= v("interceptions") * sc.pass_int;
   }
-  return Math.round((fp / gp) * 100) / 100;
+  return { fppg: Math.round((fp / gp) * 100) / 100, averages };
 }
 
 /**
@@ -559,21 +565,23 @@ export async function buildDkEstimates(pool: PoolLike, force = false): Promise<D
   const db = admin();
   const date = picksmasSettings(pool.settings).date;
   const [{ data: playerRows }, { data: gameRows }, { data: kept }] = await Promise.all([
-    db.from("picksmas_players").select("league, espn_id, position, team_id, game_id, status, fppg").eq("pool_id", pool.id),
+    db.from("picksmas_players").select("league, espn_id, position, team_id, game_id, status, fppg, averages").eq("pool_id", pool.id),
     db.from("picksmas_games").select("game:games!inner ( id, home:teams!games_home_team_id_fkey ( id, abbreviation ), away:teams!games_away_team_id_fkey ( id, abbreviation ) )").eq("pool_id", pool.id),
     db.from("picksmas_dk").select("contest").eq("pool_id", pool.id).eq("source", "dk"),
   ]);
   const players = (playerRows ?? []) as Row[];
   // Season averages, a few requests at a time.
-  const need = players.filter((p) => force || p.fppg === null);
+  const need = players.filter((p) => force || p.fppg === null || (p.league === "nba" && !p.averages));
   const queue = [...need];
   await Promise.all(
     Array.from({ length: 16 }, async () => {
       while (queue.length) {
         const p = queue.shift()!;
         const avg = await seasonAverage(p.league, seasonOf(p.league, date), String(p.espn_id));
-        p.fppg = avg;
-        if (avg !== null) await db.from("picksmas_players").update({ fppg: avg }).eq("pool_id", pool.id).eq("league", p.league).eq("espn_id", p.espn_id);
+        if (avg === null) continue;
+        p.fppg = avg.fppg;
+        p.averages = avg.averages;
+        await db.from("picksmas_players").update({ fppg: avg.fppg, averages: avg.averages }).eq("pool_id", pool.id).eq("league", p.league).eq("espn_id", p.espn_id);
       }
     }),
   );

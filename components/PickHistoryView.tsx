@@ -160,7 +160,7 @@ export async function PickHistoryView({
         );
         return (
           <details key={w.slateId} open={w.slateId === openWeek} className="group">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 transition hover:text-accent [&::-webkit-details-marker]:hidden">
               <ChevronIcon className="size-4 shrink-0 text-muted transition group-open:rotate-90" />
               {summary}
             </summary>

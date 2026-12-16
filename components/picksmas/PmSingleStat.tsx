@@ -23,6 +23,7 @@ export function PmSingleStat({
   players,
   initial,
   statLabel,
+  statKey,
   timezone,
   readOnly,
 }: {
@@ -31,6 +32,8 @@ export function PmSingleStat({
   players: P[];
   initial: string[];
   statLabel: string;
+  /** The contest's stat ("PTS", "REB"): players sort by their season average of it. */
+  statKey: string;
   timezone: string;
   readOnly: boolean;
 }) {
@@ -74,7 +77,9 @@ export function PmSingleStat({
 
   const list = players
     .filter((p) => (game === "all" || p.gameId === game) && (!q || p.name.toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => Date.parse(gameOf.get(a.gameId)?.startAt ?? "") - Date.parse(gameOf.get(b.gameId)?.startAt ?? "") || a.teamAbbr.localeCompare(b.teamAbbr) || a.name.localeCompare(b.name));
+    // Highest season average of the contest's stat first.
+    .sort((a, b) => (b.averages?.[statKey] ?? -1) - (a.averages?.[statKey] ?? -1) || a.name.localeCompare(b.name));
+  const perGameLabel = statKey === "REB" ? "RPG" : statKey === "PTS" ? "PPG" : `${statKey}/G`;
   const total = lineup.reduce((n: number, k: string) => n + (byKey.get(k)?.stat ?? 0), 0);
 
   return (
@@ -93,13 +98,13 @@ export function PmSingleStat({
             const p = byKey.get(lineup[i] ?? "");
             const g = p && gameOf.get(p.gameId);
             return (
-              <li key={i} className={`flex min-h-14 items-center gap-2.5 rounded-[10px] px-3 py-2 ${p ? "bg-[var(--pick-soft)] ring-1 ring-[var(--pick-ring)]" : "border border-dashed border-line"}`}>
+              <li key={i} className={`flex min-h-14 items-center gap-2.5 rounded-[10px] px-3 py-2 ${p ? "border border-line" : "border border-dashed border-line"}`}>
                 {p ? (
                   <>
                     <button type="button" onClick={() => setCard(p.key)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left transition hover:text-accent">
                     <PlayerFace p={p} />
                     <span className="min-w-0 flex-1">
-                      <FitText min={10} className="block text-[15px] leading-tight font-semibold text-ink">{p.name}</FitText>
+                      <FitText min={10} className="block text-[15px] leading-tight font-semibold">{p.name}</FitText>
                       <FitText min={9} className="block text-xs text-muted">
                         {p.teamAbbr}{p.position ? ` · ${p.position}` : ""}{g ? ` · ${g.status === "final" ? "Final" : g.status === "in_progress" ? "Live" : timeOnly(g.startAt, timezone)}` : ""}
                       </FitText>
@@ -151,17 +156,22 @@ export function PmSingleStat({
                 const inj = injuryShort(p.status);
                 const g = gameOf.get(p.gameId);
                 return (
-                  <li key={p.key} className={`flex items-center gap-2.5 px-1 py-1.5 ${on ? "bg-[var(--pick-soft)]" : ""} ${lock ? "opacity-60" : ""}`}>
-                    <button type="button" onClick={() => setCard(p.key)} aria-label={`${p.name}: stats`} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded text-left transition hover:text-accent">
+                  <li key={p.key} className={`flex items-center gap-2.5 px-1 py-1.5 ${lock ? "opacity-60" : ""}`}>
+                    <button type="button" onClick={() => setCard(p.key)} aria-label={`${p.name}: stats`} className="row-link flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left">
                       <PlayerFace p={p} />
                       <span className="min-w-0 flex-1">
-                        <FitText min={10} className={`block text-sm leading-tight font-semibold text-ink`}>{p.name}</FitText>
+                        <FitText min={10} className={`row-name block text-sm leading-tight font-semibold text-ink transition`}>{p.name}</FitText>
                         <FitText min={9} className="block text-xs text-muted">
                           {p.teamAbbr}{p.position ? ` · ${p.position}` : ""}{g ? ` · ${g.away.abbr} @ ${g.home.abbr} ${g.status === "scheduled" ? timeOnly(g.startAt, timezone) : g.status === "final" ? "Final" : "Live"}` : ""}
                         </FitText>
                       </span>
                       {inj && <span className="shrink-0 rounded bg-loss/15 px-1.5 py-px text-[10px] font-bold text-loss">{inj}</span>}
                     </button>
+                    {/* His season average of the contest's stat (what the list sorts by). */}
+                    <span className="w-16 shrink-0 text-right tabular-nums">
+                      <span className="text-sm font-semibold">{p.averages?.[statKey] !== undefined ? p.averages[statKey]!.toFixed(1) : "–"}</span>
+                      <span className="ml-1 text-[10px] text-muted">{perGameLabel}</span>
+                    </span>
                     {lock ? (
                       <LockIcon className="size-3.5 shrink-0 text-muted" />
                     ) : (

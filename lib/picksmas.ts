@@ -163,6 +163,8 @@ export type PmPlayer = {
   status: string | null;
   /** Season average of DraftKings points (for the estimates), when ESPN has one. */
   fppg?: number | null;
+  /** Season per-game averages of the stats a contest counts (NBA: PTS, REB). */
+  averages?: Record<string, number> | null;
 };
 export type PmLineup = { userId: string; contest: string; players: string[]; captain: string | null };
 /** ESPN box-score lines by game, then player ESPN id: {"PTS": 31, "REB": 9, ...}. */
