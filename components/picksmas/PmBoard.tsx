@@ -69,7 +69,7 @@ export function PmGameCard({
           ) : final ? (
             <span>Final</span>
           ) : live ? (
-            <LiveDot>Live</LiveDot>
+            <LiveDot>{g.detail || "Live"}</LiveDot>
           ) : (
             <span className="tabular-nums">{timeOnly(g.startAt, timezone)}</span>
           )}

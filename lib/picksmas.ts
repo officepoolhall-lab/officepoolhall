@@ -42,6 +42,8 @@ export type PmGame = {
   startAt: string;
   /** When the whole pool locks: the first game's start (every pick and lineup locks then). */
   lockAt: string;
+  /** ESPN's short status once under way: "Q3 4:32", "Halftime", "Final/OT". */
+  detail?: string | null;
   status: "scheduled" | "in_progress" | "final" | "postponed" | "cancelled";
   home: { id: string; name: string; short: string; abbr: string; logo: string | null; score: number | null };
   away: { id: string; name: string; short: string; abbr: string; logo: string | null; score: number | null };

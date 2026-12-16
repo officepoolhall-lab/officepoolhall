@@ -35,7 +35,7 @@ function mapStatus(type: { name?: string; state?: string; completed?: boolean })
   return "scheduled";
 }
 
-type EspnDay = { teams: Row[]; games: Row[]; lines: Map<string, { homeSpread: number | null; total: number | null }> };
+type EspnDay = { teams: Row[]; games: Row[]; lines: Map<string, { homeSpread: number | null; total: number | null }>; details: Map<string, string> };
 
 /** One league's games on the day, in ingest_espn's shape, plus ESPN's spread and total for each. */
 async function fetchDay(league: PicksmasLeague, date: string, season: number): Promise<EspnDay> {
@@ -49,6 +49,7 @@ async function fetchDay(league: PicksmasLeague, date: string, season: number): P
   const teams = new Map<string, Row>();
   const games: Row[] = [];
   const lines = new Map<string, { homeSpread: number | null; total: number | null }>();
+  const details = new Map<string, string>();
   for (const e of (data.events ?? []) as Row[]) {
     const c = e.competitions?.[0];
     const home = c?.competitors?.find((x: Row) => x.homeAway === "home");
@@ -66,6 +67,8 @@ async function fetchDay(league: PicksmasLeague, date: string, season: number): P
       });
     }
     const status = mapStatus(c.status?.type ?? e.status?.type ?? {});
+    const detail = c.status?.type?.shortDetail ?? e.status?.type?.shortDetail;
+    if (typeof detail === "string" && detail) details.set(String(e.id), detail);
     const started = status === "in_progress" || status === "final";
     const national = (c.broadcasts ?? []).find((b: Row) => b.market === "national") ?? c.broadcasts?.[0];
     games.push({
@@ -93,7 +96,7 @@ async function fetchDay(league: PicksmasLeague, date: string, season: number): P
       });
     }
   }
-  return { teams: [...teams.values()], games, lines };
+  return { teams: [...teams.values()], games, lines, details };
 }
 
 type PoolLike = { id: string; season: number; settings: unknown };
@@ -109,7 +112,9 @@ export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ gam
   try {
     const days = await Promise.all(PICKSMAS_LEAGUES.map((l) => fetchDay(l, s.date, pool.season).then((d) => [l, d] as const)));
     const lines = new Map<string, { homeSpread: number | null; total: number | null }>();
+    const details = new Map<string, string>();
     for (const [league, day] of days) {
+      for (const [k, v] of day.details) details.set(k, v);
       if (!day.games.length) continue;
       const { error } = await db.rpc("ingest_espn", { p_sport: league, p_teams: day.teams, p_games: day.games });
       if (error) return { games: 0, error: error.message };
@@ -129,6 +134,9 @@ export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ gam
       const open = Date.parse(g.start_at) > now && g.status === "scheduled";
       if (!have.has(g.id)) {
         await db.from("picksmas_games").insert({ pool_id: pool.id, game_id: g.id, sort: i, home_spread: line?.homeSpread ?? null, total: line?.total ?? null });
+      } else if (g.status !== "scheduled" && details.has(String(g.espn_id))) {
+        // Under way or over: ESPN's clock ("Q3 4:32", "Final/OT") for the scoreboard.
+        await db.from("picksmas_games").update({ detail: details.get(String(g.espn_id)) }).eq("pool_id", pool.id).eq("game_id", g.id);
       } else if (open && have.get(g.id) === "espn" && line) {
         // Keep ESPN's latest line until the game starts; a missing number leaves the last one.
         const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -202,7 +210,7 @@ export async function getPicksmas(ctx: PoolBase): Promise<PicksmasData> {
     db
       .from("picksmas_games")
       .select(
-        "sort, home_spread, total, line_source, game:games!inner ( id, sport, start_at, status, home_score, away_score, tv_network, home:teams!games_home_team_id_fkey ( id, name, short_name, abbreviation, logo_url ), away:teams!games_away_team_id_fkey ( id, name, short_name, abbreviation, logo_url ) )",
+        "sort, home_spread, total, line_source, detail, game:games!inner ( id, sport, start_at, status, home_score, away_score, tv_network, home:teams!games_home_team_id_fkey ( id, name, short_name, abbreviation, logo_url ), away:teams!games_away_team_id_fkey ( id, name, short_name, abbreviation, logo_url ) )",
       )
       .eq("pool_id", ctx.pool.id)
       .order("sort"),
@@ -224,6 +232,7 @@ export async function getPicksmas(ctx: PoolBase): Promise<PicksmasData> {
     total: r.total === null ? null : Number(r.total),
     lineSource: r.line_source,
     tv: r.game.tv_network ?? null,
+    detail: r.detail ?? null,
   }));
   games.sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
   // The whole pool locks at its first game (a postponed or cancelled game doesn't count).
