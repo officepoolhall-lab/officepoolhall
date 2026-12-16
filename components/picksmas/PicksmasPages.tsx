@@ -252,8 +252,8 @@ function Place({ place, final }: { place: number; final: boolean }) {
 function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOverallRow[]; me: string; final: boolean; limit?: number; compact?: boolean }) {
   // Compact (Home): tighter rows and the short group names at every width.
   const grid = compact
-    ? "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(5,2.4rem)_2.9rem] items-center gap-1.5 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(5,2.75rem)_3rem] xl:grid-cols-[1.25rem_minmax(0,1fr)_repeat(5,2.1rem)_2.5rem] xl:gap-1"
-    : "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(5,2.4rem)_2.9rem] items-center gap-1.5 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(5,3.6rem)_3.75rem] sm:gap-2";
+    ? "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(6,2.75rem)] xl:grid-cols-[1.25rem_minmax(0,1fr)_repeat(6,2.4rem)]"
+    : "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(6,3.75rem)] sm:gap-2";
   const rowPad = compact ? "py-1.5 xl:py-1 xl:text-[13px]" : "py-2";
   const shown = limit ? rows.slice(0, limit) : rows;
   const mine = limit ? rows.find((r) => r.userId === me && rows.indexOf(r) >= limit) : undefined;
