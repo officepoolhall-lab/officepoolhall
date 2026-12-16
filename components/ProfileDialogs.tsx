@@ -143,7 +143,10 @@ export function PlayerDialog({
       ) : (
         p.tables.map((t) => (
           <div key={t.name} className="mt-4">
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{t.name}</h3>
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
+              {t.name}
+              {t.recent && <span className="font-normal normal-case"> · last {t.recent.count} of {t.recent.of} games</span>}
+            </h3>
             {/* Wide stat lines scroll inside the pop-up; the game column stays put. */}
             <div className="overflow-x-auto">
               {/* One line per game: nothing wraps; the table is as wide as its columns need. */}
@@ -175,17 +178,27 @@ export function PlayerDialog({
                       {t.fpts && <td className="border-b border-line py-1.5 pl-3 pr-0.5 text-right font-semibold">{fp(t.fpts.games[gi] ?? 0)}</td>}
                     </tr>
                   ))}
-                  {/* Season lines at the bottom, under the games: per-game averages, then the totals. */}
+                  {/* Season lines at the bottom, under the games: basketball's last-10 and season
+                      averages; otherwise per-game averages, then the totals. */}
+                  {t.recent?.averages && (
+                    <tr className="font-semibold">
+                      <td className="sticky left-0 border-b border-line bg-bg py-1.5 pr-3">Last {t.recent.count} avg</td>
+                      {t.recent.averages.map((v, i) => (
+                        <td key={i} className="border-b border-line px-1.5 py-1.5 text-right">{v}</td>
+                      ))}
+                      {t.fpts && <td className="border-b border-line py-1.5 pl-3 pr-0.5 text-right">{fp(t.fpts.recentAvg ?? t.fpts.avg)}</td>}
+                    </tr>
+                  )}
                   {t.averages && (
                     <tr className="font-semibold">
-                      <td className="sticky left-0 border-b border-line bg-bg py-1.5 pr-3">Per game</td>
+                      <td className="sticky left-0 border-b border-line bg-bg py-1.5 pr-3">{t.recent ? "Season avg" : "Per game"}</td>
                       {t.averages.map((v, i) => (
                         <td key={i} className="border-b border-line px-1.5 py-1.5 text-right">{v}</td>
                       ))}
                       {t.fpts && <td className="border-b border-line py-1.5 pl-3 pr-0.5 text-right">{fp(t.fpts.avg)}</td>}
                     </tr>
                   )}
-                  {t.totals && (
+                  {t.totals && !t.recent && (
                     <tr className={t.averages ? "text-muted" : "font-semibold"}>
                       <td className="sticky left-0 border-b border-line bg-bg py-1.5 pr-3">{t.averages ? "Totals" : "Season"}</td>
                       {t.totals.map((v, i) => (

@@ -66,7 +66,7 @@ export function SeasonStandings({
             <span className="flex w-6 shrink-0 justify-end text-sm tabular-nums text-muted">{medals ? <Medal place={r.rank} className="size-6" /> : r.rank}</span>
             <span className="min-w-0 flex-1 truncate font-medium">
               {playerHref ? (
-                <Link href={playerHref(r.userId)} className={`transition hover:underline ${mine ? "text-accent" : ""}`}>{r.name}</Link>
+                <Link href={playerHref(r.userId)} className={`transition hover:text-accent ${mine ? "text-accent" : ""}`}>{r.name}</Link>
               ) : (
                 <span className={mine ? "text-accent" : ""}>{r.name}</span>
               )}

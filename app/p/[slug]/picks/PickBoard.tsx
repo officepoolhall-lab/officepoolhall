@@ -664,7 +664,7 @@ export function GameRow({
             className={`ml-auto shrink-0 font-semibold text-accent ${
               editable
                 ? "relative z-10 rounded px-1 hover:text-accent"
-                : "after:absolute after:inset-0 after:z-10 after:rounded-lg after:transition after:content-[''] hover:after:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]"
+                : "after:absolute after:inset-0 after:z-10 after:rounded-lg after:transition after:content-[''] hover:after:ring-1 hover:after:ring-accent"
             }`}
           >
             Box Score ›

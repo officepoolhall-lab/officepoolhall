@@ -46,7 +46,9 @@ export type PlayerTable = {
   totals: string[] | null;
   averages: string[] | null;
   /** Fantasy contests (Picksmas): each game's fantasy points, in the games' order, and the season's average and total. */
-  fpts?: { games: number[]; avg: number; total: number };
+  fpts?: { games: number[]; avg: number; total: number; recentAvg?: number };
+  /** Basketball: only the latest games are listed (of `of` this season), with their per-game averages. */
+  recent?: { count: number; of: number; averages: string[] | null };
 };
 export type PlayerProfile = {
   name: string;
@@ -131,13 +133,27 @@ export async function getPlayerProfile(sport: GameSport, athleteId: string, opts
       const total = Math.round(per.reduce((a, b) => a + b, 0) * 100) / 100;
       fpts = { games: per, total, avg: Math.round((total / per.length) * 100) / 100 };
     }
+    // Basketball plays so many games that the log shows the last 10, with a Last 10 average
+    // beside the season's.
+    const LAST = 10;
+    let shown = games;
+    let recent: PlayerTable["recent"];
+    if (isBasketball(sport) && games.length > LAST) {
+      shown = games.slice(-LAST);
+      recent = { count: LAST, of: games.length, averages: reorder(perGame(labels, shown.map((g) => g.stats), null), order) };
+      if (fpts) {
+        const last = fpts.games.slice(-LAST);
+        fpts = { ...fpts, games: last, recentAvg: Math.round((last.reduce((a, b) => a + b, 0) / last.length) * 100) / 100 };
+      }
+    }
     tables.push({
       name: str(seasonType?.displayName) ?? "This season",
       labels: reorder(labels, order)!,
-      games: games.map((g) => ({ ...g, stats: reorder(g.stats, order)! })),
+      games: shown.map((g) => ({ ...g, stats: reorder(g.stats, order)! })),
       totals: reorder(totals, order),
       averages: reorder(averages, order),
       ...(fpts ? { fpts } : {}),
+      ...(recent ? { recent } : {}),
     });
   }
 

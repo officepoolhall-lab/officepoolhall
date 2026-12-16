@@ -179,7 +179,7 @@ function Row({
       {/* The name on one line, never cut off: it steps down to fit a narrow column. */}
       <FitText min={11} className="flex-1 font-medium">
         {playerHref ? (
-          <Link href={playerHref(r.userId)} className={`transition hover:underline ${mine ? "text-accent" : ""}`}>{r.name}</Link>
+          <Link href={playerHref(r.userId)} className={`transition hover:text-accent ${mine ? "text-accent" : ""}`}>{r.name}</Link>
         ) : (
           <span className={mine ? "text-accent" : ""}>{r.name}</span>
         )}
