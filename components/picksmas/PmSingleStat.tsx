@@ -84,7 +84,7 @@ export function PmSingleStat({
 
   return (
     <>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
+      <div className="grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
       {/* Your lineup: three slots. */}
       <section className="min-w-0 lg:sticky lg:top-4 lg:self-start">
         <div className="mb-2 flex items-baseline justify-between gap-3">

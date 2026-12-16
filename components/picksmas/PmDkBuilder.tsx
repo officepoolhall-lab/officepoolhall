@@ -421,7 +421,8 @@ export function PmDkBuilder({
 
   return (
     <>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:gap-8 2xl:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]">
+      {/* Wide screens: no wider than DraftKings' own builder (72rem), so the columns sit close together. */}
+      <div className="grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:gap-8">
         {/* The lineup on the left (first on phones), the games and players on the right. */}
         {lineupPanel}
         {readOnly ? null : playerPanel}
