@@ -7,6 +7,7 @@ import { timeOnly } from "@/lib/format";
 import type { PmGame, PmPlayer } from "@/lib/picksmas";
 import { savePicksmasLineup } from "@/app/p/[slug]/picksmas/actions";
 import { PlayerDialog } from "@/components/ProfileDialogs";
+import { PmSearch } from "./PmSearch";
 
 // NBA Single Stat on My Picks: your 3 players across the top, the player list below (filter by
 // game, search by name). A tap adds or drops a player and saves at once; a player locks at his
@@ -138,19 +139,12 @@ export function PmSingleStat({
                 ))}
               </div>
             </div>
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search players"
-              aria-label="Search players"
-              className="h-8 w-full rounded-lg border border-line bg-bg px-3 text-sm outline-none focus:border-accent sm:ml-auto sm:w-56"
-            />
+            <PmSearch value={q} onChange={setQ} className="w-full sm:ml-auto sm:w-56" />
           </div>
           {!players.length ? (
             <p className="py-10 text-center text-sm text-muted">The player list loads from ESPN with the games. Check back soon.</p>
           ) : (
-            <ul className="divide-y divide-line border-y border-line xl:grid xl:grid-cols-2 xl:gap-x-6 xl:divide-y-0 xl:[&>li]:border-b xl:[&>li]:border-line">
+            <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto overscroll-contain border-y border-line lg:max-h-[calc(100dvh-15rem)] xl:grid xl:grid-cols-2 xl:gap-x-6 xl:divide-y-0 xl:[&>li]:border-b xl:[&>li]:border-line">
               {list.map((p) => {
                 const on = lineup.includes(p.key);
                 const lock = locked(p);

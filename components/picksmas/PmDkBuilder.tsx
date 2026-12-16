@@ -8,6 +8,7 @@ import type { PmGame, PmPlayer } from "@/lib/picksmas";
 import { dkLineupError, salaryUsed, slotFor, type DkMeta, type DkPlayer } from "@/lib/picksmasDk";
 import { savePicksmasDkLineup } from "@/app/p/[slug]/picksmas/actions";
 import { PmPlayerCard } from "./PmPlayerCard";
+import { PmSearch } from "./PmSearch";
 import { PlayerDialog } from "@/components/ProfileDialogs";
 
 // One DraftKings-style lineup on My Picks (All Day, Tiers or Showdown). Laid out the way
@@ -276,14 +277,7 @@ export function PmDkBuilder({
             </button>
           ))}
         </div>
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search players"
-          aria-label="Search players"
-          className="h-8 w-full rounded-lg border border-line bg-bg px-3 text-sm outline-none focus:border-accent sm:ml-auto sm:w-56"
-        />
+        <PmSearch value={q} onChange={setQ} className="w-full sm:ml-auto sm:w-56" />
       </div>
       {!players.length ? (
         <p className="py-10 text-center text-sm text-muted">The player list loads from ESPN with the games. Check back soon.</p>
@@ -297,7 +291,8 @@ export function PmDkBuilder({
             {meta.cap ? head("salary", "Salary", "justify-self-end") : <span className="justify-self-end">Pos</span>}
             <span />
           </div>
-          <ul className="divide-y divide-line border-b border-line">
+          {/* The players scroll on their own, so the page stays put beside the lineup. */}
+          <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto overscroll-contain border-b border-line lg:max-h-[calc(100dvh-15rem)]">
             {sorted.map((p) => {
               return (
                 <li key={p.key} className={`${cols} px-1 py-1.5 text-sm ${locked(p) ? "opacity-60" : ""}`}>
