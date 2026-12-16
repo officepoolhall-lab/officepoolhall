@@ -178,11 +178,11 @@ textarea {
   color: #1e7b34;
   -webkit-text-fill-color: #1e7b34;
   /* The outline sits behind the fill (paint-order), so the letters keep their full weight. */
-  -webkit-text-stroke: 3px #c62828;
+  -webkit-text-stroke: 1.5px #c62828;
   paint-order: stroke fill;
 }
 .xmas-wrap-sm {
-  -webkit-text-stroke-width: 1px;
+  -webkit-text-stroke-width: 0.75px;
 }
 /* Candy-cane stripes, for Picksmas' day headings. */
 .xmas-cane {
