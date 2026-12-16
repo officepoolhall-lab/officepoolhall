@@ -11,8 +11,8 @@ import { PmPlayerCard } from "./PmPlayerCard";
 
 // One DraftKings-style lineup on My Picks (All Day, Tiers or Showdown). Laid out the way
 // DraftKings' builder is, in the site's own style: the games across the top (tap one to show only
-// its players), then the players on the left (position chips; POS, PLAYER, OPP, FPPG, SALARY,
-// each column sortable; + to add) and the lineup on the right (each roster spot; salary left and
+// its players) over the players on the right (position chips; POS, PLAYER, OPP, FPPG, SALARY,
+// each column sortable; + to add), and the lineup on the left (each roster spot; salary left and
 // per open spot). A + fills the first open spot he fits; with Auto advance on, the position chips
 // then jump to the next open spot. Every change saves at once, and the database checks the cap,
 // the spots and the locks again. In a Showdown a player goes in as Captain (1.5x salary and
@@ -265,8 +265,8 @@ export function PmDkBuilder({
 
   const playerPanel = (
     <section className="min-w-0">
-      {/* Phones and tablets: the game tiles sit here, over the players they filter. */}
-      <div className="lg:hidden">{gameTiles}</div>
+      {/* The game tiles, over the players they filter. */}
+      {gameTiles}
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Positions" className="flex flex-wrap gap-1">
           {[...tabs, "ALL"].map((t) => (
@@ -420,11 +420,10 @@ export function PmDkBuilder({
 
   return (
     <>
-      <div className="hidden lg:block">{gameTiles}</div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-8 2xl:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
-        {/* Phones and tablets: the lineup first; laptops: players left, lineup right. */}
-        <div className="lg:order-2">{lineupPanel}</div>
-        <div className="lg:order-1">{readOnly ? null : playerPanel}</div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:gap-8 2xl:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]">
+        {/* The lineup on the left (first on phones), the games and players on the right. */}
+        {lineupPanel}
+        {readOnly ? null : playerPanel}
       </div>
       {cardPlayer && (
         <PmPlayerCard
