@@ -264,10 +264,10 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
       {PM_GROUPS.map((g) => {
         const v = groupPoints(r as unknown as { byContest: Partial<Record<string, { points: number }>> }, g.contests);
         return (
-          <span key={g.id} className={`text-right text-xs tabular-nums sm:text-sm ${v === null ? "text-faint" : "text-muted"}`}>{v === null ? "–" : fmt(v)}</span>
+          <span key={g.id} className={`text-center text-xs tabular-nums sm:text-sm ${v === null ? "text-faint" : "text-muted"}`}>{v === null ? "–" : fmt(v)}</span>
         );
       })}
-      <span className="text-right font-bold tabular-nums">{fmt(r.total)}</span>
+      <span className="text-center font-bold tabular-nums">{fmt(r.total)}</span>
     </div>
   );
   return (
@@ -277,12 +277,12 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
         <span>#</span>
         <span>Entry</span>
         {PM_GROUPS.map((g) => (
-          <span key={g.id} className="min-w-0 text-right">
-            <span className={compact ? "" : "sm:hidden"}>{g.short}</span>
-            {!compact && <FitText min={8} className="hidden text-right sm:block">{g.label}</FitText>}
+          <span key={g.id} className="min-w-0 text-center">
+            <FitText min={7} className={`block text-center ${compact ? "" : "sm:hidden"}`}>{g.short}</FitText>
+            {!compact && <FitText min={8} className="hidden text-center sm:block">{g.label}</FitText>}
           </span>
         ))}
-        <span className="text-right">Total</span>
+        <span className="text-center">Total</span>
       </div>
       {shown.map(line)}
       {mine && (
