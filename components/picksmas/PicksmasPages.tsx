@@ -49,6 +49,11 @@ import { PmScoreboard } from "./PmScoreboard";
 
 const tzOf = (ctx: PoolBase) => ((ctx.pool.settings as { timezone?: string } | null)?.timezone ?? "America/Chicago");
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+/** "Brooks Cross" → "Brooks C." in the standings, so names fit; one-word names stay whole. */
+const shortName = (name: string) => {
+  const parts = name.trim().split(/\s+/);
+  return parts.length < 2 ? name.trim() : `${parts[0]} ${parts[parts.length - 1]![0]!.toUpperCase()}.`;
+};
 const live = (g: PmGame) => g.status === "in_progress";
 const allDecided = (games: PmGame[]) => games.length > 0 && games.every((g) => g.status === "final" || g.status === "postponed" || g.status === "cancelled");
 /** Picksmas is one day, so the pages say "Christmas Day", never a date. */
@@ -260,7 +265,7 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
   const line = (r: PmOverallRow) => (
     <div key={r.userId} className={`${grid} border-b border-line px-1 ${rowPad} text-sm sm:px-2 ${r.userId === me ? mineBg : ""}`}>
       <Place place={r.place} final={final} />
-      <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
+      <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{shortName(r.name)}</FitText>
       {PM_GROUPS.map((g) => {
         const v = groupPoints(r as unknown as { byContest: Partial<Record<string, { points: number }>> }, g.contests);
         return (
@@ -308,7 +313,7 @@ function ContestTable({ rows, me, final }: { rows: PmContestRow[]; me: string; f
       {rows.map((r) => (
         <div key={r.userId} className={`${grid} border-b border-line px-2 py-2 text-sm ${r.userId === me ? mineBg : ""}`}>
           <Place place={r.place} final={final} />
-          <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
+          <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{shortName(r.name)}</FitText>
           <span className="text-right tabular-nums text-muted">{r.wins}–{r.losses}–{r.pushes}</span>
           <span className="text-right font-bold tabular-nums">{fmt(r.points)}</span>
         </div>
@@ -377,7 +382,7 @@ function SingleStatTable({ rows, l, statKey, me, final }: { rows: PmContestRow[]
           <details key={r.userId} className={`group border-b border-line ${r.userId === me ? mineBg : ""}`}>
             <summary className={`${grid} cursor-pointer list-none px-2 py-2 text-sm hover:bg-surface [&::-webkit-details-marker]:hidden`}>
               <Place place={r.place} final={final} />
-              <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
+              <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{shortName(r.name)}</FitText>
               <span className="text-right font-bold tabular-nums">{fmt(r.points)}</span>
               <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4 justify-self-end text-muted transition-transform group-open:rotate-180">
                 <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
@@ -428,7 +433,7 @@ function DkTable({ contest, rows, l, me, final }: { contest: DkContest; rows: Pm
           <details key={r.userId} className={`group border-b border-line ${r.userId === me ? mineBg : ""}`}>
             <summary className={`${grid} cursor-pointer list-none px-2 py-2 text-sm hover:bg-surface [&::-webkit-details-marker]:hidden`}>
               <Place place={r.place} final={final} />
-              <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{r.name}</FitText>
+              <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>{shortName(r.name)}</FitText>
               <span className="text-right font-bold tabular-nums">{fmt(Math.round(r.points * 100) / 100)}</span>
               <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4 justify-self-end text-muted transition-transform group-open:rotate-180">
                 <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
