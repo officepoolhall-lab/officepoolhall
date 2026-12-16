@@ -193,7 +193,14 @@ async function freshen(pool: PoolLike) {
   const stale = rows.some(
     (r) => r.game.status !== "final" && r.game.status !== "cancelled" && now - Date.parse(r.game.updated_at) > REFRESH_MS && Date.parse(r.game.start_at) - now < 7 * 86_400_000,
   );
-  return stale ? syncPicksmas(pool) : null;
+  if (stale) return syncPicksmas(pool);
+  // More than a week out the games aren't refreshed, but NBA players still missing their
+  // per-game averages (Single Stat lists and sorts by them) are fetched, at most every 30 minutes.
+  if (now - (lastDkTry.get(pool.id) ?? 0) > 30 * 60_000) {
+    const { count } = await db.from("picksmas_players").select("espn_id", { count: "exact", head: true }).eq("pool_id", pool.id).eq("league", "nba").is("averages", null);
+    if (count) return syncPicksmas(pool);
+  }
+  return null;
 }
 
 export type PicksmasData = {
