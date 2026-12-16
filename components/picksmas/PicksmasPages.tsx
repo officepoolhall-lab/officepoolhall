@@ -481,14 +481,14 @@ function PmRules({ d, perPick, settings }: { d: PicksmasData; perPick: number; s
       <h3 className={h}>All Day Contests</h3>
       <p className={p}>Each user will submit a traditional daily fantasy lineup for the full NFL slate and full NBA slate.</p>
 
-      <h3 className={h}>Tiers Contests</h3>
-      <p className={p}>Each user will pick one player from each tier for the NFL slate and the NBA slate.</p>
+      <h3 className={h}>Tiers</h3>
+      <p className={p}>Each user will submit a Tiers daily fantasy lineup for the full NFL slate and full NBA slate.</p>
 
-      <h3 className={h}>Showdown Contests</h3>
-      <p className={p}>Each user will submit a Captain and five more players for Packers–Bears, Rams–Seahawks and 76ers–Lakers. The Captain costs and scores 1.5×.</p>
+      <h3 className={h}>Showdowns</h3>
+      <p className={p}>Each user will submit a Showdown daily fantasy lineup for the three listed games: Packers–Bears, Rams–Seahawks and 76ers–Lakers.</p>
 
       <h3 className={h}>Single Stat</h3>
-      <p className={p}>Each user will pick three NBA players. Their total {stat} is the score.</p>
+      <p className={p}>Each user will submit a Single Stat lineup ({stat === "points" ? "points scored" : stat}) consisting of three players across the full NBA slate.</p>
 
       <h3 className={h}>Contest Points</h3>
       <p className={p}>In each lineup contest, 1st place earns {n || "one point per entry"}{n ? " points" : ""}, down to 1 for last. Ties split them.</p>
