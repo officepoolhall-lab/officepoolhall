@@ -45,7 +45,7 @@ export function Shell({ label, onClose, header, children, size = "normal" }: { l
       className={`m-auto ${WIDTHS[size]} rounded-xl border-2 border-accent bg-bg p-0 text-ink shadow-xl backdrop:bg-black/50`}
       aria-label={label}
     >
-      <div className="max-h-[min(85vh,calc(100dvh-2rem))] overflow-y-auto overscroll-contain p-5">
+      <div className="max-h-[min(85vh,calc(100dvh-2rem))] overflow-y-auto overscroll-contain p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">{header}</div>
           <button type="button" onClick={() => dialog.current?.close()} className="-mr-1.5 -mt-1 grid size-9 shrink-0 place-items-center rounded-full text-xl text-muted hover:text-ink" aria-label="Close">
@@ -113,15 +113,16 @@ export function PlayerDialog({
         <div className="flex items-center gap-3">
           {p?.headshot && (
             // eslint-disable-next-line @next/next/no-img-element -- ESPN's headshot, any size
-            <img src={p.headshot} alt="" className="size-14 shrink-0 rounded-full bg-surface object-cover" />
+            <img src={p.headshot} alt="" className="size-12 shrink-0 sm:size-14 rounded-full bg-surface object-cover" />
           )}
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             {/* The team's logo beside the name. */}
             <div className="flex min-w-0 items-center gap-2">
-              {p?.teamLogo && <TeamLogo src={p.teamLogo} abbr={null} className="size-6" />}
+              {p?.teamLogo && <TeamLogo src={p.teamLogo} abbr={null} className="hidden size-6 sm:block" />}
               {/* The whole name: a long one's text shrinks to fit rather than being cut off. */}
               <h2 className="min-w-0 flex-1 text-lg font-bold">
-                <FitText min={12}>{p?.name ?? name}</FitText>
+                {/* Low floor so the longest names (Giannis Antetokounmpo) still show in full on a phone. */}
+                <FitText min={8}>{p?.name ?? name}</FitText>
               </h2>
             </div>
             {/* Team, position and number on one line that shrinks to fit; the year in school
@@ -134,7 +135,7 @@ export function PlayerDialog({
           </div>
           {/* Fantasy contests: the season's fantasy points a game, up by the name. */}
           {fpts && (
-            <div className="ml-auto flex shrink-0 gap-4 pl-2 text-right">
+            <div className="flex shrink-0 gap-4 pl-1 text-right">
               <div>
                 <div className="text-2xl leading-none font-extrabold tabular-nums">{fp(fpts.avg)}</div>
                 <div className="mt-1 text-[11px] text-muted">FPPG</div>
