@@ -367,3 +367,16 @@ export function parseEspnSpread(details: string | null | undefined, homeAbbr: st
   if (m[1] === awayAbbr.toUpperCase()) return -v;
   return null;
 }
+
+/**
+ * Ownership in one contest: each player's share of the entries' lineups he's in (whole percent).
+ * Only meaningful once the pool locks, when every lineup shows.
+ */
+export function ownership(lineups: PmLineup[], contest: string): Record<string, number> {
+  const list = lineups.filter((l) => l.contest === contest && l.players.some(Boolean));
+  const count: Record<string, number> = {};
+  for (const l of list) for (const k of new Set(l.players.filter(Boolean))) count[k] = (count[k] ?? 0) + 1;
+  const out: Record<string, number> = {};
+  for (const [k, n] of Object.entries(count)) out[k] = Math.round((n / list.length) * 100);
+  return out;
+}

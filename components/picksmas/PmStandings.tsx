@@ -7,6 +7,8 @@ import {
   PM_GROUPS,
   dkPoints,
   groupPoints,
+  ownership,
+  pmLocked,
   pickResult,
   playerStat,
   pushPoints,
@@ -418,6 +420,9 @@ export function LineupStandings({
   const slots = single ? ["1", "2", "3"] : DK[contest].slots;
   const gameOf = new Map(games.map((g) => [g.id, g]));
   const lineupOf = new Map(l.lineups.filter((x) => x.contest === contest).map((x) => [x.userId, x.players]));
+  // Each player's ownership across the pool, once the pool locks (every lineup shows then).
+  // eslint-disable-next-line react-hooks/purity -- render-time snapshot
+  const owned = games.some((g) => pmLocked(g)) ? ownership(l.lineups, contest) : null;
   const teamLogo = new Map<string, string | null>();
   for (const g of games) {
     teamLogo.set(g.home.id, g.home.logo);
@@ -492,6 +497,7 @@ export function LineupStandings({
                               {logoOf(x.p) && <TeamLogo src={logoOf(x.p)} abbr={null} className="size-3" />}
                               {x.p.teamAbbr}
                               {x.g ? ` · ${state === "final" ? "Final" : state === "in_progress" ? (x.g.detail ?? "Live") : timeOnly(x.g.startAt, tz)}` : ""}
+                              {owned && owned[x.p.key] !== undefined && <span className="ml-1 rounded bg-surface px-1 font-semibold text-muted">{owned[x.p.key]}%</span>}
                             </span>
                           )}
                         </span>
@@ -552,6 +558,7 @@ export function LineupStandings({
                           <span className={`block text-[11px] ${s.g?.status === "in_progress" ? "text-live" : "text-muted"}`}>
                             {s.p.teamAbbr}
                             {s.g ? ` · ${s.g.status === "final" ? "Final" : s.g.status === "in_progress" ? (s.g.detail ?? "Live") : timeOnly(s.g.startAt, tz)}` : ""}
+                            {owned && owned[s.p.key] !== undefined && <span className="ml-1 rounded bg-surface px-1 font-semibold text-muted">{owned[s.p.key]}%</span>}
                           </span>
                         )}
                       </span>
