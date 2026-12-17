@@ -500,9 +500,10 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
       <Snowfall />
       <ChristmasLights className="-mt-2 !mb-0" />
       <SyncNotice ctx={ctx} d={d} />
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-x-0 lg:divide-x lg:divide-[color-mix(in_srgb,var(--accent)_35%,transparent)] xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,23.5rem)_minmax(0,1fr)]">
-        <FillColumn className="space-y-6 lg:pr-6">
-          <section className="border-b border-line pb-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-8 lg:gap-x-0 lg:divide-x lg:divide-[color-mix(in_srgb,var(--accent)_35%,transparent)] xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,23.5rem)_minmax(0,1fr)]">
+        <FillColumn className="lg:space-y-6 lg:pr-6">
+          {/* Phones: no line or gap under it; the panels follow straight on. */}
+          <section className="lg:border-b lg:border-line lg:pb-4">
             {!d.games.length ? (
               <p className="text-sm text-muted">{NO_GAMES}</p>
             ) : (
