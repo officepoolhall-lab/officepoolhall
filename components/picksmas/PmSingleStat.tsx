@@ -190,6 +190,11 @@ export function PmSingleStat({
             );
           })}
         </ul>
+        {/* The lineup's total under the players. */}
+        <div className="mt-2 flex items-baseline justify-between rounded-[10px] border-2 border-accent px-3 py-2.5">
+          <span className="text-xs font-bold tracking-wide uppercase">Total {statLabel.toLowerCase()}</span>
+          <span className="text-xl font-extrabold tabular-nums">{total}</span>
+        </div>
       </section>
 
       {/* Your lineup: three slots. */}
@@ -235,6 +240,11 @@ export function PmSingleStat({
             );
           })}
         </ul>
+        {/* The lineup's total under the players. */}
+        <div className="mt-2 flex items-baseline justify-between rounded-[10px] border-2 border-accent px-3 py-2.5">
+          <span className="text-xs font-bold tracking-wide uppercase">Total {statLabel.toLowerCase()}</span>
+          <span className="text-xl font-extrabold tabular-nums">{total}</span>
+        </div>
       </section>
 
       {/* The player list. */}
