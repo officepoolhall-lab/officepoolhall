@@ -1,13 +1,15 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { getActiveMembers } from "./bench";
-import { DK, DK_CONTESTS, randomLineup, type DkPlayer } from "./picksmasDk";
+import { DK, DK_CONTESTS, dkLineupError, randomLineup, salaryUsed, type DkMeta, type DkPlayer } from "./picksmasDk";
 import type { PmGame, PmStats } from "./picksmas";
 
 // Picksmas simulation (Commissioner → Games, site owner only), for trying out Standings before
-// Christmas Day. "Simulate through" a game first fills in any missing lineup for every entry,
-// then makes up a final score and a box score for that game and every game that starts before
-// it, from each player's season averages and the pool's lines. All of it lives in picksmas_sim,
+// Christmas Day. "Simulate through" a game first rebuilds the test members' lineups (realistic:
+// starters, better players more often, most of the cap) and fills anyone else's missing ones, then
+// makes up a final score for that game and every game that starts before it from the pool's line
+// and total, and box scores for the starters (NBA: the rotation) from this season's averages,
+// with the NBA players' points adding up to their team's score. All of it lives in picksmas_sim,
 // for this pool only: the real games and box scores (shared with other pools) are never touched.
 // While a simulation is on, the pool reads as locked (everyone's picks and lineups show) and the
 // simulated games read as final. Clear simulation deletes it.
@@ -67,7 +69,7 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n
 const shuffle = <T,>(list: T[]) => [...list].sort(() => Math.random() - 0.5);
 
 /** One NBA player's line, built around his season averages (PTS, REB, fantasy points a game). */
-function nbaLine(p: Row): Record<string, number> | null {
+function nbaLine(p: Row, starter = true): Record<string, number> | null {
   const fppg = p.fppg === null || p.fppg === undefined ? 0 : Number(p.fppg);
   // Players with no average mostly sit; a few get garbage time.
   if (fppg <= 0 && Math.random() < 0.7) return null;
@@ -78,7 +80,7 @@ function nbaLine(p: Row): Record<string, number> | null {
   const rest = Math.max(0, f - avgPts - 1.25 * avgReb);
   const PTS = Math.max(0, Math.round(avgPts * form * between(0.8, 1.2)));
   return {
-    MIN: Math.round(clamp(f * 0.72 + normal(0, 4), 6, 44)),
+    MIN: Math.round(starter ? clamp(normal(33, 3.5), 24, 42) : clamp(normal(17, 4), 8, 28)),
     PTS,
     REB: Math.max(0, Math.round(avgReb * form * between(0.7, 1.3))),
     AST: Math.max(0, Math.round(((rest * 0.55) / 1.5) * form * between(0.7, 1.3))),
@@ -161,7 +163,7 @@ function dstLine(allowed: number): Record<string, number> {
 /** A final score near the pool's line and total (no ties). */
 function scoreFromLine(league: string, homeSpread: number | null, total: number | null): [number, number] {
   const nba = league === "nba";
-  const t = Math.max(nba ? 170 : 13, Math.round(normal(total ?? (nba ? 225 : 44), nba ? 15 : 10)));
+  const t = Math.max(nba ? 190 : 13, Math.round(normal(total ?? (nba ? 225 : 44), nba ? 11 : 10)));
   const margin = normal(-(homeSpread ?? 0), nba ? 12 : 13);
   let home = Math.round((t + margin) / 2);
   let away = t - home;
@@ -171,41 +173,159 @@ function scoreFromLine(league: string, homeSpread: number | null, total: number 
   return [home, away];
 }
 
-/** Every entry's missing lineups (DraftKings contests and Single Stat), filled at random. */
-async function fillMissingLineups(pool: { id: string }): Promise<number> {
+// ---------- Starters and lineups ----------
+
+/** The test members' sign-ins end in this (see picksmasDemo's TEST_DOMAIN). */
+const TEST_DOMAIN = "picksmas-test.invalid";
+const out = (status: unknown) => /out|doubt|reserve|^ir$|susp/i.test(String(status ?? ""));
+
+/**
+ * Each team's starters, from this season's numbers (fantasy points a game, highest first): NFL
+ * QB1, RB1-2, WR1-3, TE1, the kicker and the defense; NBA the top 5. The NBA rotation (top 9)
+ * also gets minutes in a simulated game. Players listed out don't count.
+ */
+const NFL_STARTERS: Record<string, number> = { QB: 1, RB: 2, WR: 3, TE: 1, K: 1, PK: 1, DST: 1 };
+function depth(players: Row[]): { starters: Set<string>; rotation: Set<string> } {
+  const starters = new Set<string>();
+  const rotation = new Set<string>();
+  const groups = new Map<string, Row[]>();
+  for (const p of players) {
+    if (out(p.status)) continue;
+    const g = `${p.league}|${p.team_id}|${p.league === "nfl" ? (p.position ?? "") : ""}`;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g)!.push(p);
+  }
+  for (const [g, list] of groups) {
+    list.sort((x, y) => Number(y.fppg ?? 0) - Number(x.fppg ?? 0));
+    const key = (p: Row) => `${p.league}:${p.espn_id}`;
+    if (g.startsWith("nba|")) {
+      list.slice(0, 5).forEach((p) => starters.add(key(p)));
+      list.slice(0, 9).forEach((p) => rotation.add(key(p)));
+    } else {
+      const pos = g.split("|")[2] ?? "";
+      const n = NFL_STARTERS[pos] ?? 0;
+      list.slice(0, n).forEach((p) => {
+        starters.add(key(p));
+        rotation.add(key(p));
+      });
+    }
+  }
+  return { starters, rotation };
+}
+
+/** A weighted pick: better players more often, so lineups look like real ones but still differ. */
+function weighted<T>(list: T[], weight: (x: T) => number): T | undefined {
+  const w = list.map((x) => Math.max(0.05, weight(x)));
+  let roll = Math.random() * w.reduce((t, x) => t + x, 0);
+  for (const [i, x] of list.entries()) {
+    roll -= w[i]!;
+    if (roll <= 0) return x;
+  }
+  return list[list.length - 1];
+}
+
+type Cand = DkPlayer & { fppg: number };
+const capCost = (slot: string, salary: number | null) => (slot === "CPT" ? Math.ceil(((salary ?? 0) * 1.5) / 100) * 100 : (salary ?? 0));
+
+/**
+ * A lineup someone would really enter: starters only (when the spot has any), better players
+ * picked more often, using most of the salary cap (within $2,500 of it), and following the rules.
+ */
+function realisticLineup(meta: DkMeta, pool: Cand[], starters: Set<string>): string[] | null {
+  const byKey = new Map<string, DkPlayer>(pool.map((p) => [p.key, p]));
+  const flexy = (slot: string) => (["FLEX", "UTIL", "G", "F"].includes(slot) ? 1 : 0);
+  const order = meta.slots.map((_, i) => i).sort((x, y) => flexy(meta.slots[x]!) - flexy(meta.slots[y]!));
+  // What each spot costs at the least (its cheapest player), to keep room for the spots still to fill.
+  // (its cheapest starter, so the early picks leave room to finish with starters).
+  const cheapestFor = (slot: string) => {
+    const fit = pool.filter((p) => p.slots.includes(slot));
+    const start = fit.filter((p) => starters.has(p.key));
+    return Math.min(...(start.length ? start : fit).map((p) => capCost(slot, p.salary)), Infinity);
+  };
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const keys: string[] = new Array(meta.slots.length).fill("");
+    let ok = true;
+    for (const [n, i] of order.entries()) {
+      const slot = meta.slots[i]!;
+      const fits = pool.filter((p) => p.slots.includes(slot) && !keys.includes(p.key));
+      const used = meta.cap ? salaryUsed(meta, keys, byKey) : 0;
+      const reserve = order.slice(n + 1).reduce((t, j) => t + cheapestFor(meta.slots[j]!), 0);
+      const fitsCap = (p: Cand) => !meta.cap || used + capCost(slot, p.salary) + reserve <= meta.cap;
+      // Starters who fit under the cap; if none do, whoever does.
+      const starting = fits.filter((p) => starters.has(p.key) && fitsCap(p));
+      const affordable = starting.length ? starting : fits.filter(fitsCap);
+      const pick = weighted(affordable, (p) => Math.pow(p.fppg || 0.5, 1.6) * (slot === "CPT" ? 1.5 : 1));
+      if (!pick) {
+        ok = false;
+        break;
+      }
+      keys[i] = pick.key;
+    }
+    if (!ok || dkLineupError(meta, keys, byKey)) continue;
+    // Real lineups use most of the cap.
+    if (meta.cap && salaryUsed(meta, keys, byKey) < meta.cap - 2500 && attempt < 300) continue;
+    return keys;
+  }
+  return null;
+}
+
+/**
+ * Lineups for the simulation: the test members' are rebuilt as realistic ones every run; anyone
+ * else's missing lineups are filled the same way (their own are never changed).
+ */
+async function fillLineups(pool: { id: string }): Promise<number> {
   const db = admin();
   const members = await getActiveMembers(db as never, pool.id);
   const [{ data: lineupRows }, { data: dkRows }, { data: playerRows }] = await Promise.all([
     db.from("picksmas_lineups").select("user_id, contest, players").eq("pool_id", pool.id),
     db.from("picksmas_dk").select("contest, player_key, salary, tier, positions").eq("pool_id", pool.id),
-    db.from("picksmas_players").select("league, espn_id, team_id, game_id, status").eq("pool_id", pool.id),
+    db.from("picksmas_players").select("league, espn_id, team_id, game_id, position, status, fppg, averages").eq("pool_id", pool.id),
   ]);
+  // The test members, by their sign-in address.
+  const testers = new Set<string>();
+  const auth = (db as unknown as { auth: { admin: { listUsers: (o: { page: number; perPage: number }) => Promise<{ data?: { users?: { id: string; email?: string }[] } }> } } }).auth;
+  for (let page = 1; page <= 20; page++) {
+    const { data } = await auth.admin.listUsers({ page, perPage: 200 });
+    const users = data?.users ?? [];
+    for (const u of users) if (u.email?.endsWith(`@${TEST_DOMAIN}`)) testers.add(u.id);
+    if (users.length < 200) break;
+  }
   const have = new Set(((lineupRows ?? []) as Row[]).filter((r) => (r.players ?? []).length && (r.players as string[]).every(Boolean)).map((r) => `${r.user_id}|${r.contest}`));
-  const where = new Map(((playerRows ?? []) as Row[]).map((p) => [`${p.league}:${p.espn_id}`, p]));
-  const dkPools = new Map<string, DkPlayer[]>();
+  const all = (playerRows ?? []) as Row[];
+  const where = new Map(all.map((p) => [`${p.league}:${p.espn_id}`, p]));
+  const { starters } = depth(all);
+  const dkPools = new Map<string, Cand[]>();
   for (const r of (dkRows ?? []) as Row[]) {
     const p = where.get(r.player_key);
-    if (!p || /out/i.test(p.status ?? "")) continue;
+    if (!p || out(p.status)) continue;
     if (!dkPools.has(r.contest)) dkPools.set(r.contest, []);
-    dkPools.get(r.contest)!.push({ key: r.player_key, teamId: p.team_id, gameId: p.game_id, salary: r.salary, tier: r.tier, slots: r.positions ?? [] });
+    dkPools.get(r.contest)!.push({ key: r.player_key, teamId: p.team_id, gameId: p.game_id, salary: r.salary, tier: r.tier, slots: r.positions ?? [], fppg: Number(p.fppg ?? 0) });
   }
-  const nba = ((playerRows ?? []) as Row[]).filter((p) => p.league === "nba" && !/out/i.test(p.status ?? ""));
+  const nbaStarters = all.filter((p) => p.league === "nba" && starters.has(`nba:${p.espn_id}`));
   let filled = 0;
   for (const m of members.data) {
     const userId = m.user_id;
+    const redo = testers.has(userId);
     for (const c of DK_CONTESTS) {
-      if (have.has(`${userId}|${c}`)) continue;
+      if (!redo && have.has(`${userId}|${c}`)) continue;
       const list = dkPools.get(c);
       if (!list?.length) continue;
-      const keys = randomLineup(DK[c], list);
+      const keys = realisticLineup(DK[c], list, starters) ?? randomLineup(DK[c], list);
       if (!keys.every(Boolean)) continue;
       await db.from("picksmas_lineups").upsert({ pool_id: pool.id, user_id: userId, contest: c, players: keys, captain: DK[c].slots[0] === "CPT" ? keys[0] : null }, { onConflict: "pool_id,user_id,contest" });
       filled++;
     }
-    if (!have.has(`${userId}|nba_single`) && nba.length >= 3) {
+    // Single Stat: 3 starters from at least 2 teams, high scorers more often.
+    if ((redo || !have.has(`${userId}|nba_single`)) && nbaStarters.length >= 3) {
       let three: Row[] = [];
-      for (let tries = 0; tries < 10; tries++) {
-        three = shuffle(nba).slice(0, 3);
+      for (let tries = 0; tries < 20; tries++) {
+        three = [];
+        const left = [...nbaStarters];
+        while (three.length < 3 && left.length) {
+          const p = weighted(left, (x) => Math.pow(Number(x.averages?.PTS ?? x.fppg ?? 1), 2))!;
+          three.push(p);
+          left.splice(left.indexOf(p), 1);
+        }
         if (new Set(three.map((p) => p.team_id)).size >= 2) break;
       }
       await db.from("picksmas_lineups").upsert({ pool_id: pool.id, user_id: userId, contest: "nba_single", players: three.map((p) => `nba:${p.espn_id}`), captain: null }, { onConflict: "pool_id,user_id,contest" });
@@ -228,40 +348,46 @@ export async function simulatePicksmas(pool: { id: string }, throughGameId: stri
   const games = ((gameRows ?? []) as Row[]).filter((r) => r.game.status !== "cancelled" && r.game.status !== "postponed");
   const through = games.find((r) => r.game.id === throughGameId);
   if (!through) return { games: 0, lineups: 0, error: "Pick one of the pool's games." };
-  const lineups = await fillMissingLineups(pool);
+  const lineups = await fillLineups(pool);
   const upTo = Date.parse(through.game.start_at);
   const run = games.filter((r) => Date.parse(r.game.start_at) <= upTo);
-  const { data: playerRows } = await db.from("picksmas_players").select("league, espn_id, team_id, game_id, position, fppg, averages").eq("pool_id", pool.id).in("game_id", run.map((r) => r.game.id));
+  const { data: playerRows } = await db.from("picksmas_players").select("league, espn_id, team_id, game_id, position, status, fppg, averages").eq("pool_id", pool.id).in("game_id", run.map((r) => r.game.id));
   const byGame = new Map<string, Row[]>();
   for (const p of (playerRows ?? []) as Row[]) {
     if (!byGame.has(p.game_id)) byGame.set(p.game_id, []);
     byGame.get(p.game_id)!.push(p);
   }
+  const { rotation, starters } = depth((playerRows ?? []) as Row[]);
   const at = new Date().toISOString();
   const rows: Row[] = [];
   for (const r of run) {
     const g = r.game;
     const stats: Record<string, Record<string, number>> = {};
-    let homePts = 0;
-    let awayPts = 0;
+    // The score first, from the pool's line and total; then the players' lines around it.
+    const [home, away] = scoreFromLine(g.sport, r.home_spread === null ? null : Number(r.home_spread), r.total === null ? null : Number(r.total));
     for (const p of byGame.get(g.id) ?? []) {
-      const line = g.sport === "nba" ? nbaLine(p) : nflLine(p);
-      if (!line) continue;
-      stats[String(p.espn_id)] = line;
-      if (g.sport === "nba") {
-        if (p.team_id === g.home_team_id) homePts += line.PTS ?? 0;
-        else awayPts += line.PTS ?? 0;
-      }
+      const key = `${p.league}:${p.espn_id}`;
+      // Only the rotation (NBA) or the starters (NFL) play.
+      if (!rotation.has(key)) continue;
+      const line = g.sport === "nba" ? nbaLine(p, starters.has(key)) : nflLine(p);
+      if (line) stats[String(p.espn_id)] = line;
     }
-    let [home, away] = scoreFromLine(g.sport, r.home_spread === null ? null : Number(r.home_spread), r.total === null ? null : Number(r.total));
-    // NBA: the score is the players' points added up, when the rosters are there to add.
-    if (g.sport === "nba" && homePts >= 80 && awayPts >= 80) {
-      [home, away] = [homePts, awayPts];
-      if (home === away) {
-        // No ties: one more point for a home scorer.
-        const scorer = Object.entries(stats).find(([id]) => (byGame.get(g.id) ?? []).some((p) => String(p.espn_id) === id && p.team_id === g.home_team_id));
-        if (scorer) scorer[1].PTS = (scorer[1].PTS ?? 0) + 1;
-        home += 1;
+    // NBA: each team's players' points scaled to add up to its score (threes kept in step).
+    if (g.sport === "nba") {
+      for (const [teamId, target] of [[g.home_team_id, home], [g.away_team_id, away]] as const) {
+        const team = (byGame.get(g.id) ?? []).filter((p) => p.team_id === teamId && stats[String(p.espn_id)]).map((p) => stats[String(p.espn_id)]!);
+        const sum = team.reduce((t, l) => t + (l.PTS ?? 0), 0);
+        if (!team.length || !sum) continue;
+        const k = target / sum;
+        for (const l of team) {
+          const before = l.PTS ?? 0;
+          l.PTS = Math.max(0, Math.round(before * k));
+          l["3PT"] = Math.min(Math.round((l["3PT"] ?? 0) * Math.min(k, 1.2)), Math.floor(l.PTS / 3));
+        }
+        // Rounding: the difference goes to the top scorer.
+        const diff = target - team.reduce((t, l) => t + (l.PTS ?? 0), 0);
+        const top = team.reduce((a, b) => ((b.PTS ?? 0) > (a.PTS ?? 0) ? b : a));
+        top.PTS = Math.max(0, (top.PTS ?? 0) + diff);
       }
     }
     // NFL defenses: their line once the score is known (points allowed: the other team's).
