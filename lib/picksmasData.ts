@@ -6,6 +6,7 @@ import { parseEspnSpread, picksmasSettings, pmLocked, PICKSMAS_LEAGUES, type Pic
 import { DK, DK_CONTESTS, DK_NFL_SCORING, NFL_SKILL, eligibleSlots, estimateSalary, estimateTiers, isDkContest, type DkContest } from "./picksmasDk";
 import { applyExtras, defLine, defPoints, nameKey, playerLines, playerPoints, pointsAgainstDefense, scoringExtras, type BoxTeam } from "./playoffFantasy";
 import { getGameSummary } from "./gameSummary";
+import { applySimToGames, applySimToStats, getPicksmasSim } from "./picksmasSim";
 
 // Picksmas data: the day's NFL and NBA games from ESPN, their lines, and everyone's picks.
 //
@@ -214,7 +215,11 @@ export type PicksmasData = {
 /** Everything the pages need. Picks come through the viewer's own access: their own, plus everyone's on started games. */
 export async function getPicksmas(ctx: PoolBase): Promise<PicksmasData> {
   const sync = await freshen(ctx.pool);
+  // A simulation (site owner's testing) shows everyone's picks, as after the lock: read with the
+  // server's access then, since the database still goes by the real clock.
+  const sim = await getPicksmasSim(ctx.pool.id);
   const db = ctx.supabase as unknown as Db;
+  const pickDb = sim ? admin() : db;
   const [{ data: gameRows }, { data: pickRows }, members, { data: tieRows }, { data: poolRow }] = await Promise.all([
     db
       .from("picksmas_games")
@@ -223,9 +228,9 @@ export async function getPicksmas(ctx: PoolBase): Promise<PicksmasData> {
       )
       .eq("pool_id", ctx.pool.id)
       .order("sort"),
-    db.from("picksmas_picks").select("user_id, game_id, kind, team_id, side").eq("pool_id", ctx.pool.id),
+    pickDb.from("picksmas_picks").select("user_id, game_id, kind, team_id, side").eq("pool_id", ctx.pool.id),
     getActiveMembers(ctx.supabase, ctx.pool.id),
-    db.from("picksmas_entries").select("user_id, tiebreak").eq("pool_id", ctx.pool.id),
+    pickDb.from("picksmas_entries").select("user_id, tiebreak").eq("pool_id", ctx.pool.id),
     db.from("pools").select("settings").eq("id", ctx.pool.id).maybeSingle(),
   ]);
   const team = (t: Row, score: number | null) => ({ id: t.id, name: t.name, short: t.short_name ?? t.name, abbr: t.abbreviation ?? t.short_name ?? t.name, logo: t.logo_url ?? null, score });
@@ -247,6 +252,7 @@ export async function getPicksmas(ctx: PoolBase): Promise<PicksmasData> {
   // The whole pool locks at its first game (a postponed or cancelled game doesn't count).
   const first = games.find((g) => g.status !== "postponed" && g.status !== "cancelled") ?? games[0];
   for (const g of games) g.lockAt = first?.startAt ?? g.startAt;
+  applySimToGames(games, sim);
   const ties = new Map(((tieRows ?? []) as Row[]).map((r) => [r.user_id as string, r.tiebreak as number | null]));
   const entries: PmEntry[] = members.data.map((m) => ({ userId: m.user_id, name: m.profile.display_name, tiebreak: ties.get(m.user_id) ?? null }));
   return {
@@ -466,6 +472,7 @@ export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promis
     if (!stats.has(r.game_id)) stats.set(r.game_id, new Map());
     stats.get(r.game_id)!.set(r.espn_id, r.stats ?? {});
   }
+  applySimToStats(stats, await getPicksmasSim(ctx.pool.id));
   const dk = new Map<string, Map<string, DkRow>>();
   let dkSource: "estimate" | "dk" | null = null;
   for (const r of (dkRows ?? []) as Row[]) {
