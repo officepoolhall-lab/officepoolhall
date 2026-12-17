@@ -137,7 +137,7 @@ function Leaders({ rows, me, unit, games, final }: { rows: Ranked[]; me: string;
         )}
         {mine && (
           <div className="min-w-0">
-            <div className="text-[10px] font-semibold tracking-wide text-muted uppercase">{mine.place === 1 ? "Lead" : "Behind 1st"}</div>
+            <div className="text-[10px] font-semibold tracking-wide text-muted uppercase">{mine.place === 1 ? "Pts lead" : "Pts behind 1st"}</div>
             <div className="text-lg font-extrabold tabular-nums">
               {mine.place === 1 ? `+${fmt(Math.max(0, mine.points - (rows.find((r) => r.place > 1)?.points ?? mine.points)))}` : fmt(lead - mine.points)}
             </div>
@@ -354,12 +354,12 @@ type Spot = { slot: string; p: PmPlayer | undefined; pts: number; g: PmGame | un
 function PlayerGameStats({ s, line, slug, back, unit }: { s: Spot; line: Record<string, number> | undefined; slug: string; back: string; unit: string }) {
   if (!s.p || !s.g) return null;
   const nba = s.p.league === "nba";
-  const ORDER = ["PTS", "REB", "AST", "STL", "BLK", "3PT", "TO", "MIN"];
+  const ORDER = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "3PT", "TO"];
   const entries = !line
     ? []
     : nba
       ? ORDER.filter((k) => line[k] !== undefined).map((k) => [k, line[k]!] as const)
-      : Object.entries(line).filter(([k]) => k !== "DKFP").slice(0, 10);
+      : Object.entries(line).filter(([k]) => k !== "DKFP").slice(0, 12);
   return (
     <div className="px-2.5 pb-2.5">
       <div className="rounded-lg bg-surface px-2.5 py-2">
@@ -381,17 +381,30 @@ function PlayerGameStats({ s, line, slug, back, unit }: { s: Spot; line: Record<
           unit="FPTS"
           fallback={
             <>
-        {entries.length ? (
-          <dl className="grid grid-cols-4 gap-x-2 gap-y-1 text-center">
-            {entries.map(([k, v]) => (
-              <div key={k} className="min-w-0">
-                <dt className="truncate text-[9px] font-semibold tracking-wide text-muted uppercase">{k}</dt>
-                <dd className="text-sm font-bold tabular-nums">{v}</dd>
-              </div>
-            ))}
-          </dl>
+        {line ? (
+          // The pool's own line, laid out like the game log: FPTS first, then his numbers.
+          <div className="overflow-x-auto">
+            <table className="w-full border-separate border-spacing-0 text-xs whitespace-nowrap tabular-nums">
+              <thead>
+                <tr className="text-muted">
+                  <th className="border-b border-line px-1.5 py-1 text-right font-semibold text-ink">{unit}</th>
+                  {entries.map(([k]) => (
+                    <th key={k} className="border-b border-line px-1.5 py-1 text-right font-medium">{k}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="px-1.5 py-1 text-right font-bold">{fmt(s.pts)}</td>
+                  {entries.map(([k, v]) => (
+                    <td key={k} className="px-1.5 py-1 text-right">{v}</td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
         ) : (
-          <p className="text-xs text-muted">{line ? `${fmt(s.pts)} fantasy points.` : "No stats for him in this game yet."}</p>
+          <p className="text-xs text-muted">No stats for him in this game yet.</p>
         )}
             </>
           }
