@@ -270,7 +270,8 @@ export function PmSingleStat({
       {pick !== null && (
         <PmPickSheet title="Pick a player" onClose={closePick}>
           <PmSearch value={q} onChange={setQ} className="mb-3 w-full" />
-          <div className="mb-2 flex flex-wrap gap-1">
+          {/* The games on one line; swipe for more. */}
+          <div className="-mx-3 mb-2 flex gap-1 overflow-x-auto overscroll-x-contain px-3 pb-1 [&>*]:shrink-0">
             <button type="button" onClick={() => setGame("all")} className={`${chipClass(game === "all", "", "sm")} cursor-pointer`}>All games</button>
             {games.map((g) => (
               <button key={g.id} type="button" onClick={() => setGame(g.id)} className={`${chipClass(game === g.id, "", "sm")} cursor-pointer whitespace-nowrap`}>

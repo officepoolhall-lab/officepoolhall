@@ -265,8 +265,8 @@ export function PmDkBuilder({
   const lcols = "grid grid-cols-[2.5rem_minmax(0,1fr)_3rem_4rem_1.5rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_5.5rem_3rem_4rem_1.5rem] items-center gap-2";
 
   // The games, as tiles that wrap (no scrolling strip): All Games, then each game.
-  const gameTiles = games.length > 1 && (
-    <div className="mb-4 flex flex-wrap gap-2">
+  const gameButtons = (
+    <>
       <button
         type="button"
         onClick={() => setGame("all")}
@@ -293,8 +293,9 @@ export function PmDkBuilder({
           <span className="mt-0.5 block text-[11px] text-muted">{g.status === "scheduled" ? timeOnly(g.startAt, timezone) : g.status === "final" ? "Final" : "Live"}</span>
         </button>
       ))}
-    </div>
+    </>
   );
+  const gameTiles = games.length > 1 && <div className="mb-4 flex flex-wrap gap-2">{gameButtons}</div>;
 
   const playerPanel = (
     <section className="hidden min-w-0 lg:block">
@@ -532,7 +533,8 @@ export function PmDkBuilder({
   const sheet = pick != null && pickSlot && (
     <PmPickSheet title={`Pick a ${slotName(pickSlot)}`} onClose={closePick}>
       <PmSearch value={q} onChange={setQ} className="mb-3 w-full" />
-      {gameTiles}
+      {/* The games on one line; swipe for more. */}
+      {games.length > 1 && <div className="-mx-3 mb-3 flex gap-2 overflow-x-auto overscroll-x-contain px-3 pb-1 [&>*]:shrink-0">{gameButtons}</div>}
       <label className="mb-1 flex items-center justify-center gap-2 border-y border-line py-2 text-[13px] font-medium tracking-wide text-muted uppercase">
         <span className="sr-only">Sort players</span>
         <select
@@ -541,7 +543,8 @@ export function PmDkBuilder({
             const [key, dir] = e.target.value.split(":");
             setSort({ key: key as SortKey, dir: Number(dir) as 1 | -1 });
           }}
-          className="cursor-pointer appearance-none bg-transparent text-center uppercase text-ink outline-none hover:text-accent"
+          style={{ background: "none" }}
+          className="cursor-pointer appearance-none border-0 text-center uppercase text-ink outline-none hover:text-accent"
         >
           {meta.cap && <option value="salary:-1">Salary: high to low</option>}
           {meta.cap && <option value="salary:1">Salary: low to high</option>}

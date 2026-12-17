@@ -132,9 +132,10 @@ export function PlayerDialog({
             {p?.year && <p className="text-xs text-muted">{p.year}</p>}
             {sub && <p className="text-xs font-medium text-ink">{sub}</p>}
           </div>
-          {/* Fantasy contests: the season's fantasy points a game, up by the name. */}
+          {/* Fantasy contests: the season's fantasy points a game, up by the name: on the left
+              (before the photo) on phones, on the right on wider screens. */}
           {fpts && (
-            <div className="ml-auto flex shrink-0 gap-4 pl-2 text-right">
+            <div className="order-first flex shrink-0 gap-4 border-r border-line pr-3 text-center sm:order-none sm:ml-auto sm:border-r-0 sm:pr-0 sm:pl-2 sm:text-right">
               <div>
                 <div className="text-2xl leading-none font-extrabold tabular-nums">{fp(fpts.avg)}</div>
                 <div className="mt-1 text-[11px] text-muted">FPPG</div>

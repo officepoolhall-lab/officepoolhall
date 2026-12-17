@@ -107,10 +107,14 @@ function tabLinks(status: Record<string, boolean | null>) {
   return PM_TABS.map((t) => ({
     id: t.id,
     label: t.label,
+    short: t.short,
     soon: !t.open,
     done: t.open && t.contests.every((c) => status[c] !== false) && t.contests.some((c) => status[c] === true),
   }));
 }
+
+const singleRules = (ctx: PoolBase) =>
+  `Pick any 3 NBA players from at least 2 teams. Your score is their total ${SINGLE_STAT_LABEL[picksmasSettings(ctx.pool.settings).single_stat].toLowerCase()}. Lineups lock when the first game starts.`;
 
 const SOON = "This contest's players load from ESPN with the games. Check back soon.";
 
@@ -148,9 +152,8 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestPa
         <Empty>{NO_GAMES}</Empty>
       ) : tab === "single" ? (
         <>
-          <p className="mb-4 text-sm text-muted">
-            Pick any 3 NBA players from at least 2 teams. Your score is their total {SINGLE_STAT_LABEL[picksmasSettings(ctx.pool.settings).single_stat].toLowerCase()}. Lineups lock when the first game starts.
-          </p>
+          {/* The contest's rules: above the builder on wide screens, below the lineup on phones. */}
+          <p className="mb-4 hidden text-sm text-muted lg:block">{singleRules(ctx)}</p>
           <PmSingleStat
             slug={slug}
             games={d.games.filter((g) => g.league === "nba")}
@@ -161,6 +164,7 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestPa
             timezone={tz}
             readOnly={readOnly}
           />
+          <p className="mt-4 text-sm text-muted lg:hidden">{singleRules(ctx)}</p>
         </>
       ) : tab !== "picks" ? (
         <DkTab ctx={ctx} slug={slug} tab={tab} contestParam={contestParam} d={d} l={l} status={status} tz={tz} readOnly={readOnly} />
@@ -228,12 +232,14 @@ function DkTab({ ctx, slug, tab, contestParam, d, l, status, tz, readOnly }: { c
           tabs={ids.map((c) => ({ id: c, label: DK[c].kind === "showdown" ? DK[c].short : DK[c].label, done: status[c] === true }))}
         />
       )}
-      <p className="mb-4 text-sm text-muted">{DK_RULES[meta.kind]} Lineups lock when the first game starts.</p>
+      {/* The contest's rules: above the builder on wide screens, below the lineup on phones. */}
+      <p className="mb-4 hidden text-sm text-muted lg:block">{DK_RULES[meta.kind]} Lineups lock when the first game starts.</p>
       {!players.length ? (
         <Empty>{SOON}</Empty>
       ) : (
         <PmDkBuilder key={id} slug={slug} meta={meta} games={games} players={players} initial={mine} timezone={tz} readOnly={readOnly} />
       )}
+      <p className="mt-4 text-sm text-muted lg:hidden">{DK_RULES[meta.kind]} Lineups lock when the first game starts.</p>
     </>
   );
 }
