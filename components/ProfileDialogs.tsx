@@ -45,7 +45,7 @@ export function Shell({ label, onClose, header, children, size = "normal" }: { l
       className={`m-auto ${WIDTHS[size]} rounded-xl border-2 border-accent bg-bg p-0 text-ink shadow-xl backdrop:bg-black/50`}
       aria-label={label}
     >
-      <div className="max-h-[min(85vh,calc(100dvh-2rem))] overflow-y-auto overscroll-contain p-5">
+      <div className="max-h-[min(85vh,calc(100dvh-2rem))] overflow-y-auto overscroll-contain p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">{header}</div>
           <button type="button" onClick={() => dialog.current?.close()} className="-mr-1.5 -mt-1 grid size-9 shrink-0 place-items-center rounded-full text-xl text-muted hover:text-ink" aria-label="Close">
@@ -113,15 +113,16 @@ export function PlayerDialog({
         <div className="flex items-center gap-3">
           {p?.headshot && (
             // eslint-disable-next-line @next/next/no-img-element -- ESPN's headshot, any size
-            <img src={p.headshot} alt="" className="size-14 shrink-0 rounded-full bg-surface object-cover" />
+            <img src={p.headshot} alt="" className="size-12 shrink-0 sm:size-14 rounded-full bg-surface object-cover" />
           )}
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             {/* The team's logo beside the name. */}
             <div className="flex min-w-0 items-center gap-2">
-              {p?.teamLogo && <TeamLogo src={p.teamLogo} abbr={null} className="size-6" />}
+              {p?.teamLogo && <TeamLogo src={p.teamLogo} abbr={null} className="hidden size-6 sm:block" />}
               {/* The whole name: a long one's text shrinks to fit rather than being cut off. */}
               <h2 className="min-w-0 flex-1 text-lg font-bold">
-                <FitText min={12}>{p?.name ?? name}</FitText>
+                {/* Low floor so the longest names (Giannis Antetokounmpo) still show in full on a phone. */}
+                <FitText min={8}>{p?.name ?? name}</FitText>
               </h2>
             </div>
             {/* Team, position and number on one line that shrinks to fit; the year in school
@@ -132,10 +133,9 @@ export function PlayerDialog({
             {p?.year && <p className="text-xs text-muted">{p.year}</p>}
             {sub && <p className="text-xs font-medium text-ink">{sub}</p>}
           </div>
-          {/* Fantasy contests: the season's fantasy points a game, up by the name: on the left
-              (before the photo) on phones, on the right on wider screens. */}
+          {/* Fantasy contests: the season's fantasy points a game, up by the name. */}
           {fpts && (
-            <div className="order-first flex shrink-0 gap-4 border-r border-line pr-3 text-center sm:order-none sm:ml-auto sm:border-r-0 sm:pr-0 sm:pl-2 sm:text-right">
+            <div className="flex shrink-0 gap-4 pl-1 text-right">
               <div>
                 <div className="text-2xl leading-none font-extrabold tabular-nums">{fp(fpts.avg)}</div>
                 <div className="mt-1 text-[11px] text-muted">FPPG</div>
@@ -158,17 +158,18 @@ export function PlayerDialog({
               {t.name}
               {t.recent && <span className="font-normal normal-case"> · last {t.recent.count} of {t.recent.of} games</span>}
             </h3>
-            {/* Wide stat lines scroll inside the pop-up; the game column stays put. */}
+            {/* Wide stat lines scroll inside the pop-up; the game column stays put. Fantasy
+                contests put the fantasy points (FPTS) first, right after the game. */}
             <div className="overflow-x-auto">
               {/* One line per game: nothing wraps; the table is as wide as its columns need. */}
               <table className="w-full min-w-max border-separate border-spacing-0 whitespace-nowrap text-xs tabular-nums">
                 <thead>
                   <tr className="text-muted">
                     <th className="sticky left-0 border-b border-line bg-bg py-1.5 pr-3 text-left font-medium">Game</th>
+                    {t.fpts && <th className="whitespace-nowrap border-b border-line px-1.5 py-1.5 text-right font-semibold text-ink">FPTS</th>}
                     {t.labels.map((l, i) => (
                       <th key={i} className="whitespace-nowrap border-b border-line px-1.5 py-1.5 text-right font-medium">{l}</th>
                     ))}
-                    {t.fpts && <th className="whitespace-nowrap border-b border-line py-1.5 pl-3 pr-0.5 text-right font-semibold text-ink">FPTS</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -183,10 +184,10 @@ export function PlayerDialog({
                           {g.result && <span className={`font-semibold ${g.result === "W" ? "text-win" : g.result === "L" ? "text-loss" : "text-muted"}`}>{g.result}</span>}
                         </span>
                       </td>
+                      {t.fpts && <td className="border-b border-line px-1.5 py-1.5 text-right font-semibold">{fp(t.fpts.games[gi] ?? 0)}</td>}
                       {g.stats.map((v, i) => (
                         <td key={i} className="border-b border-line px-1.5 py-1.5 text-right">{v}</td>
                       ))}
-                      {t.fpts && <td className="border-b border-line py-1.5 pl-3 pr-0.5 text-right font-semibold">{fp(t.fpts.games[gi] ?? 0)}</td>}
                     </tr>
                   ))}
                   {/* Season lines at the bottom, under the games: basketball's last-10 and season
@@ -194,28 +195,28 @@ export function PlayerDialog({
                   {t.recent?.averages && (
                     <tr className="font-semibold">
                       <td className="sticky left-0 border-b border-line bg-bg py-1.5 pr-3">Last {t.recent.count} avg</td>
+                      {t.fpts && <td className="border-b border-line px-1.5 py-1.5 text-right">{fp(t.fpts.recentAvg ?? t.fpts.avg)}</td>}
                       {t.recent.averages.map((v, i) => (
                         <td key={i} className="border-b border-line px-1.5 py-1.5 text-right">{v}</td>
                       ))}
-                      {t.fpts && <td className="border-b border-line py-1.5 pl-3 pr-0.5 text-right">{fp(t.fpts.recentAvg ?? t.fpts.avg)}</td>}
                     </tr>
                   )}
                   {t.averages && (
                     <tr className="font-semibold">
                       <td className="sticky left-0 border-b border-line bg-bg py-1.5 pr-3">{t.recent ? "Season avg" : "Per game"}</td>
+                      {t.fpts && <td className="border-b border-line px-1.5 py-1.5 text-right">{fp(t.fpts.avg)}</td>}
                       {t.averages.map((v, i) => (
                         <td key={i} className="border-b border-line px-1.5 py-1.5 text-right">{v}</td>
                       ))}
-                      {t.fpts && <td className="border-b border-line py-1.5 pl-3 pr-0.5 text-right">{fp(t.fpts.avg)}</td>}
                     </tr>
                   )}
                   {t.totals && !t.recent && (
                     <tr className={t.averages ? "text-muted" : "font-semibold"}>
                       <td className="sticky left-0 border-b border-line bg-bg py-1.5 pr-3">{t.averages ? "Totals" : "Season"}</td>
+                      {t.fpts && <td className="border-b border-line px-1.5 py-1.5 text-right">{fp(t.fpts.total)}</td>}
                       {t.totals.map((v, i) => (
                         <td key={i} className="border-b border-line px-1.5 py-1.5 text-right">{v}</td>
                       ))}
-                      {t.fpts && <td className="border-b border-line py-1.5 pl-3 pr-0.5 text-right">{fp(t.fpts.total)}</td>}
                     </tr>
                   )}
                 </tbody>
