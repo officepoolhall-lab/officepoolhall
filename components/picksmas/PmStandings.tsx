@@ -357,7 +357,7 @@ type Spot = { slot: string; p: PmPlayer | undefined; pts: number; g: PmGame | un
 /** What a finish earned toward the overall standings: "+13". */
 function EarnedTag({ n }: { n: number }) {
   return (
-    <span className="mt-0.5 inline-block rounded bg-accent/10 px-1.5 text-[11px] leading-tight font-bold text-accent tabular-nums" title="Points toward the overall standings">
+    <span className="inline-block shrink-0 rounded bg-accent/10 px-1.5 text-[11px] leading-tight font-bold text-accent tabular-nums" title="Points toward the overall standings">
       +{fmt(n)}
     </span>
   );
@@ -436,12 +436,14 @@ export function LineupStandings({
               <header className={`flex items-center gap-2.5 border-b border-line px-3 py-2 ${mine ? mineBg : "bg-[color-mix(in_srgb,var(--accent)_4%,transparent)]"}`}>
                 <PlaceBadge place={r.place} final={final} />
                 <span className="min-w-0 flex-1">
-                  <FitText min={10} className={`font-bold ${mine ? "text-accent" : "text-ink"}`}>{r.name}</FitText>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <FitText min={10} className={`min-w-0 font-bold ${mine ? "text-accent" : "text-ink"}`}>{r.name}</FitText>
+                    {earned?.[r.userId] !== undefined && <EarnedTag n={earned[r.userId]!} />}
+                  </span>
                   <span className={`block text-[11px] ${n ? "text-muted" : "text-faint"}`}>{n ? `${n} player${n === 1 ? "" : "s"} left` : "All finished"}</span>
                 </span>
                 <span className="shrink-0 text-right">
                   <span className="block text-xl leading-none font-extrabold tabular-nums">{fmt(r.points)}</span>
-                  {earned?.[r.userId] !== undefined && <EarnedTag n={earned[r.userId]!} />}
                   <span className="text-[10px] tracking-wide text-muted uppercase">{single ? statKey : "pts"}</span>
                 </span>
               </header>
@@ -524,12 +526,14 @@ export function LineupStandings({
               summary={
                 <>
                 <Place place={r.place} final={final} />
-                <EntryName name={r.name} mine={r.userId === me} />
-                <span className={`text-center text-xs tabular-nums ${n ? "font-semibold text-ink" : "text-faint"}`}>{n ? `${n} left` : "Done"}</span>
-                <span className="flex flex-col items-end text-right font-bold tabular-nums">
-                  {fmt(r.points)}
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="min-w-0">
+                    <EntryName name={r.name} mine={r.userId === me} />
+                  </span>
                   {earned?.[r.userId] !== undefined && <EarnedTag n={earned[r.userId]!} />}
                 </span>
+                <span className={`text-center text-xs tabular-nums ${n ? "font-semibold text-ink" : "text-faint"}`}>{n ? `${n} left` : "Done"}</span>
+                <span className="text-right font-bold tabular-nums">{fmt(r.points)}</span>
                 <ToggleArrow outer />
     </>
   }
