@@ -19,6 +19,7 @@ import {
 } from "@/lib/picksmas";
 import type { PicksmasData, PicksmasLineups } from "@/lib/picksmasData";
 import { DK, isDkContest, type DkContest } from "@/lib/picksmasDk";
+import { PmGameLogLine } from "./PmGameLogLine";
 
 // Picksmas Standings, below the tabs (wide screens) or the contest drop-down (phones):
 // - a podium for the top 3 (medals once the contest is over; Overall once the pool is), and the viewer's own spot (place, points, behind 1st, games final);
@@ -371,6 +372,15 @@ function PlayerGameStats({ s, line, slug, back, unit }: { s: Spot; line: Record<
             {fmt(s.pts)} {unit}
           </b>
         </div>
+        {/* As in his game log: the same columns for this game, with his fantasy points. */}
+        <PmGameLogLine
+          sport={s.p.league}
+          espnId={s.p.espnId}
+          gameStart={s.g.startAt}
+          opponent={s.p.teamId === s.g.home.id ? s.g.away.abbr : s.g.home.abbr}
+          unit="FPTS"
+          fallback={
+            <>
         {entries.length ? (
           <dl className="grid grid-cols-4 gap-x-2 gap-y-1 text-center">
             {entries.map(([k, v]) => (
@@ -383,6 +393,9 @@ function PlayerGameStats({ s, line, slug, back, unit }: { s: Spot; line: Record<
         ) : (
           <p className="text-xs text-muted">{line ? `${fmt(s.pts)} fantasy points.` : "No stats for him in this game yet."}</p>
         )}
+            </>
+          }
+        />
         <Link href={`/p/${slug}/game/${s.g.id}?back=${encodeURIComponent(back)}`} scroll={false} className="mt-1.5 inline-block text-xs font-semibold text-accent hover:underline">
           Box score and play-by-play ›
         </Link>
@@ -495,7 +508,10 @@ export function LineupStandings({
                             </span>
                           )}
                         </span>
-                        <span className={`text-right text-sm font-bold tabular-nums ${state === "scheduled" ? "text-faint" : "text-ink"}`}>{x.p ? (state === "scheduled" ? "–" : fmt(x.pts)) : ""}</span>
+                        <span className={`flex items-center justify-end text-right text-sm font-bold tabular-nums ${state === "scheduled" ? "text-faint" : "text-ink"}`}>
+                          {x.p ? (state === "scheduled" ? "–" : fmt(x.pts)) : ""}
+                          {opens(x) && <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="ml-1 inline size-3.5 text-muted transition-transform group-open/p:rotate-180"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" /></svg>}
+                        </span>
                           </summary>
                           {opens(x) && <PlayerGameStats s={x} line={lineOf(x)} slug={slug} back={back} unit={single ? statKey : "FPTS"} />}
                         </details>
@@ -552,7 +568,10 @@ export function LineupStandings({
                           </span>
                         )}
                       </span>
-                      <span className={`shrink-0 font-bold tabular-nums ${s.g?.status === "scheduled" ? "text-faint" : ""}`}>{s.p ? fmt(s.pts) : ""}</span>
+                      <span className={`flex shrink-0 items-center font-bold tabular-nums ${s.g?.status === "scheduled" ? "text-faint" : ""}`}>
+                        {s.p ? fmt(s.pts) : ""}
+                        {opens(s) && <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="ml-1 inline size-3.5 text-muted transition-transform group-open/p:rotate-180"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" /></svg>}
+                      </span>
                     </summary>
                     {opens(s) && <PlayerGameStats s={s} line={lineOf(s)} slug={slug} back={back} unit={single ? statKey : "FPTS"} />}
                     </details>

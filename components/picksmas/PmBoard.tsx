@@ -64,7 +64,12 @@ export function PmGameCard({
   const ou = pickResult(g, choice.ou ? { userId: "", gameId: g.id, kind: "ou", teamId: null, side: choice.ou } : undefined);
 
   return (
-    <li className={`grid grid-cols-[minmax(0,1fr)_auto_4.5rem_4.5rem] gap-x-2 gap-y-1 border-b border-line py-2 lg:grid-cols-[minmax(0,1fr)_auto_3.5rem_4.25rem] lg:gap-x-1.5 lg:gap-y-0.5 lg:py-1 ${off ? "opacity-50" : ""}`}>
+    <li className={`relative grid grid-cols-[minmax(0,1fr)_auto_4.5rem_4.5rem] gap-x-2 gap-y-1 border-b border-line py-2 lg:grid-cols-[minmax(0,1fr)_auto_3.5rem_4.25rem] lg:gap-x-1.5 lg:gap-y-0.5 lg:py-1 ${off ? "opacity-50" : ""}`}>
+      {/* Under way or over: the whole game opens its box score and play-by-play, with the thin
+          accent outline on hover like the scoreboard's games. */}
+      {gameHref && (live || final) && (
+        <Link href={gameHref} scroll={false} aria-label={`${g.away.name} at ${g.home.name}: box score and play-by-play`} className="absolute -inset-x-1.5 inset-y-0.5 z-10 rounded-lg border border-transparent transition hover:border-accent" />
+      )}
       {/* Status line: time (or Live / Final) · TV · league, the lock countdown on the right. */}
       <div className="col-span-2 flex min-w-0 items-center gap-x-1.5 text-xs font-semibold text-muted lg:text-[11px]">
         <FitText min={8} className="flex-1 leading-normal">
