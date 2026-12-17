@@ -9,7 +9,8 @@ import { poolFormat } from "@/lib/formats";
 import { pmLocked, spreadLabel } from "@/lib/picksmas";
 import { getPicksmas } from "@/lib/picksmasData";
 import { requireCommissioner } from "@/lib/pool";
-import { addPicksmasTestData, reloadPicksmas, removePicksmasGameAction, removePicksmasTestData, savePicksmasLine } from "../../picksmas/actions";
+import { addPicksmasTestData, clearPicksmasSimulation, reloadPicksmas, removePicksmasGameAction, removePicksmasTestData, savePicksmasLine, simulatePicksmasGames } from "../../picksmas/actions";
+import { getPicksmasSim } from "@/lib/picksmasSim";
 import { isSiteOwner } from "@/lib/siteOwner";
 
 export const metadata: Metadata = { title: "Games" };
@@ -24,6 +25,9 @@ export default async function PicksmasGamesAdminPage({ params }: PageProps<"/p/[
   const ctx = await requireCommissioner(slug);
   if (poolFormat(ctx.pool.settings) !== "picksmas") notFound();
   const d = await getPicksmas(ctx);
+  const sim = isSiteOwner(ctx.user.email) ? await getPicksmasSim(ctx.pool.id) : null;
+  // The simulation's default stopping point: 76ers at Lakers, else the last game.
+  const simDefault = (d.games.find((g) => g.home.abbr === "LAL" && g.away.abbr === "PHI") ?? d.games[d.games.length - 1])?.id;
   const tz = ctx.settings.timezone;
   return (
     <div className="space-y-4">
@@ -113,6 +117,36 @@ export default async function PicksmasGamesAdminPage({ params }: PageProps<"/p/[
             </label>
             <SubmitButton kind="secondary" pending="Removing…">Remove test data</SubmitButton>
           </ActionForm>
+        </SettingsSection>
+      )}
+      {isSiteOwner(ctx.user.email) && d.games.length > 0 && (
+        <SettingsSection
+          title="Simulation"
+          description="For trying out Standings before Christmas Day. Fills in any entry's missing lineups, then makes up final scores and box scores for the chosen game and every game before it, from the players' season averages and the lines. Only this pool sees it: the real games and scores aren't touched. While it's on, the pool shows as locked. Run it again to re-roll; Clear ends it (the filled-in lineups stay)."
+        >
+          {sim && (
+            <p className="py-1 text-sm text-muted">
+              <span className="font-semibold text-ink">On:</span> {sim.games.size} game{sim.games.size === 1 ? "" : "s"} simulated.
+            </p>
+          )}
+          <ActionForm action={simulatePicksmasGames.bind(null, slug)} className="flex flex-wrap items-center gap-3 py-2">
+            <label className="flex min-w-0 items-center gap-2 text-sm text-muted">
+              Through
+              <select name="game_id" defaultValue={simDefault} className={`${settingInput} min-w-0 cursor-pointer`}>
+                {d.games.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.league.toUpperCase()} · {g.away.short} at {g.home.short} · {formatInTimeZone(g.startAt, tz, "h:mm a")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <SubmitButton pending="Simulating…">Simulate</SubmitButton>
+          </ActionForm>
+          {sim && (
+            <div className="pb-2">
+              <ActionButton action={clearPicksmasSimulation.bind(null, slug, null)} kind="secondary" pendingLabel="Clearing…">Clear simulation</ActionButton>
+            </div>
+          )}
         </SettingsSection>
       )}
     </div>

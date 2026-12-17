@@ -5,6 +5,7 @@ import type { ActionState } from "@/components/ActionForm";
 import { getPoolBase, requirePoolCommissioner } from "@/lib/pool";
 import { removePicksmasGame, syncPicksmas } from "@/lib/picksmasData";
 import { clearPicksmasTestData, seedPicksmasTestData } from "@/lib/picksmasDemo";
+import { clearPicksmasSim, simulatePicksmas } from "@/lib/picksmasSim";
 import { isSiteOwner } from "@/lib/siteOwner";
 import { getPlayerLog, type PmPlayerLog } from "@/lib/picksmasLog";
 import { getTeamLog, type PmTeamLog } from "@/lib/picksmasTeamLog";
@@ -133,6 +134,25 @@ export async function addPicksmasTestData(slug: string, _: ActionState): Promise
   if (r.error) return { error: r.error };
   refresh(slug);
   return { ok: `Added ${r.members} test members${r.lines ? ` and lines for ${r.lines} games` : ""}.` };
+}
+
+/** Site owner: fill every entry's missing lineups, then simulate the games through the chosen one. */
+export async function simulatePicksmasGames(slug: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const ctx = await requirePoolCommissioner(slug);
+  if (!isSiteOwner(ctx.user.email)) return { error: "Only the site owner can run a simulation." };
+  const r = await simulatePicksmas(ctx.pool, String(form.get("game_id") ?? ""));
+  if (r.error) return { error: r.error };
+  refresh(slug);
+  return { ok: `Simulated ${r.games} game${r.games === 1 ? "" : "s"}${r.lineups ? ` and filled ${r.lineups} missing lineup${r.lineups === 1 ? "" : "s"}` : ""}.` };
+}
+
+/** Site owner: end the simulation (the made-up scores and box scores; lineups stay). */
+export async function clearPicksmasSimulation(slug: string, _: ActionState): Promise<ActionState> {
+  const ctx = await requirePoolCommissioner(slug);
+  if (!isSiteOwner(ctx.user.email)) return { error: "Only the site owner can clear a simulation." };
+  await clearPicksmasSim(ctx.pool.id);
+  refresh(slug);
+  return { ok: "Simulation cleared." };
 }
 
 /** Site owner: remove every test member (and their picks and lineups). */
