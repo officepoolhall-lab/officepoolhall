@@ -20,13 +20,13 @@ import type { PicksmasData, PicksmasLineups } from "@/lib/picksmasData";
 import { DK, isDkContest, type DkContest } from "@/lib/picksmasDk";
 
 // Picksmas Standings, below the tabs (wide screens) or the contest drop-down (phones):
-// - a podium for the top 3, and the viewer's own spot (place, points, behind 1st, games final);
-// - Overall: points by contest group; tap a name for that entry's place and points in each contest;
+// - a podium for the top 3 (medals once the contest is over; Overall once the pool is), and the viewer's own spot (place, points, behind 1st, games final);
+// - Overall: points by contest group;
 // - Picks (spread and total together): wide screens show every entry's picks, a column a game,
 //   green when right and red when wrong; phones list the standings, tap a name for the picks;
-// - the lineup contests (All Day, Tiers, Showdowns, Single Stat): wide screens show every entry's
-//   lineup, a column a spot, with each player's points; phones list the standings, tap a name for
-//   the lineup. Every row says how many of the entry's players are still to finish.
+// - the lineup contests (All Day, Tiers, Showdowns, Single Stat): from tablets up, a card per
+//   entry with the whole lineup down it (2 to 4 across); phones list the standings, tap a name
+//   for the lineup. Every row says how many of the entry's players are still to finish.
 // Others' picks and players show once the pool locks (the server hides them until then).
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : (Math.round(n * 100) / 100).toString());
@@ -55,14 +55,25 @@ const chevron = (
 
 /** A pick or player cell's colours: green right, red wrong (softer while the game is on). */
 function tone(r: PmResult, provisional: boolean): string {
-  if (r === "win") return provisional ? "bg-[var(--win-fill)] text-win ring-1 ring-win/40" : "bg-win text-white";
-  if (r === "loss") return provisional ? "bg-[var(--loss-fill)] text-loss ring-1 ring-loss/40" : "bg-loss text-white";
+  if (r === "win") return provisional ? "bg-[var(--win-fill)] text-win ring-1 ring-win/25" : "bg-[color-mix(in_srgb,var(--win)_20%,transparent)] text-win ring-1 ring-win/45";
+  if (r === "loss") return provisional ? "bg-[var(--loss-fill)] text-loss ring-1 ring-loss/25" : "bg-[color-mix(in_srgb,var(--loss)_17%,transparent)] text-loss ring-1 ring-loss/45";
   if (r === "push") return "bg-surface text-muted ring-1 ring-line";
   return "bg-surface text-ink";
 }
 
+/** The place: a medal for the top 3 once the contest is over (Overall: once the whole pool is). */
 function Place({ place, final }: { place: number; final: boolean }) {
   return <span className="flex text-sm text-muted tabular-nums">{final && place <= 3 ? <Medal place={place} className="size-6" /> : place}</span>;
+}
+
+/** The podium's and cards' place: a medal once it's over, else the number in a ring. */
+function PlaceBadge({ place, final, big = false }: { place: number; final: boolean; big?: boolean }) {
+  if (final && place <= 3) return <Medal place={place} className={big ? "size-8" : "size-6"} />;
+  return (
+    <span className={`grid shrink-0 place-items-center rounded-full font-bold tabular-nums ring-2 ${place === 1 ? "text-accent ring-accent" : "text-muted ring-line"} ${big ? "size-8 text-sm" : "size-6 text-xs"}`}>
+      {place}
+    </span>
+  );
 }
 
 function EntryName({ name, mine }: { name: string; mine: boolean }) {
@@ -79,7 +90,7 @@ function EntryName({ name, mine }: { name: string; mine: boolean }) {
 type Ranked = { userId: string; name: string; place: number; points: number };
 
 /** The top 3 on a podium, and the viewer's own spot beside it. */
-function Leaders({ rows, me, unit, games }: { rows: Ranked[]; me: string; unit: string; games: PmGame[] }) {
+function Leaders({ rows, me, unit, games, final }: { rows: Ranked[]; me: string; unit: string; games: PmGame[]; final: boolean }) {
   const top = rows.slice(0, 3);
   const mine = rows.find((r) => r.userId === me);
   const lead = rows[0]?.points ?? 0;
@@ -97,7 +108,7 @@ function Leaders({ rows, me, unit, games }: { rows: Ranked[]; me: string; unit: 
               key={r.userId}
               className={`flex min-w-0 flex-col items-center rounded-xl border px-2 text-center ${first ? "border-accent pt-3 pb-3 shadow-sm" : "border-line pt-2 pb-2"} ${r.userId === me ? mineBg : "bg-bg"}`}
             >
-              <Medal place={Math.min(3, r.place)} className={first ? "size-8" : "size-6"} />
+              <PlaceBadge place={r.place} final={final} big={first} />
               <FitText min={9} className={`mt-1 w-full text-center font-semibold ${first ? "text-[15px]" : "text-sm"} ${r.userId === me ? "text-accent" : ""}`}>
                 <span className="md:hidden">{shortEntry(r.name)}</span>
                 <span className="hidden md:inline">{r.name}</span>
@@ -141,11 +152,11 @@ function Leaders({ rows, me, unit, games }: { rows: Ranked[]; me: string; unit: 
 
 // ---------- Overall ----------
 
-export function OverallStandings({ rows, me, final, games, contests }: { rows: PmOverallRow[]; me: string; final: boolean; games: PmGame[]; contests: Set<string> }) {
-  const grid = "grid grid-cols-[1.75rem_minmax(0,1fr)_repeat(6,2.6rem)_1rem] items-center gap-1 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(6,3.75rem)_1rem] sm:gap-2";
+export function OverallStandings({ rows, me, final, games }: { rows: PmOverallRow[]; me: string; final: boolean; games: PmGame[] }) {
+  const grid = "grid grid-cols-[1.75rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(6,3.75rem)] sm:gap-2";
   return (
     <>
-      <Leaders rows={rows.map((r) => ({ userId: r.userId, name: r.name, place: r.place, points: r.total }))} me={me} unit="points" games={games} />
+      <Leaders rows={rows.map((r) => ({ userId: r.userId, name: r.name, place: r.place, points: r.total }))} me={me} unit="points" games={games} final={final} />
       <div className={`${grid} ${headRow} !px-1 sm:!px-2`}>
         <span>#</span>
         <span>Entry</span>
@@ -156,42 +167,17 @@ export function OverallStandings({ rows, me, final, games, contests }: { rows: P
           </span>
         ))}
         <span className="text-center">Total</span>
-        <span />
       </div>
       {rows.map((r) => (
-        <details key={r.userId} className={`group border-b border-line ${r.userId === me ? mineBg : ""}`}>
-          <summary className={`${grid} row-link cursor-pointer list-none px-1 py-2 text-sm sm:px-2 [&::-webkit-details-marker]:hidden`}>
-            <Place place={r.place} final={final} />
-            <EntryName name={r.name} mine={r.userId === me} />
-            {PM_GROUPS.map((g) => {
-              const v = groupPoints(r as unknown as { byContest: Partial<Record<string, { points: number }>> }, g.contests);
-              return <span key={g.id} className={`text-center text-xs tabular-nums sm:text-sm ${v === null ? "text-faint" : "text-muted"}`}>{v === null ? "–" : fmt(v)}</span>;
-            })}
-            <span className="text-center font-bold tabular-nums">{fmt(r.total)}</span>
-            {chevron}
-          </summary>
-          {/* That entry's place and points in each contest. */}
-          <ul className="grid grid-cols-2 gap-1.5 px-1 pb-3 sm:grid-cols-3 sm:px-2 lg:grid-cols-5">
-            {PM_CONTESTS.map((c) => {
-              const v = r.byContest[c.id as keyof typeof r.byContest];
-              return (
-                <li key={c.id} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-surface px-2.5 py-1.5 text-xs">
-                  <FitText min={8} className="min-w-0 flex-1 text-muted">{c.label.replace("Showdown: ", "SD: ")}</FitText>
-                  <span className="shrink-0 tabular-nums">
-                    {v && contests.has(c.id) ? (
-                      <>
-                        {c.id !== "ats" && c.id !== "ou" && <span className="text-muted">{ordinal(v.place)} · </span>}
-                        <b className="text-ink">{fmt(v.points)}</b>
-                      </>
-                    ) : (
-                      <span className="text-faint">–</span>
-                    )}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </details>
+        <div key={r.userId} className={`${grid} border-b border-line px-1 py-2 text-sm sm:px-2 ${r.userId === me ? mineBg : ""}`}>
+          <Place place={r.place} final={final} />
+          <EntryName name={r.name} mine={r.userId === me} />
+          {PM_GROUPS.map((g) => {
+            const v = groupPoints(r as unknown as { byContest: Partial<Record<string, { points: number }>> }, g.contests);
+            return <span key={g.id} className={`text-center text-xs tabular-nums sm:text-sm ${v === null ? "text-faint" : "text-muted"}`}>{v === null ? "–" : fmt(v)}</span>;
+          })}
+          <span className="text-center font-bold tabular-nums">{fmt(r.total)}</span>
+        </div>
       ))}
     </>
   );
@@ -265,7 +251,7 @@ export function PicksStandings({ rows, d, me, final, tz }: { rows: PickRow[]; d:
   const wideCols = { gridTemplateColumns: `2rem minmax(9rem,13rem) repeat(${games.length}, minmax(5rem,1fr)) 4.5rem 3.5rem` };
   return (
     <>
-      <Leaders rows={rows} me={me} unit="points" games={games} />
+      <Leaders rows={rows} me={me} unit="points" games={games} final={final} />
 
       {/* Wide screens: every entry's picks, a column a game (spread over total). */}
       <div className="hidden overflow-x-auto lg:block">
@@ -358,20 +344,6 @@ function GameHeadInline({ g, tz }: { g: PmGame; tz: string }) {
 
 type Spot = { slot: string; p: PmPlayer | undefined; pts: number; g: PmGame | undefined; cpt: boolean };
 
-function PlayerCell({ s, tz }: { s: Spot; tz: string }) {
-  if (!s.p) return <span className="grid h-11 place-items-center rounded-lg bg-surface text-xs text-faint">—</span>;
-  const state = s.g?.status ?? "scheduled";
-  return (
-    <span className={`flex h-11 min-w-0 flex-col justify-center rounded-lg px-1.5 ${state === "in_progress" ? "bg-[var(--win-fill)] ring-1 ring-win/30" : state === "final" ? "bg-surface" : "border border-dashed border-line"}`}>
-      <FitText min={8} className={`text-[11px] leading-tight font-semibold ${s.cpt ? "text-[#a8741a]" : "text-ink"}`}>{shortPlayer(s.p)}</FitText>
-      <span className="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
-        <span className="truncate text-[10px] text-muted">{s.p.teamAbbr}</span>
-        {state === "scheduled" ? <span className="text-[10px] text-muted">{s.g ? timeOnly(s.g.startAt, tz) : ""}</span> : <b className={state === "in_progress" ? "text-win" : "text-ink"}>{fmt(s.pts)}</b>}
-      </span>
-    </span>
-  );
-}
-
 export function LineupStandings({
   contest,
   rows,
@@ -410,50 +382,66 @@ export function LineupStandings({
   /** Players still to finish (not started, or on the floor or field now). */
   const left = (spots: Spot[]) => spots.filter((s) => s.p && s.g?.status !== "final").length;
   const relevant = games.filter((g) => [...lineupOf.values()].some((keys) => keys.some((k) => l.players.get(k)?.gameId === g.id)));
-  const wideCols = { gridTemplateColumns: `2rem minmax(9rem,13rem) repeat(${slots.length}, minmax(5.25rem,1fr)) 3.25rem 4rem` };
   const mobileGrid = "grid grid-cols-[1.75rem_minmax(0,1fr)_3.75rem_3.75rem_1rem] items-center gap-1.5";
   const ranked = rows.map((r) => ({ userId: r.userId, name: r.name, place: r.place, points: r.points }));
   return (
     <>
-      <Leaders rows={ranked} me={me} unit={unit} games={relevant.length ? relevant : games} />
+      <Leaders rows={ranked} me={me} unit={unit} games={relevant.length ? relevant : games} final={final} />
 
-      {/* Wide screens: every entry's lineup, a column a spot, with each player's points. */}
-      <div className="hidden overflow-x-auto lg:block">
-        <div className="min-w-max">
-          <div className={`grid items-end gap-1.5 ${headRow}`} style={wideCols}>
-            <span>#</span>
-            <span>Entry</span>
-            {slots.map((s, i) => (
-              <span key={i} className={`text-center ${s === "CPT" ? "text-[#a8741a]" : ""}`}>{single ? `Player ${s}` : DK[contest as DkContest].kind === "tiers" ? `Tier ${s.slice(1)}` : s}</span>
-            ))}
-            <span className="text-center">Left</span>
-            <span className="text-right">{single ? statKey : "Pts"}</span>
-          </div>
-          {rows.map((r) => {
-            const spots = spotsOf(r.userId);
-            return (
-              <div key={r.userId} className={`grid items-center gap-1.5 border-b border-line px-2 py-1.5 text-sm ${r.userId === me ? mineBg : ""}`} style={wideCols}>
-                <Place place={r.place} final={final} />
-                <EntryName name={r.name} mine={r.userId === me} />
-                {spots.map((s, i) => (
-                  <PlayerCell key={i} s={s} tz={tz} />
-                ))}
-                <span className={`text-center text-sm tabular-nums ${left(spots) ? "font-semibold text-ink" : "text-faint"}`}>{left(spots)}</span>
-                <span className="text-right text-base font-extrabold tabular-nums">{fmt(r.points)}</span>
-              </div>
-            );
-          })}
-        </div>
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
-          <span className="flex items-center gap-1.5"><span className="inline-block size-3 rounded bg-surface" /> Finished</span>
-          <span className="flex items-center gap-1.5"><span className="inline-block size-3 rounded bg-[var(--win-fill)] ring-1 ring-win/30" /> Playing now</span>
-          <span className="flex items-center gap-1.5"><span className="inline-block size-3 rounded border border-dashed border-line" /> Still to play</span>
-          <span>Left: players still to finish.</span>
-        </p>
+      {/* Tablets and wider: a card per entry with the whole lineup down it, 2 to 4 across. */}
+      <div className="hidden gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {rows.map((r) => {
+          const spots = spotsOf(r.userId);
+          const n = left(spots);
+          const mine = r.userId === me;
+          return (
+            <article key={r.userId} className={`min-w-0 overflow-hidden rounded-xl border ${mine ? "border-accent shadow-sm" : "border-line"}`}>
+              <header className={`flex items-center gap-2.5 border-b border-line px-3 py-2 ${mine ? mineBg : "bg-[color-mix(in_srgb,var(--accent)_4%,transparent)]"}`}>
+                <PlaceBadge place={r.place} final={final} />
+                <span className="min-w-0 flex-1">
+                  <FitText min={10} className={`font-bold ${mine ? "text-accent" : "text-ink"}`}>{r.name}</FitText>
+                  <span className={`block text-[11px] ${n ? "text-muted" : "text-faint"}`}>{n ? `${n} player${n === 1 ? "" : "s"} left` : "All finished"}</span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="block text-xl leading-none font-extrabold tabular-nums">{fmt(r.points)}</span>
+                  <span className="text-[10px] tracking-wide text-muted uppercase">{single ? statKey : "pts"}</span>
+                </span>
+              </header>
+              {!spots.some((x) => x.p) ? (
+                <p className="px-3 py-4 text-xs text-muted">{mine ? "No lineup yet." : "The lineup shows once the pool locks."}</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {spots.map((x, i) => {
+                    const state = x.g?.status ?? "scheduled";
+                    return (
+                      <li key={i} className={`grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-2 border-l-2 px-2.5 py-1.5 ${state === "in_progress" ? "border-l-win bg-[var(--win-fill)]" : "border-l-transparent"}`}>
+                        <span className={`text-[11px] font-bold ${x.cpt ? "text-[#a8741a]" : "text-muted"}`}>{single ? i + 1 : DK[contest as DkContest].kind === "tiers" ? `T${x.slot.slice(1)}` : x.slot}</span>
+                        <span className="min-w-0">
+                          <FitText min={9} className={`text-[13px] leading-tight font-semibold ${state === "scheduled" ? "text-muted" : "text-ink"}`}>{x.p ? shortPlayer(x.p) : "—"}</FitText>
+                          {x.p && (
+                            <span className={`block text-[10px] leading-tight ${state === "in_progress" ? "text-win" : "text-muted"}`}>
+                              {x.p.teamAbbr}
+                              {x.g ? ` · ${state === "final" ? "Final" : state === "in_progress" ? (x.g.detail ?? "Live") : timeOnly(x.g.startAt, tz)}` : ""}
+                            </span>
+                          )}
+                        </span>
+                        <span className={`text-right text-sm font-bold tabular-nums ${state === "scheduled" ? "text-faint" : "text-ink"}`}>{x.p ? (state === "scheduled" ? "–" : fmt(x.pts)) : ""}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </article>
+          );
+        })}
       </div>
+      <p className="mt-2 hidden flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted sm:flex">
+        <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-1 rounded bg-win" /> Playing now</span>
+        <span>Gray names are still to play.</span>
+      </p>
 
       {/* Phones: the standings; tap a name for the lineup. */}
-      <div className="lg:hidden">
+      <div className="sm:hidden">
         <div className={`${mobileGrid} ${headRow}`}>
           <span>#</span>
           <span>Entry</span>
