@@ -302,7 +302,8 @@ export function PicksStandings({ rows, d, me, final, tz }: { rows: PickRow[]; d:
             key={r.userId}
             outer
             enabled
-            className={`border-b border-line ${r.userId === me ? mineBg : ""}`}
+            // A thin accent line between entries, so each opened lineup clearly ends.
+            className={`border-b border-accent/70 ${r.userId === me ? mineBg : ""}`}
             rowClassName={`${mobileGrid} px-2 py-2.5 text-sm`}
             summary={
               <>
@@ -504,7 +505,8 @@ export function LineupStandings({
               key={r.userId}
               outer
               enabled
-              className={`border-b border-line ${r.userId === me ? mineBg : ""}`}
+              // A thin accent line between entries, so each opened lineup clearly ends.
+            className={`border-b border-accent/70 ${r.userId === me ? mineBg : ""}`}
               rowClassName={`${mobileGrid} px-2 py-2.5 text-sm`}
               summary={
                 <>
