@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { PlayerProfile } from "@/lib/espnProfiles";
 import { basketballRow, footballRows, type StatRow } from "@/lib/picksmasStatRows";
 
-// Standings: a player's line in one game, from his game log: football Passing, then Rushing, then
-// Receiving (only what he did, the key columns); basketball one row. Loads his game log from ESPN the first time his row is opened, and picks
+// Standings: a player's line in one game, as one game-log row: FPTS, then only the stats that
+// count toward his fantasy points. Loads his game log from ESPN the first time his row is opened, and picks
 // out that game (same day and opponent). A game ESPN doesn't have (a defense, or a simulated
 // game) falls back to the pool's own numbers.
 
@@ -16,7 +16,6 @@ export function PmGameLogLine({
   espnId,
   gameStart,
   opponent,
-  unit,
   fallback,
 }: {
   sport: "nfl" | "nba";
@@ -24,7 +23,8 @@ export function PmGameLogLine({
   gameStart: string;
   /** The other team's abbreviation, to tell the game apart in his log. */
   opponent: string;
-  unit: string;
+  /** Unused: FPTS always heads the line. */
+  unit?: string;
   fallback: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -52,6 +52,7 @@ export function PmGameLogLine({
   const day = dayET(gameStart);
   // His line for that day, as short rows (see picksmasStatRows).
   let rows: StatRow[] = [];
+  let fpts: number | undefined;
   if (data && typeof data === "object") {
     for (const t of data.tables) {
       const gi = t.games.findIndex((g) => g.date && dayET(g.date) === day && (!opponent || g.opponent?.toUpperCase() === opponent.toUpperCase()));
@@ -68,33 +69,41 @@ export function PmGameLogLine({
           return i < 0 ? undefined : stats[i];
         });
       }
-      if (rows.length) break;
+      if (rows.length) {
+        fpts = t.fpts?.games[gi];
+        break;
+      }
     }
   }
 
   return (
     <div ref={ref}>
-      {data === "loading" ? <p className="py-1 text-xs text-muted">Loading his game log…</p> : rows.length ? <StatGrid rows={rows} /> : fallback}
+      {data === "loading" ? <p className="py-1 text-xs text-muted">Loading his game log…</p> : rows.length ? <StatGrid rows={rows} fpts={fpts} /> : fallback}
     </div>
   );
 }
 
-/** Short stat rows, label over number, sized to fit the card's width (no scrolling). */
-export function StatGrid({ rows }: { rows: StatRow[] }) {
-  const named = rows.some((r) => r.name);
+/** The line as the game log shows it: a row of column labels over a row of numbers, FPTS first. */
+export function StatGrid({ rows, fpts }: { rows: StatRow[]; fpts?: number }) {
+  const cells = rows.flatMap((r) => r.cells);
   return (
-    <div className="space-y-1.5">
-      {rows.map((r, i) => (
-        <div key={i} className="grid items-end gap-x-1" style={{ gridTemplateColumns: `${named ? "4.5rem " : ""}repeat(${r.cells.length}, minmax(0, 1fr))` }}>
-          {named && <span className="pb-0.5 text-[10px] font-semibold tracking-wide text-muted uppercase">{r.name}</span>}
-          {r.cells.map(([label, value]) => (
-            <span key={label} className="min-w-0 text-center">
-              <span className="block truncate text-[9px] font-semibold tracking-wide text-muted uppercase">{label}</span>
-              <span className="block truncate text-sm font-bold tabular-nums">{value}</span>
-            </span>
+    <table className="w-full table-fixed border-separate border-spacing-0 text-xs whitespace-nowrap tabular-nums">
+      <thead>
+        <tr className="text-muted">
+          {fpts !== undefined && <th className="border-b border-line px-1 py-1 text-right font-semibold text-ink">FPTS</th>}
+          {cells.map(([label], i) => (
+            <th key={i} className="truncate border-b border-line px-1 py-1 text-right font-medium">{label}</th>
           ))}
-        </div>
-      ))}
-    </div>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          {fpts !== undefined && <td className="px-1 py-1 text-right font-bold">{Math.round(fpts * 10) / 10}</td>}
+          {cells.map(([, value], i) => (
+            <td key={i} className="px-1 py-1 text-right">{value}</td>
+          ))}
+        </tr>
+      </tbody>
+    </table>
   );
 }

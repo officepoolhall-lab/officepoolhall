@@ -363,9 +363,7 @@ function PlayerGameStats({ s, line, slug, back, unit }: { s: Spot; line: Record<
             {s.g.away.abbr} @ {s.g.home.abbr}
             {s.g.home.score !== null ? ` · ${s.g.away.score}–${s.g.home.score}` : ""} · {s.g.status === "final" ? "Final" : (s.g.detail ?? "Live")}
           </span>
-          <b className="text-ink tabular-nums">
-            {fmt(s.pts)} {unit}
-          </b>
+
         </div>
         {/* As in his game log: the same columns for this game, with his fantasy points. */}
         <PmGameLogLine
@@ -373,12 +371,12 @@ function PlayerGameStats({ s, line, slug, back, unit }: { s: Spot; line: Record<
           espnId={s.p.espnId}
           gameStart={s.g.startAt}
           opponent={s.p.teamId === s.g.home.id ? s.g.away.abbr : s.g.home.abbr}
-          unit="FPTS"
+          unit={unit}
           fallback={
             <>
         {line ? (
           // The pool's own line, in the same short rows.
-          <StatGrid rows={nba ? basketballRow((k) => (line[k] === undefined ? undefined : String(line[k]))) : poolFootballRows(line)} />
+          <StatGrid fpts={s.pts} rows={nba ? basketballRow((k) => (line[k] === undefined ? undefined : String(line[k]))) : poolFootballRows(line)} />
         ) : (
           <p className="text-xs text-muted">No stats for him in this game yet.</p>
         )}
