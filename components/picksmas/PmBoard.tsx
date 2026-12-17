@@ -6,6 +6,7 @@ import { FitText } from "@/components/FitText";
 import { formatDuration, formatSpread, timeOnly } from "@/lib/format";
 import { pickResult, pmLocked, type PmGame, type PmPick, type PmResult } from "@/lib/picksmas";
 import { savePicksmasPick } from "@/app/p/[slug]/picksmas/actions";
+import Link from "next/link";
 import { PmTeamCard } from "./PmTeamCard";
 
 // Picksmas game cards, laid out like the Pick 'Em board's (GameRow): a status line, then a row
@@ -37,6 +38,7 @@ export function PmGameCard({
   onPick,
   showResult = true,
   onTeam,
+  gameHref,
 }: {
   g: PmGame;
   choice: Choice;
@@ -46,8 +48,10 @@ export function PmGameCard({
   editable: boolean;
   onPick?: (kind: "ats" | "ou", value: string) => void;
   showResult?: boolean;
-  /** Open a team's card (recent results against the spread and total). */
+  /** Open a team's card (recent results against the spread and total), before the game starts. */
   onTeam?: (team: PmGame["home"]) => void;
+  /** The game's pop-up (box score and play-by-play): once it starts, the teams open it. */
+  gameHref?: string;
 }) {
   const locked = pmLocked(g, now);
   const final = g.status === "final";
@@ -77,6 +81,11 @@ export function PmGameCard({
           <span className="font-normal"> · {g.league.toUpperCase()}</span>
           {locked && <LockIcon className="ml-1.5 inline size-3 align-[-2px] text-muted" />}
         </FitText>
+        {gameHref && (live || final) && (
+          <Link href={gameHref} scroll={false} className="ml-auto shrink-0 font-semibold whitespace-nowrap text-accent hover:underline">
+            Box score ›
+          </Link>
+        )}
         {countdown && (
           <span className={`ml-auto shrink-0 whitespace-nowrap tabular-nums ${msToLock < 15 * 60_000 ? "text-live" : "font-normal"}`}>Locks in {formatDuration(msToLock)}</span>
         )}
@@ -95,7 +104,14 @@ export function PmGameCard({
         return (
           // Its own columns matching the card's (not a CSS subgrid, which older Chromebooks stack).
           <div key={side} className="col-span-full grid grid-cols-[minmax(0,1fr)_auto_4.5rem_4.5rem] items-center gap-x-2 lg:grid-cols-[minmax(0,1fr)_auto_3.5rem_4.25rem] lg:gap-x-1.5">
-            {onTeam ? (
+            {gameHref && (live || final) ? (
+              // Under way or over: the team opens the game (box score and play-by-play).
+              <Link href={gameHref} scroll={false} aria-label={`${g.away.name} at ${g.home.name}: box score and play-by-play`} className="row-link flex min-w-0 cursor-pointer items-center gap-2 text-left">
+                <TeamLogo src={team.logo} abbr={team.abbr} className="size-6 lg:size-4" />
+                <FitText min={10} className="row-name text-[15px] leading-tight font-semibold text-ink transition lg:text-[13px]">{team.short}</FitText>
+                <span className="-ml-1 shrink-0 text-[9px] font-medium tracking-wide text-faint uppercase lg:text-[8px]">{side === "home" ? "Home" : "Away"}</span>
+              </Link>
+            ) : onTeam ? (
               <button type="button" onClick={() => onTeam(team)} aria-label={`${team.name}: recent results against the spread and total`} className="row-link flex min-w-0 cursor-pointer items-center gap-2 text-left">
                 <TeamLogo src={team.logo} abbr={team.abbr} className="size-6 lg:size-4" />
                 <FitText min={10} className="row-name text-[15px] leading-tight font-semibold text-ink underline decoration-line decoration-dotted underline-offset-4 transition lg:text-[13px]">{team.short}</FitText>
@@ -233,6 +249,7 @@ export function PmBoard({
               editable={!readOnly && !pmLocked(g, now)}
               onPick={(kind, value) => pick(g, kind, value)}
               onTeam={setTeam}
+              gameHref={`/p/${slug}/game/${g.id}?back=${encodeURIComponent(`/p/${slug}/picks`)}`}
             />
           ))}
         </ul>
