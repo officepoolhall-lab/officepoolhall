@@ -42,6 +42,8 @@ export type PlayerGame = {
 export type PlayerTable = {
   name: string;
   labels: string[];
+  /** ESPN's stat names beside the labels ("passingYards"), when it gives them. */
+  names?: string[];
   games: PlayerGame[];
   totals: string[] | null;
   averages: string[] | null;
@@ -149,6 +151,9 @@ export async function getPlayerProfile(sport: GameSport, athleteId: string, opts
     tables.push({
       name: str(seasonType?.displayName) ?? "This season",
       labels: reorder(labels, order)!,
+      // ESPN's stat names in the same order, so a column can be told apart from another with the
+      // same label (football's YDS and TD for passing, rushing and receiving).
+      ...(names.length === labels.length ? { names: reorder(names, order)! } : {}),
       games: shown.map((g) => ({ ...g, stats: reorder(g.stats, order)! })),
       totals: reorder(totals, order),
       averages: reorder(averages, order),

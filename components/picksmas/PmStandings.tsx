@@ -19,7 +19,8 @@ import {
 } from "@/lib/picksmas";
 import type { PicksmasData, PicksmasLineups } from "@/lib/picksmasData";
 import { DK, isDkContest, type DkContest } from "@/lib/picksmasDk";
-import { PmGameLogLine } from "./PmGameLogLine";
+import { PmGameLogLine, StatGrid } from "./PmGameLogLine";
+import { basketballRow, poolFootballRows } from "@/lib/picksmasStatRows";
 
 // Picksmas Standings, below the tabs (wide screens) or the contest drop-down (phones):
 // - a podium for the top 3 (medals once the contest is over; Overall once the pool is), and the viewer's own spot (place, points, behind 1st, games final);
@@ -354,12 +355,6 @@ type Spot = { slot: string; p: PmPlayer | undefined; pts: number; g: PmGame | un
 function PlayerGameStats({ s, line, slug, back, unit }: { s: Spot; line: Record<string, number> | undefined; slug: string; back: string; unit: string }) {
   if (!s.p || !s.g) return null;
   const nba = s.p.league === "nba";
-  const ORDER = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "3PT", "TO"];
-  const entries = !line
-    ? []
-    : nba
-      ? ORDER.filter((k) => line[k] !== undefined).map((k) => [k, line[k]!] as const)
-      : Object.entries(line).filter(([k]) => k !== "DKFP").slice(0, 12);
   return (
     <div className="px-2.5 pb-2.5">
       <div className="rounded-lg bg-surface px-2.5 py-2">
@@ -382,27 +377,8 @@ function PlayerGameStats({ s, line, slug, back, unit }: { s: Spot; line: Record<
           fallback={
             <>
         {line ? (
-          // The pool's own line, laid out like the game log: FPTS first, then his numbers.
-          <div className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-xs whitespace-nowrap tabular-nums">
-              <thead>
-                <tr className="text-muted">
-                  <th className="border-b border-line px-1.5 py-1 text-right font-semibold text-ink">{unit}</th>
-                  {entries.map(([k]) => (
-                    <th key={k} className="border-b border-line px-1.5 py-1 text-right font-medium">{k}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="px-1.5 py-1 text-right font-bold">{fmt(s.pts)}</td>
-                  {entries.map(([k, v]) => (
-                    <td key={k} className="px-1.5 py-1 text-right">{v}</td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          // The pool's own line, in the same short rows.
+          <StatGrid rows={nba ? basketballRow((k) => (line[k] === undefined ? undefined : String(line[k]))) : poolFootballRows(line)} />
         ) : (
           <p className="text-xs text-muted">No stats for him in this game yet.</p>
         )}
