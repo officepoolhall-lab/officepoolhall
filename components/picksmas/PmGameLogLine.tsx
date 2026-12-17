@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { PmGame, PmPlayer } from "@/lib/picksmas";
 import type { PlayerProfile } from "@/lib/espnProfiles";
-import { basketballRow, footballRows, type StatRow } from "@/lib/picksmasStatRows";
+import { basketballRow, footballRows, poolFootballRows, type StatRow } from "@/lib/picksmasStatRows";
 
 // Standings: a player's line in one game, as one game-log row of only the stats that count toward
 // his fantasy points (his points themselves are on his row, just above). Loads his game log from ESPN the first time his row is opened, and picks
@@ -31,10 +33,14 @@ export function PmGameLogLine({
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<PlayerProfile | "loading" | "failed" | null>(null);
 
-  // Only once his row is opened: listen to the <details> around it.
+  // Only once his row is opened: inside a <details>, when it opens; otherwise (PmToggle mounts
+  // it only when open) straight away.
   useEffect(() => {
     const details = ref.current?.closest("details");
-    if (!details) return;
+    if (!details) {
+      setOpen(true);
+      return;
+    }
     const on = () => setOpen(details.open);
     on();
     details.addEventListener("toggle", on);
@@ -101,5 +107,94 @@ export function StatGrid({ rows, fpts }: { rows: StatRow[]; fpts?: number }) {
         </tr>
       </tbody>
     </table>
+  );
+}
+
+/**
+ * A row that opens below itself when tapped (a plain button, not <details>, so it works the same
+ * in every browser, Safari on iPhone included). `enabled` false: just the row. The row's own
+ * links and buttons keep their clicks.
+ */
+export function PmToggle({
+  summary,
+  children,
+  enabled,
+  className = "",
+  rowClassName = "",
+  outer = false,
+}: {
+  summary: ReactNode;
+  children: ReactNode;
+  enabled: boolean;
+  className?: string;
+  rowClassName?: string;
+  /** An entry's row, with players' rows inside it: its own arrow group, so they turn separately. */
+  outer?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!enabled) return <div className={className}><div className={rowClassName}>{summary}</div></div>;
+  return (
+    <div className={`${outer ? "group/e" : "group/p"} ${className}`} data-open={open}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={(e) => {
+          // A link or button inside the row (a name that opens his card) keeps its own click.
+          if ((e.target as HTMLElement).closest("a,button")) return;
+          setOpen((o) => !o);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen((o) => !o);
+          }
+        }}
+        className={`row-link cursor-pointer ${rowClassName}`}
+      >
+        {summary}
+      </div>
+      {open && children}
+    </div>
+  );
+}
+
+/** The arrow that shows a row opens (turns over when it's open). */
+export function ToggleArrow({ outer = false }: { outer?: boolean }) {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className={`ml-1 inline size-3.5 shrink-0 text-muted transition-transform ${outer ? "group-data-[open=true]/e:rotate-180" : "group-data-[open=true]/p:rotate-180"}`}>
+      <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
+    </svg>
+  );
+}
+
+/** A player's line in his game (his game log's, else the pool's own) and a link to the whole game. */
+export function PmPlayerGamePanel({ p, g, line, slug, back, className = "px-2.5 pb-2.5" }: { p: PmPlayer; g: PmGame; line: Record<string, number> | undefined; slug: string; back: string; className?: string }) {
+  const nba = p.league === "nba";
+  return (
+    <div className={className}>
+      <div className="rounded-lg bg-surface px-2.5 py-2">
+        <div className="mb-1.5 text-[11px] text-muted">
+          {g.away.abbr} @ {g.home.abbr}
+          {g.home.score !== null ? ` · ${g.away.score}–${g.home.score}` : ""} · {g.status === "final" ? "Final" : (g.detail ?? "Live")}
+        </div>
+        <PmGameLogLine
+          sport={p.league}
+          espnId={p.espnId}
+          gameStart={g.startAt}
+          opponent={p.teamId === g.home.id ? g.away.abbr : g.home.abbr}
+          fallback={
+            line ? (
+              <StatGrid rows={nba ? basketballRow((k) => (line[k] === undefined ? undefined : String(line[k]))) : poolFootballRows(line)} />
+            ) : (
+              <p className="text-xs text-muted">No stats for him in this game yet.</p>
+            )
+          }
+        />
+        <Link href={`/p/${slug}/game/${g.id}?back=${encodeURIComponent(back)}`} scroll={false} className="mt-1.5 inline-block text-xs font-semibold text-accent hover:underline">
+          Box score and play-by-play ›
+        </Link>
+      </div>
+    </div>
   );
 }

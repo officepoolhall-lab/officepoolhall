@@ -11,6 +11,7 @@ import { PmPlayerCard } from "./PmPlayerCard";
 import { PmSearch } from "./PmSearch";
 import { PlayerDialog } from "@/components/ProfileDialogs";
 import { PmPickSheet, slotName } from "./PmPickSheet";
+import { PmPlayerGamePanel, PmToggle, ToggleArrow } from "./PmGameLogLine";
 import { useFitScreen } from "./useFitScreen";
 
 // One DraftKings-style lineup on My Picks (All Day, Tiers or Showdown). Laid out the way
@@ -64,6 +65,7 @@ export function PmDkBuilder({
   timezone,
   readOnly,
   owned = null,
+  lines = {},
 }: {
   slug: string;
   meta: DkMeta;
@@ -74,6 +76,8 @@ export function PmDkBuilder({
   readOnly: boolean;
   /** Once the pool locks: each player's ownership across the pool (percent). */
   owned?: Record<string, number> | null;
+  /** Each lineup player's line in his game so far (the pool's box scores), for his drop-down. */
+  lines?: Record<string, Record<string, number>>;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -406,6 +410,35 @@ export function PmDkBuilder({
         {meta.slots.map((slot, i) => {
           const p = byKey.get(lineup[i] ?? "");
           const cpt = slot === "CPT";
+          const pg = p ? gameOf.get(p.gameId) : undefined;
+          // Once his game starts: click his row for his line in it (his name still opens his card).
+          if (p && pg && pg.status !== "scheduled")
+            return (
+              <li key={i}>
+                <PmToggle
+                  enabled
+                  rowClassName={`${lcols} min-h-10 px-1 py-1.5 text-sm`}
+                  summary={
+                    <>
+                      <span className={`text-xs font-bold ${cpt ? "text-[#a8741a]" : "text-ink"}`}>{meta.kind === "tiers" ? `T${slot.slice(1)}` : slot}</span>
+                      <span className="min-w-0">
+                        {nameCell(p)}
+                        <span className="block text-[11px] text-muted sm:hidden">{opp(p)}</span>
+                        {ownTag(p)}
+                      </span>
+                      <span className="hidden text-[13px] text-muted tabular-nums sm:block">{opp(p)}</span>
+                      <span className="justify-self-end font-semibold tabular-nums">{fmt(Math.round(p.pts * (cpt ? 1.5 : 1) * 100) / 100)}</span>
+                      <span className="justify-self-end font-semibold tabular-nums">{meta.cap ? price(p, slot) : `T${p.tier}`}</span>
+                      <span className="flex justify-end">
+                        <ToggleArrow />
+                      </span>
+                    </>
+                  }
+                >
+                  <PmPlayerGamePanel p={p} g={pg} line={lines[p.key]} slug={slug} back={`/p/${slug}/picks`} className="px-1 pb-2" />
+                </PmToggle>
+              </li>
+            );
           return (
             <li key={i} className={`${lcols} min-h-10 px-1 py-1.5 text-sm`}>
               <span className={`text-xs font-bold ${cpt ? "text-[#a8741a]" : "text-ink"}`}>{meta.kind === "tiers" ? `T${slot.slice(1)}` : slot}</span>
@@ -490,6 +523,37 @@ export function PmDkBuilder({
           const p = byKey.get(lineup[i] ?? "");
           const cpt = slot === "CPT";
           const lock = p ? locked(p) : false;
+          const pg = p ? gameOf.get(p.gameId) : undefined;
+          // Once his game starts: tap him for his line in it.
+          if (p && pg && pg.status !== "scheduled")
+            return (
+              <li key={i} className="rounded-[10px] border border-line">
+                <PmToggle
+                  enabled
+                  rowClassName="flex min-h-16 items-center gap-3 px-3 py-2"
+                  summary={
+                    <>
+                      <span className={`w-11 shrink-0 text-lg font-bold ${cpt ? "text-[#a8741a]" : "text-ink"}`}>{spotLabel(slot)}</span>
+                      {face(p)}
+                      <span className="min-w-0 flex-1">
+                        <FitText min={10} className="row-name block text-[15px] leading-tight font-semibold text-ink transition">{p.name}</FitText>
+                        <span className="block text-xs text-muted tabular-nums">
+                          {opp(p)} · {when(p)}
+                          {ownTag(p, true)}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right tabular-nums">
+                        <span className="block text-[15px] font-bold">{fmt(Math.round(p.pts * (cpt ? 1.5 : 1) * 100) / 100)}</span>
+                        <span className="block text-[11px] text-muted">{meta.cap ? price(p, slot) : `Tier ${p.tier}`}</span>
+                      </span>
+                      <ToggleArrow />
+                    </>
+                  }
+                >
+                  <PmPlayerGamePanel p={p} g={pg} line={lines[p.key]} slug={slug} back={`/p/${slug}/picks`} className="px-3 pb-3" />
+                </PmToggle>
+              </li>
+            );
           return (
             <li key={i} className={`flex min-h-16 items-center gap-3 rounded-[10px] border px-3 py-2 ${p ? "border-line" : "border-dashed border-line"}`}>
               <span className={`w-11 shrink-0 text-lg font-bold ${cpt ? "text-[#a8741a]" : "text-ink"}`}>{spotLabel(slot)}</span>
@@ -624,7 +688,12 @@ export function PmDkBuilder({
   );
 
   // Along the bottom on phones (over the list too): spots filled, salary left, and per open spot.
-  const phoneBar = !readOnly && (
+  // Players still to finish (for the bar once games are under way).
+  const toFinish = lineup.filter((k) => {
+    const p = byKey.get(k);
+    return p && gameOf.get(p.gameId)?.status !== "final";
+  }).length;
+  const phoneBar = (!readOnly || started) && (
     <div data-bottom-bar className="fixed inset-x-0 bottom-0 z-[45] border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
       <div className="px-[max(1rem,env(safe-area-inset-left))] py-2 text-sm tabular-nums">
         {notice && (
@@ -632,30 +701,45 @@ export function PmDkBuilder({
             {notice}
           </p>
         )}
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-muted">
-            Spots filled <b className="text-ink">{meta.slots.length - open}/{meta.slots.length}</b>
-          </span>
-          {meta.cap ? (
+        {started ? (
+          // Once games start: the lineup's total, and how many players are still to finish.
+          <div className="flex items-center justify-between gap-3">
             <span className="text-muted">
-              Salary left <b className={left < 0 ? "text-loss" : "text-ink"}>{money(left)}</b>
+              {toFinish ? (
+                <>
+                  <b className="text-ink">{toFinish}</b> player{toFinish === 1 ? "" : "s"} left
+                </>
+              ) : (
+                "All finished"
+              )}
             </span>
-          ) : (
-            started && (
+            <span className="flex items-baseline gap-2">
+              <span className="text-xs font-bold tracking-wide text-muted uppercase">Total points</span>
+              <span className="text-xl font-extrabold text-ink">{fmt(Math.round(total * 100) / 100)}</span>
+            </span>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-3">
               <span className="text-muted">
-                Pts <b className="text-ink">{fmt(Math.round(total * 100) / 100)}</b>
+                Spots filled <b className="text-ink">{meta.slots.length - open}/{meta.slots.length}</b>
               </span>
-            )
-          )}
-        </div>
-        <div className="mt-0.5 flex items-center justify-between gap-3 text-xs">
-          <button type="button" onClick={clear} disabled={!lineup.some(Boolean)} className="cursor-pointer text-muted transition hover:text-accent disabled:cursor-default disabled:opacity-50">
-            Clear lineup
-          </button>
-          <span role="status" aria-live="polite" className="text-muted">
-            {saving ? "Saving…" : meta.cap && open ? <>Avg. left per player <b className={left < 0 ? "text-loss" : "text-ink"}>{money(perSpot)}</b></> : !open ? "Lineup set" : ""}
-          </span>
-        </div>
+              {meta.cap ? (
+                <span className="text-muted">
+                  Salary left <b className={left < 0 ? "text-loss" : "text-ink"}>{money(left)}</b>
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-0.5 flex items-center justify-between gap-3 text-xs">
+              <button type="button" onClick={clear} disabled={!lineup.some(Boolean)} className="cursor-pointer text-muted transition hover:text-accent disabled:cursor-default disabled:opacity-50">
+                Clear lineup
+              </button>
+              <span role="status" aria-live="polite" className="text-muted">
+                {saving ? "Saving…" : meta.cap && open ? <>Avg. left per player <b className={left < 0 ? "text-loss" : "text-ink"}>{money(perSpot)}</b></> : !open ? "Lineup set" : ""}
+              </span>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
