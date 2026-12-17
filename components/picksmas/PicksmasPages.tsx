@@ -363,7 +363,7 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
       ) : tab === "picks" ? (
         <PicksStandings rows={picksRows(contests.ats, contests.ou, perPick)} d={d} me={me} final={final} tz={tz} />
       ) : isLineupContest(tab) && contests[tab] ? (
-        <LineupStandings contest={tab} rows={contests[tab]} l={l} games={gamesFor(tab)} me={me} final={allDecided(gamesFor(tab))} tz={tz} statKey={statKey} statLabel={statLabel} />
+        <LineupStandings slug={slug} contest={tab} rows={contests[tab]} l={l} games={gamesFor(tab)} me={me} final={allDecided(gamesFor(tab))} tz={tz} statKey={statKey} statLabel={statLabel} />
       ) : (
         <Empty>{SOON}</Empty>
       )}
