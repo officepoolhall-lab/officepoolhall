@@ -99,7 +99,9 @@ function Leaders({ rows, me, unit, games, final }: { rows: Ranked[]; me: string;
   // 2nd, 1st, 3rd: the winner in the middle, raised.
   const order = top.length === 3 ? [top[1]!, top[0]!, top[2]!] : top;
   return (
-    <div className="mb-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_16rem]">
+    // The podium only once the contest (Overall: the pool) is over; until then just your spot.
+    <div className={`mb-5 grid gap-3 ${final ? "lg:grid-cols-[minmax(0,1fr)_16rem]" : ""}`}>
+      {final && (
       <ol className="grid grid-cols-3 items-end gap-2">
         {order.map((r) => {
           const first = r === top[0];
@@ -119,7 +121,8 @@ function Leaders({ rows, me, unit, games, final }: { rows: Ranked[]; me: string;
           );
         })}
       </ol>
-      <div className="grid grid-cols-3 gap-2 rounded-xl border border-line px-3 py-2.5 text-center lg:grid-cols-1 lg:text-left">
+      )}
+      <div className={`grid grid-cols-3 gap-2 rounded-xl border border-line px-3 py-2.5 text-center ${final ? "lg:grid-cols-1 lg:text-left" : "sm:max-w-xl"}`}>
         {mine && (
           <div className="min-w-0">
             <div className="text-[10px] font-semibold tracking-wide text-muted uppercase">Your spot</div>
@@ -133,7 +136,7 @@ function Leaders({ rows, me, unit, games, final }: { rows: Ranked[]; me: string;
           <div className="min-w-0">
             <div className="text-[10px] font-semibold tracking-wide text-muted uppercase">{mine.place === 1 ? "Lead" : "Behind 1st"}</div>
             <div className="text-lg font-extrabold tabular-nums">
-              {mine.place === 1 ? `+${fmt(Math.max(0, mine.points - (rows.find((r) => r.place > 1)?.points ?? mine.points)))}` : `−${fmt(lead - mine.points)}`}
+              {mine.place === 1 ? `+${fmt(Math.max(0, mine.points - (rows.find((r) => r.place > 1)?.points ?? mine.points)))}` : fmt(lead - mine.points)}
             </div>
           </div>
         )}
@@ -248,14 +251,14 @@ export function PicksStandings({ rows, d, me, final, tz }: { rows: PickRow[]; d:
   const games = d.games;
   const pickOf = new Map(d.picks.map((p) => [`${p.userId}|${p.gameId}|${p.kind}`, p]));
   const mobileGrid = "grid grid-cols-[1.75rem_minmax(0,1fr)_3.5rem_3.5rem_3rem_1rem] items-center gap-1.5";
-  const wideCols = { gridTemplateColumns: `2rem minmax(9rem,13rem) repeat(${games.length}, minmax(5rem,1fr)) 4.5rem 3.5rem` };
+  const wideCols = { gridTemplateColumns: `2rem minmax(8rem,12rem) repeat(${games.length}, minmax(4.5rem,1fr)) 4.5rem 3.5rem` };
   return (
     <>
       <Leaders rows={rows} me={me} unit="points" games={games} final={final} />
 
       {/* Wide screens: every entry's picks, a column a game (spread over total). */}
       <div className="hidden overflow-x-auto lg:block">
-        <div className="min-w-max">
+        <div style={{ minWidth: `${17 + games.length * 4.75 + 8}rem` }}>
           <div className={`grid items-end gap-1.5 ${headRow}`} style={wideCols}>
             <span>#</span>
             <span>Entry</span>
