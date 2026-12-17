@@ -263,11 +263,12 @@ function Place({ place, final }: { place: number; final: boolean }) {
 function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOverallRow[]; me: string; final: boolean; limit?: number; compact?: boolean }) {
   // Compact (Home): tighter rows and the short group names at every width.
   const grid = compact
-    ? "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(6,2.75rem)] xl:grid-cols-[1.25rem_minmax(0,1fr)_repeat(6,2.4rem)]"
+    ? // Tabbed (below 2xl) it fills the panel's width; side by side (2xl) it stays tight.
+      "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(6,minmax(2.75rem,5.5rem))] 2xl:grid-cols-[1.25rem_minmax(0,1fr)_repeat(6,2.4rem)]"
     : "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(6,3.75rem)] sm:gap-2";
   // Compact on a wide screen: rows share the column's height (up to 3rem each), so the
   // standings end level with the scoreboard and rules beside them.
-  const rowPad = compact ? "py-1.5 xl:py-1 xl:text-[13px] 2xl:max-h-12 2xl:flex-1" : "py-2";
+  const rowPad = compact ? "py-1.5 2xl:max-h-12 2xl:flex-1 2xl:py-1 2xl:text-[13px]" : "py-2";
   const shown = limit ? rows.slice(0, limit) : rows;
   const mine = limit ? rows.find((r) => r.userId === me && rows.indexOf(r) >= limit) : undefined;
   const line = (r: PmOverallRow) => (
@@ -288,7 +289,7 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
   );
   return (
     // Compact (Home): never wider than it needs, so names sit close to the points.
-    <div className={compact ? "max-w-[30rem] 2xl:flex 2xl:max-w-none 2xl:flex-1 2xl:flex-col" : ""}>
+    <div className={compact ? "2xl:flex 2xl:flex-1 2xl:flex-col" : ""}>
       <div className={`${grid} ${headRow} !px-1 sm:!px-2`}>
         <span>#</span>
         <span>Entry</span>
