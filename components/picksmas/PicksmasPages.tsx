@@ -263,11 +263,12 @@ function Place({ place, final }: { place: number; final: boolean }) {
 function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOverallRow[]; me: string; final: boolean; limit?: number; compact?: boolean }) {
   // Compact (Home): tighter rows and the short group names at every width.
   const grid = compact
-    ? "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(6,2.75rem)] xl:grid-cols-[1.25rem_minmax(0,1fr)_repeat(6,2.4rem)]"
+    ? // Tabbed (below 2xl) it fills the panel's width; side by side (2xl) it stays tight.
+      "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(6,minmax(2.75rem,5.5rem))] 2xl:grid-cols-[1.25rem_minmax(0,1fr)_repeat(6,2.4rem)]"
     : "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(6,3.75rem)] sm:gap-2";
   // Compact on a wide screen: rows share the column's height (up to 3rem each), so the
   // standings end level with the scoreboard and rules beside them.
-  const rowPad = compact ? "py-1.5 xl:py-1 xl:text-[13px] 2xl:max-h-12 2xl:flex-1" : "py-2";
+  const rowPad = compact ? "py-1.5 2xl:max-h-12 2xl:flex-1 2xl:py-1 2xl:text-[13px]" : "py-2";
   const shown = limit ? rows.slice(0, limit) : rows;
   const mine = limit ? rows.find((r) => r.userId === me && rows.indexOf(r) >= limit) : undefined;
   const line = (r: PmOverallRow) => (
@@ -288,7 +289,7 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
   );
   return (
     // Compact (Home): never wider than it needs, so names sit close to the points.
-    <div className={compact ? "max-w-[30rem] 2xl:flex 2xl:max-w-none 2xl:flex-1 2xl:flex-col" : ""}>
+    <div className={compact ? "2xl:flex 2xl:flex-1 2xl:flex-col" : ""}>
       <div className={`${grid} ${headRow} !px-1 sm:!px-2`}>
         <span>#</span>
         <span>Entry</span>
@@ -363,7 +364,7 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
       ) : tab === "picks" ? (
         <PicksStandings rows={picksRows(contests.ats, contests.ou, perPick)} d={d} me={me} final={final} tz={tz} />
       ) : isLineupContest(tab) && contests[tab] ? (
-        <LineupStandings contest={tab} rows={contests[tab]} l={l} games={gamesFor(tab)} me={me} final={allDecided(gamesFor(tab))} tz={tz} statKey={statKey} statLabel={statLabel} />
+        <LineupStandings slug={slug} contest={tab} rows={contests[tab]} l={l} games={gamesFor(tab)} me={me} final={allDecided(gamesFor(tab))} tz={tz} statKey={statKey} statLabel={statLabel} />
       ) : (
         <Empty>{SOON}</Empty>
       )}
@@ -441,13 +442,13 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   const scored = (id: string) => mine && started && id in contests && d.games.some((g) => g.status !== "scheduled");
   const myContestPoints = (id: string) => {
     if (!mine) return null;
+    // Just the place in that contest and the points it's worth toward the overall standings.
     if (id === "ats" || id === "ou") {
       const row = contests[id as "ats" | "ou"]?.find((r) => r.userId === me);
-      return row ? { label: `${row.wins}–${row.losses}${row.pushes ? `–${row.pushes}` : ""}`, points: row.wins * perPick + row.pushes * pushPoints(perPick) } : null;
+      return row ? { label: ordinal(row.place), points: row.wins * perPick + row.pushes * pushPoints(perPick) } : null;
     }
     const v = mine.byContest[id as PmContest];
-    const row = contests[id as PmContest]?.find((r) => r.userId === me);
-    return v ? { label: `${ordinal(v.place)}${row ? ` · ${fmt(Math.round(row.points * 10) / 10)}` : ""}`, points: v.points } : null;
+    return v ? { label: ordinal(v.place), points: v.points } : null;
   };
   // My Contests: in the left column on a laptop; on a phone or tablet, under the standings,
   // scoreboard and rules.
@@ -468,13 +469,13 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                 </span>
                 <FitText min={10} className={`min-w-0 flex-1 ${st === null ? "text-muted" : "font-medium"}`}>{c.label}</FitText>
                 {scored(c.id) ? (
-                  // After the lock: the record or place so far, then the points it's worth.
+                  // After the lock: the place so far, then the points it's worth.
                   (() => {
                     const v = myContestPoints(c.id);
                     return (
                       <span className="flex shrink-0 items-baseline gap-2 whitespace-nowrap tabular-nums">
-                        <span className="text-xs text-muted">{v?.label ?? ""}</span>
-                        <span className="w-12 text-right text-sm font-bold text-ink">{v ? `${fmt(v.points)} pts` : "–"}</span>
+                        <span className="text-sm font-semibold text-ink">{v?.label ?? ""}</span>
+                        <span className="w-14 text-right text-sm text-muted">{v ? `${fmt(v.points)} pts` : "–"}</span>
                       </span>
                     );
                   })()

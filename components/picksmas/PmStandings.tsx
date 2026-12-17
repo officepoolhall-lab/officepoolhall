@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { FitText } from "@/components/FitText";
 import { Medal, TeamLogo } from "@/components/ui";
 import { timeOnly } from "@/lib/format";
@@ -27,6 +28,7 @@ import { DK, isDkContest, type DkContest } from "@/lib/picksmasDk";
 // - the lineup contests (All Day, Tiers, Showdowns, Single Stat): from tablets up, a card per
 //   entry with the whole lineup down it (2 to 4 across); phones list the standings, tap a name
 //   for the lineup. Every row says how many of the entry's players are still to finish.
+// Tap a player whose game has started for his line in it and a link to the game's pop-up.
 // Others' picks and players show once the pool locks (the server hides them until then).
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : (Math.round(n * 100) / 100).toString());
@@ -99,7 +101,9 @@ function Leaders({ rows, me, unit, games, final }: { rows: Ranked[]; me: string;
   // 2nd, 1st, 3rd: the winner in the middle, raised.
   const order = top.length === 3 ? [top[1]!, top[0]!, top[2]!] : top;
   return (
-    <div className="mb-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_16rem]">
+    // The podium only once the contest (Overall: the pool) is over; until then just your spot.
+    <div className={`mb-5 grid gap-3 ${final ? "lg:grid-cols-[minmax(0,1fr)_16rem]" : ""}`}>
+      {final && (
       <ol className="grid grid-cols-3 items-end gap-2">
         {order.map((r) => {
           const first = r === top[0];
@@ -119,7 +123,8 @@ function Leaders({ rows, me, unit, games, final }: { rows: Ranked[]; me: string;
           );
         })}
       </ol>
-      <div className="grid grid-cols-3 gap-2 rounded-xl border border-line px-3 py-2.5 text-center lg:grid-cols-1 lg:text-left">
+      )}
+      <div className={`grid grid-cols-3 gap-2 rounded-xl border border-line px-3 py-2.5 text-center ${final ? "lg:grid-cols-1 lg:text-left" : "sm:max-w-xl"}`}>
         {mine && (
           <div className="min-w-0">
             <div className="text-[10px] font-semibold tracking-wide text-muted uppercase">Your spot</div>
@@ -133,7 +138,7 @@ function Leaders({ rows, me, unit, games, final }: { rows: Ranked[]; me: string;
           <div className="min-w-0">
             <div className="text-[10px] font-semibold tracking-wide text-muted uppercase">{mine.place === 1 ? "Lead" : "Behind 1st"}</div>
             <div className="text-lg font-extrabold tabular-nums">
-              {mine.place === 1 ? `+${fmt(Math.max(0, mine.points - (rows.find((r) => r.place > 1)?.points ?? mine.points)))}` : `−${fmt(lead - mine.points)}`}
+              {mine.place === 1 ? `+${fmt(Math.max(0, mine.points - (rows.find((r) => r.place > 1)?.points ?? mine.points)))}` : fmt(lead - mine.points)}
             </div>
           </div>
         )}
@@ -248,14 +253,14 @@ export function PicksStandings({ rows, d, me, final, tz }: { rows: PickRow[]; d:
   const games = d.games;
   const pickOf = new Map(d.picks.map((p) => [`${p.userId}|${p.gameId}|${p.kind}`, p]));
   const mobileGrid = "grid grid-cols-[1.75rem_minmax(0,1fr)_3.5rem_3.5rem_3rem_1rem] items-center gap-1.5";
-  const wideCols = { gridTemplateColumns: `2rem minmax(9rem,13rem) repeat(${games.length}, minmax(5rem,1fr)) 4.5rem 3.5rem` };
+  const wideCols = { gridTemplateColumns: `2rem minmax(8rem,12rem) repeat(${games.length}, minmax(4.5rem,1fr)) 4.5rem 3.5rem` };
   return (
     <>
       <Leaders rows={rows} me={me} unit="points" games={games} final={final} />
 
       {/* Wide screens: every entry's picks, a column a game (spread over total). */}
       <div className="hidden overflow-x-auto lg:block">
-        <div className="min-w-max">
+        <div style={{ minWidth: `${17 + games.length * 4.75 + 8}rem` }}>
           <div className={`grid items-end gap-1.5 ${headRow}`} style={wideCols}>
             <span>#</span>
             <span>Entry</span>
@@ -344,6 +349,48 @@ function GameHeadInline({ g, tz }: { g: PmGame; tz: string }) {
 
 type Spot = { slot: string; p: PmPlayer | undefined; pts: number; g: PmGame | undefined; cpt: boolean };
 
+/** A player's line in his game (from the pool's box scores), and a link to the whole game. */
+function PlayerGameStats({ s, line, slug, back, unit }: { s: Spot; line: Record<string, number> | undefined; slug: string; back: string; unit: string }) {
+  if (!s.p || !s.g) return null;
+  const nba = s.p.league === "nba";
+  const ORDER = ["PTS", "REB", "AST", "STL", "BLK", "3PT", "TO", "MIN"];
+  const entries = !line
+    ? []
+    : nba
+      ? ORDER.filter((k) => line[k] !== undefined).map((k) => [k, line[k]!] as const)
+      : Object.entries(line).filter(([k]) => k !== "DKFP").slice(0, 10);
+  return (
+    <div className="px-2.5 pb-2.5">
+      <div className="rounded-lg bg-surface px-2.5 py-2">
+        <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[11px] text-muted">
+          <span>
+            {s.g.away.abbr} @ {s.g.home.abbr}
+            {s.g.home.score !== null ? ` · ${s.g.away.score}–${s.g.home.score}` : ""} · {s.g.status === "final" ? "Final" : (s.g.detail ?? "Live")}
+          </span>
+          <b className="text-ink tabular-nums">
+            {fmt(s.pts)} {unit}
+          </b>
+        </div>
+        {entries.length ? (
+          <dl className="grid grid-cols-4 gap-x-2 gap-y-1 text-center">
+            {entries.map(([k, v]) => (
+              <div key={k} className="min-w-0">
+                <dt className="truncate text-[9px] font-semibold tracking-wide text-muted uppercase">{k}</dt>
+                <dd className="text-sm font-bold tabular-nums">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="text-xs text-muted">{line ? `${fmt(s.pts)} fantasy points.` : "No stats for him in this game yet."}</p>
+        )}
+        <Link href={`/p/${slug}/game/${s.g.id}?back=${encodeURIComponent(back)}`} scroll={false} className="mt-1.5 inline-block text-xs font-semibold text-accent hover:underline">
+          Box score and play-by-play ›
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export function LineupStandings({
   contest,
   rows,
@@ -354,7 +401,9 @@ export function LineupStandings({
   tz,
   statKey,
   statLabel,
+  slug,
 }: {
+  slug: string;
   contest: DkContest | "nba_single";
   rows: PmContestRow[];
   l: PicksmasLineups;
@@ -369,6 +418,16 @@ export function LineupStandings({
   const slots = single ? ["1", "2", "3"] : DK[contest].slots;
   const gameOf = new Map(games.map((g) => [g.id, g]));
   const lineupOf = new Map(l.lineups.filter((x) => x.contest === contest).map((x) => [x.userId, x.players]));
+  const teamLogo = new Map<string, string | null>();
+  for (const g of games) {
+    teamLogo.set(g.home.id, g.home.logo);
+    teamLogo.set(g.away.id, g.away.logo);
+  }
+  const logoOf = (p: PmPlayer) => teamLogo.get(p.teamId) ?? null;
+  const back = `/p/${slug}/standings?c=${contest}`;
+  const lineOf = (x: Spot) => (x.p ? l.stats.get(x.p.gameId)?.get(x.p.espnId) : undefined);
+  /** A player whose game has started opens to his line in it. */
+  const opens = (x: Spot) => Boolean(x.p && x.g && x.g.status !== "scheduled");
   const unit = single ? statLabel.toLowerCase() : "fantasy pts";
   const spotsOf = (userId: string): Spot[] => {
     const keys = lineupOf.get(userId) ?? [];
@@ -414,18 +473,32 @@ export function LineupStandings({
                   {spots.map((x, i) => {
                     const state = x.g?.status ?? "scheduled";
                     return (
-                      <li key={i} className={`grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-2 border-l-2 px-2.5 py-1.5 ${state === "in_progress" ? "border-l-win bg-[var(--win-fill)]" : "border-l-transparent"}`}>
+                      <li key={i} className={`border-l-2 ${state === "in_progress" ? "border-l-win bg-[var(--win-fill)]" : "border-l-transparent"}`}>
+                        <details className="group/p" open={false}>
+                          <summary className={`grid grid-cols-[2.25rem_2rem_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-1.5 list-none [&::-webkit-details-marker]:hidden ${opens(x) ? "row-link cursor-pointer" : "pointer-events-none"}`}>
                         <span className={`text-[11px] font-bold ${x.cpt ? "text-[#a8741a]" : "text-muted"}`}>{single ? i + 1 : DK[contest as DkContest].kind === "tiers" ? `T${x.slot.slice(1)}` : x.slot}</span>
+                        {/* His photo (a defense: its team's logo). */}
+                        {x.p?.headshot ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- ESPN headshots, small and many
+                          <img src={x.p.headshot} alt="" width={32} height={32} loading="lazy" className={`size-8 rounded-full bg-surface object-cover ${state === "scheduled" ? "opacity-60" : ""}`} />
+                        ) : (
+                          <TeamLogo src={x.p ? logoOf(x.p) : null} abbr={x.p?.teamAbbr ?? null} className="size-8" />
+                        )}
                         <span className="min-w-0">
-                          <FitText min={9} className={`text-[13px] leading-tight font-semibold ${state === "scheduled" ? "text-muted" : "text-ink"}`}>{x.p ? shortPlayer(x.p) : "—"}</FitText>
+                          {/* The full name; a long one shrinks to fit. */}
+                          <FitText min={9} className={`row-name text-[13px] leading-tight font-semibold transition ${state === "scheduled" ? "text-muted" : "text-ink"}`}>{x.p ? x.p.name : "—"}</FitText>
                           {x.p && (
-                            <span className={`block text-[10px] leading-tight ${state === "in_progress" ? "text-win" : "text-muted"}`}>
+                            <span className={`flex items-center gap-1 text-[10px] leading-tight ${state === "in_progress" ? "text-win" : "text-muted"}`}>
+                              {logoOf(x.p) && <TeamLogo src={logoOf(x.p)} abbr={null} className="size-3" />}
                               {x.p.teamAbbr}
                               {x.g ? ` · ${state === "final" ? "Final" : state === "in_progress" ? (x.g.detail ?? "Live") : timeOnly(x.g.startAt, tz)}` : ""}
                             </span>
                           )}
                         </span>
                         <span className={`text-right text-sm font-bold tabular-nums ${state === "scheduled" ? "text-faint" : "text-ink"}`}>{x.p ? (state === "scheduled" ? "–" : fmt(x.pts)) : ""}</span>
+                          </summary>
+                          {opens(x) && <PlayerGameStats s={x} line={lineOf(x)} slug={slug} back={back} unit={single ? statKey : "FPTS"} />}
+                        </details>
                       </li>
                     );
                   })}
@@ -466,10 +539,12 @@ export function LineupStandings({
               ) : (
                 <ul className="divide-y divide-line px-2 pb-2">
                   {spots.map((s, i) => (
-                    <li key={i} className="flex items-center gap-2 py-1.5 text-sm">
+                    <li key={i}>
+                    <details className="group/p">
+                    <summary className={`flex items-center gap-2 py-1.5 text-sm list-none [&::-webkit-details-marker]:hidden ${opens(s) ? "row-link cursor-pointer" : "pointer-events-none"}`}>
                       <span className={`w-9 shrink-0 text-[11px] font-bold ${s.cpt ? "text-[#a8741a]" : "text-muted"}`}>{single ? "" : DK[contest as DkContest].kind === "tiers" ? `T${s.slot.slice(1)}` : s.slot}</span>
                       <span className="min-w-0 flex-1">
-                        <FitText min={10} className="font-semibold">{s.p?.name ?? "—"}</FitText>
+                        <FitText min={10} className="row-name font-semibold transition">{s.p?.name ?? "—"}</FitText>
                         {s.p && (
                           <span className={`block text-[11px] ${s.g?.status === "in_progress" ? "text-live" : "text-muted"}`}>
                             {s.p.teamAbbr}
@@ -478,6 +553,9 @@ export function LineupStandings({
                         )}
                       </span>
                       <span className={`shrink-0 font-bold tabular-nums ${s.g?.status === "scheduled" ? "text-faint" : ""}`}>{s.p ? fmt(s.pts) : ""}</span>
+                    </summary>
+                    {opens(s) && <PlayerGameStats s={s} line={lineOf(s)} slug={slug} back={back} unit={single ? statKey : "FPTS"} />}
+                    </details>
                     </li>
                   ))}
                 </ul>
