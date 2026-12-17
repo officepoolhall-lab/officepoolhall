@@ -378,7 +378,7 @@ function PlayerGameStats({ s, line, slug, back, unit }: { s: Spot; line: Record<
             <>
         {line ? (
           // The pool's own line, in the same short rows.
-          <StatGrid fpts={s.pts} rows={nba ? basketballRow((k) => (line[k] === undefined ? undefined : String(line[k]))) : poolFootballRows(line)} />
+          <StatGrid rows={nba ? basketballRow((k) => (line[k] === undefined ? undefined : String(line[k]))) : poolFootballRows(line)} />
         ) : (
           <p className="text-xs text-muted">No stats for him in this game yet.</p>
         )}
