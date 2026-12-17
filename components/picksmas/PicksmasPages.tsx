@@ -10,7 +10,6 @@ import { settingInput } from "@/components/SettingsUI";
 import { savePicksmasTiebreak } from "@/app/p/[slug]/picksmas/actions";
 import type { PoolBase } from "@/lib/pool";
 import {
-  CONTEST_LABEL,
   PM_CONTESTS,
   PM_GROUPS,
   PM_TABS,
@@ -43,10 +42,13 @@ import { ChristmasLights } from "./ChristmasLights";
 import { Snowfall } from "./Snowfall";
 import { PmHomePanels } from "./PmHomePanels";
 import { PmScoreboard } from "./PmScoreboard";
+import { PmContestSelect } from "./PmContestSelect";
+import { LineupStandings, OverallStandings, PicksStandings, STANDINGS_TABS, isLineupContest, picksRows } from "./PmStandings";
 
 // The pages of a Picksmas pool: Home, My Picks and Standings (settings.format = "picksmas"),
 // built from the same pieces as the other pools: the page header, Pick 'Em style game cards, the bottom bar on My Picks, and Home's standings column.
 
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 const tzOf = (ctx: PoolBase) => ((ctx.pool.settings as { timezone?: string } | null)?.timezone ?? "America/Chicago");
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 /** "Brooks Cross" → "Brooks C." for the standings on phones, so names fit; one-word names stay whole. */
@@ -309,31 +311,6 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
   );
 }
 
-function ContestTable({ rows, me, final }: { rows: PmContestRow[]; me: string; final: boolean }) {
-  const grid = "grid grid-cols-[2rem_minmax(0,1fr)_4.5rem_3.5rem] items-center gap-2";
-  return (
-    <div>
-      <div className={`${grid} ${headRow}`}>
-        <span>#</span>
-        <span>Entry</span>
-        <span className="text-right">W–L–P</span>
-        <span className="text-right">Pts</span>
-      </div>
-      {rows.map((r) => (
-        <div key={r.userId} className={`${grid} border-b border-line px-2 py-2 text-sm ${r.userId === me ? mineBg : ""}`}>
-          <Place place={r.place} final={final} />
-          <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>
-                <span className="md:hidden">{shortName(r.name)}</span>
-                <span className="hidden md:inline">{r.name}</span>
-              </FitText>
-          <span className="text-right tabular-nums text-muted">{r.wins}–{r.losses}–{r.pushes}</span>
-          <span className="text-right font-bold tabular-nums">{fmt(r.points)}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolBase; slug: string; tab?: string }) {
   const d = await getPicksmas(ctx);
   const l = await getPicksmasLineups(ctx, d.games);
@@ -344,143 +321,53 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
   // eslint-disable-next-line react-hooks/purity -- render-time snapshot
   const now = Date.now();
   const n = d.entries.length;
-  const tabs = [
-    { id: "overall", label: "Overall" },
-    ...PM_CONTESTS.map((c) => ({ id: c.id, label: c.label.replace("Showdown: ", "SD: "), soon: !(c.id in contests) })),
-  ];
-  const tab = tabs.some((t) => t.id === tabParam) ? tabParam! : "overall";
-  const statKey = SINGLE_STAT_KEY[picksmasSettings(ctx.pool.settings).single_stat];
+  const settings = picksmasSettings(ctx.pool.settings);
+  const statKey = SINGLE_STAT_KEY[settings.single_stat];
+  const statLabel = SINGLE_STAT_LABEL[settings.single_stat];
+  const open = new Set(Object.keys(contests));
+  const tabs = STANDINGS_TABS.map((t) => ({ ...t, label: t.label.replace("Showdown: ", "SD: ").replace("Picks (Spread & Total)", "Picks"), soon: t.id !== "overall" && t.id !== "picks" && !open.has(t.id) }));
+  // Old links to the spread or total tab open Picks.
+  const asked = tabParam === "ats" || tabParam === "ou" ? "picks" : tabParam;
+  const tab = tabs.some((t) => t.id === asked) ? asked! : "overall";
+  // Each contest's games, for its podium's "games final".
+  const gamesFor = (c: string) => {
+    if (c === "nba_single") return d.games.filter((g) => g.league === "nba");
+    if (!isDkContest(c)) return d.games;
+    const meta = DK[c];
+    return d.games.filter((g) => g.league === meta.league && (!meta.teams || meta.teams.includes(g.home.abbr.toUpperCase())));
+  };
+  // How the points work, under the standings.
+  const scoring =
+    tab === "picks"
+      ? `Each correct spread or total pick earns ${fmt(perPick)} points; a push earns ${fmt(pushPoints(perPick))}.`
+      : tab === "overall"
+        ? `Each correct spread or total pick earns ${fmt(perPick)} points (a push ${fmt(pushPoints(perPick))}). Every other contest's finish earns points: 1st of ${n} earns ${n}, down to 1 for last; ties split them.`
+        : `Points here are the lineup's total. For the overall standings, 1st of ${n} earns ${n} points, down to 1 for last; ties split them.`;
   return (
     <div data-wide>
       <AutoRefresh active={d.games.some(live)} seconds={60} />
       <Snowfall />
       <ChristmasLights className="-mt-2 mb-2" />
-      <PoolPageHeader title="Standings" sub={`Each correct spread or total pick earns ${fmt(perPick)} points (a push ${fmt(pushPoints(perPick))}). Every other contest's finish earns points: 1st of ${n} earns ${n}, down to 1 for last; ties split them.`} now={now} timezone={tz} />
-      <PmTabs base={`/p/${slug}/standings`} tabs={tabs} active={tab} />
+      <PoolPageHeader title="Standings" now={now} timezone={tz} />
+      {/* Wide screens: the tabs. Phones: one drop-down. */}
+      <div className="hidden lg:block">
+        <PmTabs base={`/p/${slug}/standings`} tabs={tabs} active={tab} />
+      </div>
+      <div className="lg:hidden">
+        <PmContestSelect base={`/p/${slug}/standings`} options={STANDINGS_TABS.map((t) => ({ ...t, soon: tabs.find((x) => x.id === t.id)?.soon }))} active={tab} />
+      </div>
       {!n ? (
         <Empty>No entries yet.</Empty>
       ) : tab === "overall" ? (
-        <section>
-          <OverallTable rows={overall} me={me} final={final} />
-        </section>
-      ) : tab === "ats" || tab === "ou" ? (
-        <ContestTable rows={contests[tab]} me={me} final={final} />
-      ) : tab === "nba_single" ? (
-        <SingleStatTable rows={contests.nba_single} l={l} statKey={statKey} me={me} final={final} />
-      ) : isDkContest(tab) && contests[tab] ? (
-        <DkTable contest={tab} rows={contests[tab]} l={l} me={me} final={final} />
+        <OverallStandings rows={overall} me={me} final={final} games={d.games} contests={open} />
+      ) : tab === "picks" ? (
+        <PicksStandings rows={picksRows(contests.ats, contests.ou, perPick)} d={d} me={me} final={final} tz={tz} />
+      ) : isLineupContest(tab) && contests[tab] ? (
+        <LineupStandings contest={tab} rows={contests[tab]} l={l} games={gamesFor(tab)} me={me} final={final} tz={tz} statKey={statKey} statLabel={statLabel} />
       ) : (
         <Empty>{SOON}</Empty>
       )}
-    </div>
-  );
-}
-
-/** Single Stat's leaderboard; open a row for its players (each shows once his game starts). */
-function SingleStatTable({ rows, l, statKey, me, final }: { rows: PmContestRow[]; l: PicksmasLineups; statKey: string; me: string; final: boolean }) {
-  const grid = "grid grid-cols-[2rem_minmax(0,1fr)_3.5rem_1rem] items-center gap-2";
-  const lineupOf = new Map(l.lineups.filter((x) => x.contest === "nba_single").map((x) => [x.userId, x.players]));
-  return (
-    <div>
-      <div className={`${grid} ${headRow}`}>
-        <span>#</span>
-        <span>Entry</span>
-        <span className="text-right">{statKey}</span>
-        <span />
-      </div>
-      {rows.map((r) => {
-        const keys = lineupOf.get(r.userId) ?? [];
-        return (
-          <details key={r.userId} className={`group border-b border-line ${r.userId === me ? mineBg : ""}`}>
-            <summary className={`${grid} cursor-pointer list-none row-link px-2 py-2 text-sm [&::-webkit-details-marker]:hidden`}>
-              <Place place={r.place} final={final} />
-              <FitText min={10} className={`row-name font-semibold ${r.userId === me ? "text-accent" : ""}`}>
-                <span className="md:hidden">{shortName(r.name)}</span>
-                <span className="hidden md:inline">{r.name}</span>
-              </FitText>
-              <span className="text-right font-bold tabular-nums">{fmt(r.points)}</span>
-              <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4 justify-self-end text-muted transition-transform group-open:rotate-180">
-                <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
-              </svg>
-            </summary>
-            <div className="px-2 pb-2 sm:pl-12">
-              {!keys.length ? (
-                <p className="py-1.5 text-xs text-muted">{r.userId === me ? "No players picked yet." : "Players show as their games start."}</p>
-              ) : (
-                <ul className="text-sm">
-                  {keys.map((k) => {
-                    const p = l.players.get(k);
-                    return (
-                      <li key={k} className="flex items-center gap-2 py-1">
-                        <FitText min={10} className="min-w-0 flex-1">{p?.name ?? "Player"}<span className="text-muted"> · {p?.teamAbbr}</span></FitText>
-                        <span className="font-semibold tabular-nums">{p ? playerStat(l.stats, p, statKey) : 0}</span>
-                      </li>
-                    );
-                  })}
-                  {keys.length < 3 && r.userId !== me && <li className="py-1 text-xs text-muted">{3 - keys.length} more show as their games start.</li>}
-                </ul>
-              )}
-            </div>
-          </details>
-        );
-      })}
-    </div>
-  );
-}
-
-/** A DraftKings contest's leaderboard; open a row for its lineup (each player shows once his game starts). */
-function DkTable({ contest, rows, l, me, final }: { contest: DkContest; rows: PmContestRow[]; l: PicksmasLineups; me: string; final: boolean }) {
-  const meta = DK[contest];
-  const grid = "grid grid-cols-[2rem_minmax(0,1fr)_3.5rem_1rem] items-center gap-2";
-  const lineupOf = new Map(l.lineups.filter((x) => x.contest === contest).map((x) => [x.userId, x.players]));
-  return (
-    <div>
-      <div className={`${grid} ${headRow}`}>
-        <span>#</span>
-        <span>Entry</span>
-        <span className="text-right">Pts</span>
-        <span />
-      </div>
-      {rows.map((r) => {
-        const keys = lineupOf.get(r.userId) ?? [];
-        const hidden = meta.slots.length - keys.filter(Boolean).length;
-        return (
-          <details key={r.userId} className={`group border-b border-line ${r.userId === me ? mineBg : ""}`}>
-            <summary className={`${grid} cursor-pointer list-none row-link px-2 py-2 text-sm [&::-webkit-details-marker]:hidden`}>
-              <Place place={r.place} final={final} />
-              <FitText min={10} className={`row-name font-semibold ${r.userId === me ? "text-accent" : ""}`}>
-                <span className="md:hidden">{shortName(r.name)}</span>
-                <span className="hidden md:inline">{r.name}</span>
-              </FitText>
-              <span className="text-right font-bold tabular-nums">{fmt(Math.round(r.points * 100) / 100)}</span>
-              <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4 justify-self-end text-muted transition-transform group-open:rotate-180">
-                <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
-              </svg>
-            </summary>
-            <div className="px-2 pb-2 sm:pl-12">
-              {!keys.some(Boolean) ? (
-                <p className="py-1.5 text-xs text-muted">{r.userId === me ? "No lineup yet." : "Players show as their games start."}</p>
-              ) : (
-                <ul className="text-sm">
-                  {keys.map((k, i) => {
-                    if (!k) return null;
-                    const p = l.players.get(k);
-                    const cpt = meta.slots[i] === "CPT";
-                    return (
-                      <li key={`${i}-${k}`} className="flex items-center gap-2 py-1">
-                        <span className={`w-9 shrink-0 text-[11px] font-bold ${cpt ? "text-[#a8861a]" : "text-muted"}`}>{meta.slots[i]}</span>
-                        <FitText min={10} className="min-w-0 flex-1">{p?.name ?? "Player"}<span className="text-muted"> · {p?.teamAbbr}</span></FitText>
-                        <span className="font-semibold tabular-nums">{p ? fmt(Math.round(dkPoints(l.stats, p) * (cpt ? 1.5 : 1) * 100) / 100) : 0}</span>
-                      </li>
-                    );
-                  })}
-                  {hidden > 0 && r.userId !== me && <li className="py-1 text-xs text-muted">{hidden} more show as their games start.</li>}
-                </ul>
-              )}
-            </div>
-          </details>
-        );
-      })}
+      {n > 0 && <p className="mt-4 text-sm text-muted">{scoring}</p>}
     </div>
   );
 }
@@ -534,7 +421,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   const d = await getPicksmas(ctx);
   const l = await getPicksmasLineups(ctx, d.games);
   const tz = tzOf(ctx);
-  const { overall, perPick } = standings(d, l, ctx.pool.settings);
+  const { overall, perPick, contests } = standings(d, l, ctx.pool.settings);
   const status = myStatus(d, l, ctx.entryUserId);
   const firstOpen = PM_CONTESTS.find((c) => status[c.id] === false);
   // Contests taking entries now, and how many of them the viewer has finished.
@@ -549,6 +436,19 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   const final = allDecided(d.games);
   const started = d.games.some((g) => pmLocked(g, now));
   const stat = "mt-0.5 text-4xl font-extrabold tracking-[-0.03em] tabular-nums";
+  // Once the pool locks, each contest shows the viewer's points in it so far (and place, for
+  // the lineup contests) instead of Done / To Do.
+  const scored = (id: string) => mine && started && id in contests && d.games.some((g) => g.status !== "scheduled");
+  const myContestPoints = (id: string) => {
+    if (!mine) return null;
+    if (id === "ats" || id === "ou") {
+      const row = contests[id as "ats" | "ou"]?.find((r) => r.userId === me);
+      return row ? { label: `${row.wins}–${row.losses}${row.pushes ? `–${row.pushes}` : ""}`, points: row.wins * perPick + row.pushes * pushPoints(perPick) } : null;
+    }
+    const v = mine.byContest[id as PmContest];
+    const row = contests[id as PmContest]?.find((r) => r.userId === me);
+    return v ? { label: `${ordinal(v.place)}${row ? ` · ${fmt(Math.round(row.points * 10) / 10)}` : ""}`, points: v.points } : null;
+  };
   // My Contests: in the left column on a laptop; on a phone or tablet, under the standings,
   // scoreboard and rules.
   const myContests = (
@@ -567,9 +467,22 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                   {st === true ? <CheckIcon className="size-4 text-win" /> : st === null ? <LockIcon className="size-3.5 text-faint" /> : <span className="block size-3 rounded-full border-2 border-faint" />}
                 </span>
                 <FitText min={10} className={`min-w-0 flex-1 ${st === null ? "text-muted" : "font-medium"}`}>{c.label}</FitText>
-                <span className={`shrink-0 text-xs whitespace-nowrap ${st === true ? "text-win" : st === null ? "text-faint" : "font-semibold text-loss"}`}>
-                  {st === true ? "Done" : st === null ? "Opens soon" : "To Do"}
-                </span>
+                {scored(c.id) ? (
+                  // After the lock: the record or place so far, then the points it's worth.
+                  (() => {
+                    const v = myContestPoints(c.id);
+                    return (
+                      <span className="flex shrink-0 items-baseline gap-2 whitespace-nowrap tabular-nums">
+                        <span className="text-xs text-muted">{v?.label ?? ""}</span>
+                        <span className="w-12 text-right text-sm font-bold text-ink">{v ? `${fmt(v.points)} pts` : "–"}</span>
+                      </span>
+                    );
+                  })()
+                ) : (
+                  <span className={`shrink-0 text-xs whitespace-nowrap ${st === true ? "text-win" : st === null ? "text-faint" : "font-semibold text-loss"}`}>
+                    {st === true ? "Done" : st === null ? "Opens soon" : "To Do"}
+                  </span>
+                )}
               </Link>
             </li>
           );

@@ -119,6 +119,7 @@ export function Cell({
   className = "",
   label,
   compact = false,
+  grade = null,
 }: {
   value: ReactNode;
   sub?: ReactNode;
@@ -129,13 +130,28 @@ export function Cell({
   label?: string;
   /** 40px tall instead of 56px, for dense lists like the Picks board. */
   compact?: boolean;
+  /** A graded pick: green when right, red when wrong, gray for a push (softer while the game is on). */
+  grade?: { result: "win" | "loss" | "push"; live: boolean } | null;
 }) {
+  const graded = selected && grade;
+  const gradeClass = !graded
+    ? ""
+    : graded.result === "win"
+      ? graded.live
+        ? "bg-[var(--win-fill)] ring-1 ring-win"
+        : "bg-win ring-1 ring-win"
+      : graded.result === "loss"
+        ? graded.live
+          ? "bg-[var(--loss-fill)] ring-1 ring-loss"
+          : "bg-loss ring-1 ring-loss"
+        : "bg-surface ring-1 ring-muted";
+  const gradeText = !graded ? "" : graded.result === "push" ? "text-muted" : graded.live ? (graded.result === "win" ? "text-win" : "text-loss") : "text-white";
   const classes = `flex ${compact ? "min-h-10" : "min-h-14"} flex-col items-center justify-center rounded-[10px] px-2 text-center tabular-nums transition ${
-    selected ? "bg-[var(--pick-cell)] ring-1 ring-[var(--pick-ring)]" : "bg-surface"
+    graded ? gradeClass : selected ? "bg-[var(--pick-cell)] ring-1 ring-[var(--pick-ring)]" : "bg-surface"
   } ${onClick && !disabled ? "hover:ring-1 hover:ring-accent active:scale-[0.98]" : ""} ${disabled && !selected ? "text-muted" : ""} ${className}`;
   const inner = (
     <>
-      <span className={`text-[15px] font-medium leading-tight ${selected ? "text-[var(--pick-text)]" : disabled ? "" : "text-ink"}`}>{value}</span>
+      <span className={`text-[15px] font-medium leading-tight ${graded ? `${gradeText} font-semibold` : selected ? "text-[var(--pick-text)]" : disabled ? "" : "text-ink"}`}>{value}</span>
       {sub !== undefined && <span className={`text-[15px] font-semibold leading-tight ${selected ? "text-[var(--pick-text)]" : disabled ? "" : "text-accent"}`}>{sub}</span>}
     </>
   );

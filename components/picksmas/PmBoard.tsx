@@ -113,6 +113,7 @@ export function PmGameCard({
               compact
               value={formatSpread(spread)}
               selected={atsOn}
+              grade={atsOn && (ats.result === "win" || ats.result === "loss" || ats.result === "push") ? { result: ats.result, live: ats.provisional } : null}
               disabled={!atsReady}
               onClick={atsReady ? () => onPick?.("ats", team.id) : undefined}
               label={`${team.short} ${formatSpread(spread)}`}
@@ -122,6 +123,7 @@ export function PmGameCard({
               compact
               value={g.total === null ? "—" : `${side === "away" ? "O" : "U"}\u00a0${g.total}`}
               selected={ouOn}
+              grade={ouOn && (ou.result === "win" || ou.result === "loss" || ou.result === "push") ? { result: ou.result, live: ou.provisional } : null}
               disabled={!ouReady}
               onClick={ouReady ? () => onPick?.("ou", ouSide) : undefined}
               label={`${ouSide === "over" ? "Over" : "Under"} ${g.total ?? ""}`}
