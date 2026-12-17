@@ -138,14 +138,14 @@ export function Cell({
     ? ""
     : graded.result === "win"
       ? graded.live
-        ? "bg-[var(--win-fill)] ring-1 ring-win"
-        : "bg-win ring-1 ring-win"
+        ? "bg-[var(--win-fill)] ring-1 ring-win/40"
+        : "bg-[color-mix(in_srgb,var(--win)_20%,transparent)] ring-1 ring-win/60"
       : graded.result === "loss"
         ? graded.live
-          ? "bg-[var(--loss-fill)] ring-1 ring-loss"
-          : "bg-loss ring-1 ring-loss"
+          ? "bg-[var(--loss-fill)] ring-1 ring-loss/40"
+          : "bg-[color-mix(in_srgb,var(--loss)_17%,transparent)] ring-1 ring-loss/60"
         : "bg-surface ring-1 ring-muted";
-  const gradeText = !graded ? "" : graded.result === "push" ? "text-muted" : graded.live ? (graded.result === "win" ? "text-win" : "text-loss") : "text-white";
+  const gradeText = !graded ? "" : graded.result === "push" ? "text-muted" : graded.result === "win" ? "text-win" : "text-loss";
   const classes = `flex ${compact ? "min-h-10" : "min-h-14"} flex-col items-center justify-center rounded-[10px] px-2 text-center tabular-nums transition ${
     graded ? gradeClass : selected ? "bg-[var(--pick-cell)] ring-1 ring-[var(--pick-ring)]" : "bg-surface"
   } ${onClick && !disabled ? "hover:ring-1 hover:ring-accent active:scale-[0.98]" : ""} ${disabled && !selected ? "text-muted" : ""} ${className}`;
