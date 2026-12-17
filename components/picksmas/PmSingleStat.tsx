@@ -158,7 +158,7 @@ export function PmSingleStat({
                 <FitText min={10} className="row-name block text-[15px] leading-tight font-semibold text-ink transition">{p.name}</FitText>
                 <span className="block text-xs text-muted">
                   {p.teamAbbr} · {g.status === "final" ? "Final" : (g.detail ?? "Live")}
-                  {owned?.[p.key] !== undefined && <span className="ml-1.5 rounded bg-surface px-1 text-[10px] font-semibold">{owned[p.key]}% owned</span>}
+                  {owned?.[p.key] !== undefined && <span className="ml-1.5 rounded bg-accent/10 px-1 text-[10px] font-semibold text-accent">{owned[p.key]}% owned</span>}
                 </span>
               </span>
               <span className="shrink-0 text-right text-[15px] font-bold tabular-nums">{p.stat}</span>
@@ -200,7 +200,7 @@ export function PmSingleStat({
                       <PlayerFace p={p} />
                       <span className="min-w-0 flex-1">
                         <FitText min={10} className="row-name block text-[15px] leading-tight font-semibold text-ink transition">{p.name}</FitText>
-                        <span className="block text-xs text-muted">{p.teamAbbr}{p.position ? ` · ${p.position}` : ""}{owned?.[p.key] !== undefined && <span className="ml-1.5 rounded bg-surface px-1 text-[10px] font-semibold">{owned[p.key]}% owned</span>}</span>
+                        <span className="block text-xs text-muted">{p.teamAbbr}{p.position ? ` · ${p.position}` : ""}{owned?.[p.key] !== undefined && <span className="ml-1.5 rounded bg-accent/10 px-1 text-[10px] font-semibold text-accent">{owned[p.key]}% owned</span>}</span>
                       </span>
                       <span className="shrink-0 text-right tabular-nums">
                         <span className="block text-[15px] font-bold">{p.stat}</span>
@@ -260,7 +260,7 @@ export function PmSingleStat({
                       <FitText min={10} className="block text-[15px] leading-tight font-semibold">{p.name}</FitText>
                       <FitText min={9} className="block text-xs text-muted">
                         {p.teamAbbr}{p.position ? ` · ${p.position}` : ""}{g ? ` · ${g.status === "final" ? "Final" : g.status === "in_progress" ? "Live" : timeOnly(g.startAt, timezone)}` : ""}
-                        {owned?.[p.key] !== undefined ? ` · ${owned[p.key]}% owned` : ""}
+                        {owned?.[p.key] !== undefined && <span className="font-semibold text-accent">{` · ${owned[p.key]}% owned`}</span>}
                       </FitText>
                     </span>
                     </button>

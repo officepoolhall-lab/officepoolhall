@@ -227,7 +227,7 @@ export function PmDkBuilder({
   /** A player's ownership across the pool, once it locks. */
   const ownTag = (p: DkBuilderPlayer, inline = false) =>
     owned && owned[p.key] !== undefined ? (
-      <span className={`${inline ? "ml-1.5" : "mt-0.5"} inline-block rounded bg-surface px-1 text-[10px] font-semibold text-muted tabular-nums`} title="Share of the pool's lineups with him">
+      <span className={`${inline ? "ml-1.5" : "mt-0.5"} inline-block rounded bg-accent/10 px-1 text-[10px] font-semibold text-accent tabular-nums`} title="Share of the pool's lineups with him">
         {owned[p.key]}% owned
       </span>
     ) : null;

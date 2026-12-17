@@ -120,7 +120,7 @@ function Leaders({ rows, me, unit, games, final }: { rows: Ranked[]; me: string;
         })}
       </ol>
       )}
-      <div className={`grid grid-cols-3 gap-2 rounded-xl border border-line px-3 py-2.5 text-center ${final ? "lg:grid-cols-1 lg:text-left" : "sm:max-w-xl"}`}>
+      <div className={`grid grid-cols-3 gap-2 rounded-xl border border-accent px-3 py-2.5 text-center ${final ? "lg:grid-cols-1 lg:text-left" : "sm:max-w-xl"}`}>
         {mine && (
           <div className="min-w-0">
             <div className="text-[10px] font-semibold tracking-wide text-muted uppercase">Your spot</div>
@@ -461,7 +461,7 @@ export function LineupStandings({
                               {logoOf(x.p) && <TeamLogo src={logoOf(x.p)} abbr={null} className="size-3" />}
                               {x.p.teamAbbr}
                               {x.g ? ` · ${state === "final" ? "Final" : state === "in_progress" ? (x.g.detail ?? "Live") : timeOnly(x.g.startAt, tz)}` : ""}
-                              {owned && owned[x.p.key] !== undefined && <span className="ml-1 rounded bg-surface px-1 font-semibold text-muted">{owned[x.p.key]}%</span>}
+                              {owned && owned[x.p.key] !== undefined && <span className="ml-1 rounded bg-accent/10 px-1 font-semibold text-accent">{owned[x.p.key]}%</span>}
                             </span>
                           )}
                         </span>
@@ -543,7 +543,7 @@ export function LineupStandings({
                           <span className={`block text-[11px] ${s.g?.status === "in_progress" ? "text-live" : "text-muted"}`}>
                             {s.p.teamAbbr}
                             {s.g ? ` · ${s.g.status === "final" ? "Final" : s.g.status === "in_progress" ? (s.g.detail ?? "Live") : timeOnly(s.g.startAt, tz)}` : ""}
-                            {owned && owned[s.p.key] !== undefined && <span className="ml-1 rounded bg-surface px-1 font-semibold text-muted">{owned[s.p.key]}%</span>}
+                            {owned && owned[s.p.key] !== undefined && <span className="ml-1 rounded bg-accent/10 px-1 font-semibold text-accent">{owned[s.p.key]}%</span>}
                           </span>
                         )}
                       </span>
