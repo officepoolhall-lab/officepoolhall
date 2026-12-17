@@ -441,13 +441,13 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   const scored = (id: string) => mine && started && id in contests && d.games.some((g) => g.status !== "scheduled");
   const myContestPoints = (id: string) => {
     if (!mine) return null;
+    // Just the place in that contest and the points it's worth toward the overall standings.
     if (id === "ats" || id === "ou") {
       const row = contests[id as "ats" | "ou"]?.find((r) => r.userId === me);
-      return row ? { label: `${row.wins}–${row.losses}${row.pushes ? `–${row.pushes}` : ""}`, points: row.wins * perPick + row.pushes * pushPoints(perPick) } : null;
+      return row ? { label: ordinal(row.place), points: row.wins * perPick + row.pushes * pushPoints(perPick) } : null;
     }
     const v = mine.byContest[id as PmContest];
-    const row = contests[id as PmContest]?.find((r) => r.userId === me);
-    return v ? { label: `${ordinal(v.place)}${row ? ` · ${fmt(Math.round(row.points * 10) / 10)}` : ""}`, points: v.points } : null;
+    return v ? { label: ordinal(v.place), points: v.points } : null;
   };
   // My Contests: in the left column on a laptop; on a phone or tablet, under the standings,
   // scoreboard and rules.
@@ -468,13 +468,13 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                 </span>
                 <FitText min={10} className={`min-w-0 flex-1 ${st === null ? "text-muted" : "font-medium"}`}>{c.label}</FitText>
                 {scored(c.id) ? (
-                  // After the lock: the record or place so far, then the points it's worth.
+                  // After the lock: the place so far, then the points it's worth.
                   (() => {
                     const v = myContestPoints(c.id);
                     return (
                       <span className="flex shrink-0 items-baseline gap-2 whitespace-nowrap tabular-nums">
-                        <span className="text-xs text-muted">{v?.label ?? ""}</span>
-                        <span className="w-12 text-right text-sm font-bold text-ink">{v ? `${fmt(v.points)} pts` : "–"}</span>
+                        <span className="text-sm font-semibold text-ink">{v?.label ?? ""}</span>
+                        <span className="w-14 text-right text-sm text-muted">{v ? `${fmt(v.points)} pts` : "–"}</span>
                       </span>
                     );
                   })()
