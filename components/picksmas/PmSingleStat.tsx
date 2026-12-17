@@ -9,6 +9,7 @@ import { savePicksmasLineup } from "@/app/p/[slug]/picksmas/actions";
 import { PlayerDialog } from "@/components/ProfileDialogs";
 import { PmSearch } from "./PmSearch";
 import { PmPickSheet } from "./PmPickSheet";
+import { PmPlayerGamePanel, PmToggle, ToggleArrow } from "./PmGameLogLine";
 import { useFitScreen } from "./useFitScreen";
 
 // NBA Single Stat on My Picks: your 3 players across the top, the player list below (filter by
@@ -31,6 +32,7 @@ export function PmSingleStat({
   timezone,
   readOnly,
   owned = null,
+  lines = {},
 }: {
   slug: string;
   games: PmGame[];
@@ -43,6 +45,8 @@ export function PmSingleStat({
   readOnly: boolean;
   /** Once the pool locks: each player's ownership across the pool (percent). */
   owned?: Record<string, number> | null;
+  /** Each lineup player's line in his game so far, for his drop-down. */
+  lines?: Record<string, Record<string, number>>;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -137,6 +141,38 @@ export function PmSingleStat({
                 );
   };
 
+  /** Once his game starts, a lineup spot opens to his line in it. */
+  const startedSpot = (p: P, i: number) => {
+    const g = gameOf.get(p.gameId);
+    if (!g || g.status === "scheduled") return null;
+    return (
+      <li key={i} className="rounded-[10px] border border-line">
+        <PmToggle
+          enabled
+          rowClassName="flex min-h-16 items-center gap-3 px-3 py-2"
+          summary={
+            <>
+              <span className="w-6 shrink-0 text-lg font-bold">{i + 1}</span>
+              <PlayerFace p={p} />
+              <span className="min-w-0 flex-1">
+                <FitText min={10} className="row-name block text-[15px] leading-tight font-semibold text-ink transition">{p.name}</FitText>
+                <span className="block text-xs text-muted">
+                  {p.teamAbbr} · {g.status === "final" ? "Final" : (g.detail ?? "Live")}
+                  {owned?.[p.key] !== undefined && <span className="ml-1.5 rounded bg-surface px-1 text-[10px] font-semibold">{owned[p.key]}% owned</span>}
+                </span>
+              </span>
+              <span className="shrink-0 text-right text-[15px] font-bold tabular-nums">{p.stat}</span>
+              <ToggleArrow />
+            </>
+          }
+        >
+          <PmPlayerGamePanel p={p} g={g} line={lines[p.key]} slug={slug} back={`/p/${slug}/picks?c=single`} className="px-3 pb-3" />
+        </PmToggle>
+      </li>
+    );
+  };
+  const started = games.some((g) => g.status !== "scheduled");
+
   return (
     <>
       <div data-fit-screen className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
@@ -153,6 +189,8 @@ export function PmSingleStat({
             const p = byKey.get(lineup[i] ?? "");
             const lock = p ? locked(p) : false;
             const avg = p?.averages?.[statKey];
+            const opened = p ? startedSpot(p, i) : null;
+            if (opened) return opened;
             return (
               <li key={i} className={`flex min-h-16 items-center gap-3 rounded-[10px] border px-3 py-2 ${p ? "border-line" : "border-dashed border-line"}`}>
                 <span className="w-6 shrink-0 text-lg font-bold">{i + 1}</span>
@@ -305,6 +343,16 @@ export function PmSingleStat({
       <div data-bottom-bar className="fixed inset-x-0 bottom-0 z-[45] border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="mx-auto max-w-5xl py-2.5 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] lg:max-w-none">
           {notice && <p className="mb-1.5 text-sm text-loss" role="alert">{notice}</p>}
+          {started ? (
+            // Once games start: the lineup's total.
+            <div className="flex items-center justify-between gap-3 text-sm tabular-nums">
+              <span className="text-muted">{lineup.filter((k) => gameOf.get(byKey.get(k)?.gameId ?? "")?.status !== "final").length || "No"} player{lineup.filter((k) => gameOf.get(byKey.get(k)?.gameId ?? "")?.status !== "final").length === 1 ? "" : "s"} left</span>
+              <span className="flex items-baseline gap-2">
+                <span className="text-xs font-bold tracking-wide text-muted uppercase">Total {statLabel.toLowerCase()}</span>
+                <span className="text-xl font-extrabold text-ink">{total}</span>
+              </span>
+            </div>
+          ) : (
           <div className="flex items-center gap-3">
             <p className="min-w-0 flex-1 text-sm text-muted tabular-nums">
               {readOnly ? "View only" : lineup.length >= 3 ? "Lineup set · 3 players from at least 2 teams" : <><span className="font-semibold text-ink">{3 - lineup.length}</span> player{3 - lineup.length === 1 ? "" : "s"} left</>}
@@ -314,6 +362,7 @@ export function PmSingleStat({
               <span role="status" aria-live="polite" className="ml-2 text-xs font-normal text-muted">{saving ? "Saving…" : ""}</span>
             </span>
           </div>
+          )}
         </div>
       </div>
     </>

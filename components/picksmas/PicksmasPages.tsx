@@ -4,6 +4,7 @@ import { ActionForm, SubmitButton } from "@/components/ActionForm";
 import { Countdown } from "@/components/Countdown";
 import { FillColumn } from "@/components/FillColumn";
 import { FitText } from "@/components/FitText";
+import { FitName } from "@/components/FitName";
 import { PoolPageHeader } from "@/components/PoolPageHeader";
 import { CheckIcon, Empty, LockIcon, Medal, SectionLabel, chipClass } from "@/components/ui";
 import { settingInput } from "@/components/SettingsUI";
@@ -119,6 +120,17 @@ function tabLinks(status: Record<string, boolean | null>) {
 const singleRules = (ctx: PoolBase) =>
   `Pick any 3 NBA players from at least 2 teams. Your score is their total ${SINGLE_STAT_LABEL[picksmasSettings(ctx.pool.settings).single_stat].toLowerCase()}. Lineups lock when the first game starts.`;
 
+/** Each lineup player's line in his game so far (the pool's box scores), for his drop-down. */
+const lineLines = (l: PicksmasLineups, keys: string[]): Record<string, Record<string, number>> => {
+  const out: Record<string, Record<string, number>> = {};
+  for (const k of keys) {
+    const p = k ? l.players.get(k) : undefined;
+    const line = p ? l.stats.get(p.gameId)?.get(p.espnId) : undefined;
+    if (line) out[k] = line;
+  }
+  return out;
+};
+
 const SOON = "This contest's players load from ESPN with the games. Check back soon.";
 
 function SyncNotice({ ctx, d }: { ctx: PoolBase; d: PicksmasData }) {
@@ -165,6 +177,7 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestPa
             statLabel={SINGLE_STAT_LABEL[picksmasSettings(ctx.pool.settings).single_stat]}
             statKey={SINGLE_STAT_KEY[picksmasSettings(ctx.pool.settings).single_stat]}
             owned={d.games.some((g) => pmLocked(g)) ? ownership(l.lineups, "nba_single") : null}
+            lines={lineLines(l, l.lineups.find((x) => x.userId === me && x.contest === "nba_single")?.players ?? [])}
             timezone={tz}
             readOnly={readOnly}
           />
@@ -241,7 +254,7 @@ function DkTab({ ctx, slug, tab, contestParam, d, l, status, tz, readOnly }: { c
       {!players.length ? (
         <Empty>{SOON}</Empty>
       ) : (
-        <PmDkBuilder key={id} slug={slug} meta={meta} games={games} players={players} initial={mine} timezone={tz} readOnly={readOnly} owned={games.some((g) => pmLocked(g)) ? ownership(l.lineups, id) : null} />
+        <PmDkBuilder key={id} slug={slug} meta={meta} games={games} players={players} initial={mine} timezone={tz} readOnly={readOnly} owned={games.some((g) => pmLocked(g)) ? ownership(l.lineups, id) : null} lines={lineLines(l, mine)} />
       )}
       <p className="mt-4 text-sm text-muted lg:hidden">{DK_RULES[meta.kind]} Lineups lock when the first game starts.</p>
     </>
@@ -276,10 +289,7 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
   const line = (r: PmOverallRow) => (
     <div key={r.userId} className={`${grid} border-b border-line px-1 ${rowPad} text-sm sm:px-2 ${r.userId === me ? mineBg : ""}`}>
       <Place place={r.place} final={final} />
-      <FitText min={10} className={`font-semibold ${r.userId === me ? "text-accent" : ""}`}>
-                <span className="md:hidden">{shortName(r.name)}</span>
-                <span className="hidden md:inline">{r.name}</span>
-              </FitText>
+      <FitName name={r.name} fallback={shortName(r.name)} min={12} className={`block font-semibold ${r.userId === me ? "text-accent" : ""}`} />
       {PM_GROUPS.map((g) => {
         const v = groupPoints(r as unknown as { byContest: Partial<Record<string, { points: number }>> }, g.contests);
         return (
@@ -500,9 +510,10 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
       <Snowfall />
       <ChristmasLights className="-mt-2 !mb-0" />
       <SyncNotice ctx={ctx} d={d} />
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-x-0 lg:divide-x lg:divide-[color-mix(in_srgb,var(--accent)_35%,transparent)] xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,23.5rem)_minmax(0,1fr)]">
-        <FillColumn className="space-y-6 lg:pr-6">
-          <section className="border-b border-line pb-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-8 lg:gap-x-0 lg:divide-x lg:divide-[color-mix(in_srgb,var(--accent)_35%,transparent)] xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,23.5rem)_minmax(0,1fr)]">
+        <FillColumn className="lg:space-y-6 lg:pr-6">
+          {/* Phones: no line or gap under it; the panels follow straight on. */}
+          <section className="lg:border-b lg:border-line lg:pb-4">
             {!d.games.length ? (
               <p className="text-sm text-muted">{NO_GAMES}</p>
             ) : (

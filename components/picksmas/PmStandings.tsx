@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FitText } from "@/components/FitText";
+import { FitName } from "@/components/FitName";
 import { Medal, TeamLogo } from "@/components/ui";
 import { timeOnly } from "@/lib/format";
 import {
@@ -21,8 +22,7 @@ import {
 } from "@/lib/picksmas";
 import type { PicksmasData, PicksmasLineups } from "@/lib/picksmasData";
 import { DK, isDkContest, type DkContest } from "@/lib/picksmasDk";
-import { PmGameLogLine, StatGrid } from "./PmGameLogLine";
-import { basketballRow, poolFootballRows } from "@/lib/picksmasStatRows";
+import { PmPlayerGamePanel, PmToggle, ToggleArrow } from "./PmGameLogLine";
 
 // Picksmas Standings, below the tabs (wide screens) or the contest drop-down (phones):
 // - a podium for the top 3 (medals once the contest is over; Overall once the pool is), and the viewer's own spot (place, points, behind 1st, games final);
@@ -53,11 +53,6 @@ const shortPlayer = (p: PmPlayer) => {
 };
 const mineBg = "bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]";
 const headRow = "border-b border-line px-2 py-1.5 text-[11px] font-bold tracking-wide text-muted uppercase";
-const chevron = (
-  <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4 justify-self-end text-muted transition-transform group-open:rotate-180">
-    <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
-  </svg>
-);
 
 /** A pick or player cell's colours: green right, red wrong (softer while the game is on). */
 function tone(r: PmResult, provisional: boolean): string {
@@ -84,10 +79,8 @@ function PlaceBadge({ place, final, big = false }: { place: number; final: boole
 
 function EntryName({ name, mine }: { name: string; mine: boolean }) {
   return (
-    <FitText min={10} className={`row-name font-semibold transition ${mine ? "text-accent" : "text-ink"}`}>
-      <span className="md:hidden">{shortEntry(name)}</span>
-      <span className="hidden md:inline">{name}</span>
-    </FitText>
+    // The full name when it fits (phones too); else first name and last initial.
+    <FitName name={name} fallback={shortEntry(name)} min={13} className={`row-name block font-semibold transition ${mine ? "text-accent" : "text-ink"}`} />
   );
 }
 
@@ -118,8 +111,7 @@ function Leaders({ rows, me, unit, games, final }: { rows: Ranked[]; me: string;
             >
               <PlaceBadge place={r.place} final={final} big={first} />
               <FitText min={9} className={`mt-1 w-full text-center font-semibold ${first ? "text-[15px]" : "text-sm"} ${r.userId === me ? "text-accent" : ""}`}>
-                <span className="md:hidden">{shortEntry(r.name)}</span>
-                <span className="hidden md:inline">{r.name}</span>
+                <FitName name={r.name} fallback={shortEntry(r.name)} min={12} className="block" />
               </FitText>
               <span className={`font-extrabold tracking-tight tabular-nums ${first ? "text-2xl" : "text-lg"}`}>{fmt(r.points)}</span>
               <span className="text-[10px] tracking-wide text-muted uppercase">{unit}</span>
@@ -306,15 +298,23 @@ export function PicksStandings({ rows, d, me, final, tz }: { rows: PickRow[]; d:
           <span />
         </div>
         {rows.map((r) => (
-          <details key={r.userId} className={`group border-b border-line ${r.userId === me ? mineBg : ""}`}>
-            <summary className={`${mobileGrid} row-link cursor-pointer list-none px-2 py-2.5 text-sm [&::-webkit-details-marker]:hidden`}>
+          <PmToggle
+            key={r.userId}
+            outer
+            enabled
+            className={`border-b border-line ${r.userId === me ? mineBg : ""}`}
+            rowClassName={`${mobileGrid} px-2 py-2.5 text-sm`}
+            summary={
+              <>
               <Place place={r.place} final={final} />
               <EntryName name={r.name} mine={r.userId === me} />
               <span className="text-center text-xs text-muted tabular-nums">{rec(r.ats)}</span>
               <span className="text-center text-xs text-muted tabular-nums">{rec(r.ou)}</span>
               <span className="text-right font-bold tabular-nums">{fmt(r.points)}</span>
-              {chevron}
-            </summary>
+              <ToggleArrow outer />
+    </>
+  }
+>
             <ul className="divide-y divide-line px-2 pb-2">
               {games.map((g) => (
                 <li key={g.id} className="flex items-center gap-2 py-1.5">
@@ -326,7 +326,7 @@ export function PicksStandings({ rows, d, me, final, tz }: { rows: PickRow[]; d:
                 </li>
               ))}
             </ul>
-          </details>
+          </PmToggle>
         ))}
       </div>
     </>
@@ -352,46 +352,6 @@ function GameHeadInline({ g, tz }: { g: PmGame; tz: string }) {
 // ---------- Lineup contests (All Day, Tiers, Showdowns, Single Stat) ----------
 
 type Spot = { slot: string; p: PmPlayer | undefined; pts: number; g: PmGame | undefined; cpt: boolean };
-
-/** A player's line in his game (from the pool's box scores), and a link to the whole game. */
-function PlayerGameStats({ s, line, slug, back, unit }: { s: Spot; line: Record<string, number> | undefined; slug: string; back: string; unit: string }) {
-  if (!s.p || !s.g) return null;
-  const nba = s.p.league === "nba";
-  return (
-    <div className="px-2.5 pb-2.5">
-      <div className="rounded-lg bg-surface px-2.5 py-2">
-        <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[11px] text-muted">
-          <span>
-            {s.g.away.abbr} @ {s.g.home.abbr}
-            {s.g.home.score !== null ? ` · ${s.g.away.score}–${s.g.home.score}` : ""} · {s.g.status === "final" ? "Final" : (s.g.detail ?? "Live")}
-          </span>
-
-        </div>
-        {/* As in his game log: the same columns for this game, with his fantasy points. */}
-        <PmGameLogLine
-          sport={s.p.league}
-          espnId={s.p.espnId}
-          gameStart={s.g.startAt}
-          opponent={s.p.teamId === s.g.home.id ? s.g.away.abbr : s.g.home.abbr}
-          unit={unit}
-          fallback={
-            <>
-        {line ? (
-          // The pool's own line, in the same short rows.
-          <StatGrid rows={nba ? basketballRow((k) => (line[k] === undefined ? undefined : String(line[k]))) : poolFootballRows(line)} />
-        ) : (
-          <p className="text-xs text-muted">No stats for him in this game yet.</p>
-        )}
-            </>
-          }
-        />
-        <Link href={`/p/${slug}/game/${s.g.id}?back=${encodeURIComponent(back)}`} scroll={false} className="mt-1.5 inline-block text-xs font-semibold text-accent hover:underline">
-          Box score and play-by-play ›
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 export function LineupStandings({
   contest,
@@ -479,8 +439,11 @@ export function LineupStandings({
                     const state = x.g?.status ?? "scheduled";
                     return (
                       <li key={i} className={`border-l-2 ${state === "in_progress" ? "border-l-win bg-[var(--win-fill)]" : "border-l-transparent"}`}>
-                        <details className="group/p" open={false}>
-                          <summary className={`grid grid-cols-[2.25rem_2rem_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-1.5 list-none [&::-webkit-details-marker]:hidden ${opens(x) ? "row-link cursor-pointer" : "pointer-events-none"}`}>
+                        <PmToggle
+                          enabled={opens(x)}
+                          rowClassName="grid grid-cols-[2.25rem_2rem_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-1.5"
+                          summary={
+                            <>
                         <span className={`text-[11px] font-bold ${x.cpt ? "text-[#a8741a]" : "text-muted"}`}>{single ? i + 1 : DK[contest as DkContest].kind === "tiers" ? `T${x.slot.slice(1)}` : x.slot}</span>
                         {/* His photo (a defense: its team's logo). */}
                         {x.p?.headshot ? (
@@ -503,11 +466,13 @@ export function LineupStandings({
                         </span>
                         <span className={`flex items-center justify-end text-right text-sm font-bold tabular-nums ${state === "scheduled" ? "text-faint" : "text-ink"}`}>
                           {x.p ? (state === "scheduled" ? "–" : fmt(x.pts)) : ""}
-                          {opens(x) && <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="ml-1 inline size-3.5 text-muted transition-transform group-open/p:rotate-180"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" /></svg>}
+                          {opens(x) && <ToggleArrow />}
                         </span>
-                          </summary>
-                          {opens(x) && <PlayerGameStats s={x} line={lineOf(x)} slug={slug} back={back} unit={single ? statKey : "FPTS"} />}
-                        </details>
+                            </>
+                          }
+                        >
+                          {x.p && x.g && <PmPlayerGamePanel p={x.p} g={x.g} line={lineOf(x)} slug={slug} back={back} />}
+                        </PmToggle>
                       </li>
                     );
                   })}
@@ -535,23 +500,41 @@ export function LineupStandings({
           const spots = spotsOf(r.userId);
           const n = left(spots);
           return (
-            <details key={r.userId} className={`group border-b border-line ${r.userId === me ? mineBg : ""}`}>
-              <summary className={`${mobileGrid} row-link cursor-pointer list-none px-2 py-2.5 text-sm [&::-webkit-details-marker]:hidden`}>
+            <PmToggle
+              key={r.userId}
+              outer
+              enabled
+              className={`border-b border-line ${r.userId === me ? mineBg : ""}`}
+              rowClassName={`${mobileGrid} px-2 py-2.5 text-sm`}
+              summary={
+                <>
                 <Place place={r.place} final={final} />
                 <EntryName name={r.name} mine={r.userId === me} />
                 <span className={`text-center text-xs tabular-nums ${n ? "font-semibold text-ink" : "text-faint"}`}>{n ? `${n} left` : "Done"}</span>
                 <span className="text-right font-bold tabular-nums">{fmt(r.points)}</span>
-                {chevron}
-              </summary>
+                <ToggleArrow outer />
+    </>
+  }
+>
               {!spots.some((s) => s.p) ? (
                 <p className="px-2 pb-3 text-xs text-muted">{r.userId === me ? "No lineup yet." : "The lineup shows once the pool locks."}</p>
               ) : (
                 <ul className="divide-y divide-line px-2 pb-2">
                   {spots.map((s, i) => (
                     <li key={i}>
-                    <details className="group/p">
-                    <summary className={`flex items-center gap-2 py-1.5 text-sm list-none [&::-webkit-details-marker]:hidden ${opens(s) ? "row-link cursor-pointer" : "pointer-events-none"}`}>
+                    <PmToggle
+                    enabled={opens(s)}
+                    rowClassName="flex items-center gap-2 py-1.5 text-sm"
+                    summary={
+                    <>
                       <span className={`w-9 shrink-0 text-[11px] font-bold ${s.cpt ? "text-[#a8741a]" : "text-muted"}`}>{single ? "" : DK[contest as DkContest].kind === "tiers" ? `T${s.slot.slice(1)}` : s.slot}</span>
+                      {/* His photo (a defense: its team's logo). */}
+                      {s.p?.headshot ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- ESPN headshots, small and many
+                        <img src={s.p.headshot} alt="" width={36} height={36} loading="lazy" className={`size-9 shrink-0 rounded-full bg-surface object-cover ${s.g?.status === "scheduled" ? "opacity-60" : ""}`} />
+                      ) : (
+                        <TeamLogo src={s.p ? logoOf(s.p) : null} abbr={s.p?.teamAbbr ?? null} className="size-9" />
+                      )}
                       <span className="min-w-0 flex-1">
                         <FitText min={10} className="row-name font-semibold transition">{s.p?.name ?? "—"}</FitText>
                         {s.p && (
@@ -564,16 +547,18 @@ export function LineupStandings({
                       </span>
                       <span className={`flex shrink-0 items-center font-bold tabular-nums ${s.g?.status === "scheduled" ? "text-faint" : ""}`}>
                         {s.p ? fmt(s.pts) : ""}
-                        {opens(s) && <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="ml-1 inline size-3.5 text-muted transition-transform group-open/p:rotate-180"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" /></svg>}
+                        {opens(s) && <ToggleArrow />}
                       </span>
-                    </summary>
-                    {opens(s) && <PlayerGameStats s={s} line={lineOf(s)} slug={slug} back={back} unit={single ? statKey : "FPTS"} />}
-                    </details>
+                    </>
+                    }
+                    >
+                    {s.p && s.g && <PmPlayerGamePanel p={s.p} g={s.g} line={lineOf(s)} slug={slug} back={back} className="pb-2" />}
+                    </PmToggle>
                     </li>
                   ))}
                 </ul>
               )}
-            </details>
+            </PmToggle>
           );
         })}
       </div>

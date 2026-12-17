@@ -108,7 +108,7 @@ export const PM_TABS: { id: PmTab; label: string; short: string; contests: strin
   { id: "picks", label: "Spread & Total", short: "Picks", contests: ["ats", "ou"], open: true },
   { id: "salary", label: "All Day", short: "All Day", contests: ["nfl_classic", "nba_classic"], open: true },
   { id: "tiers", label: "Tiers", short: "Tiers", contests: ["nfl_tiers", "nba_tiers"], open: true },
-  { id: "showdown", label: "Showdowns", short: "Showdown", contests: ["sd_gb_chi", "sd_lar_sea", "sd_phi_lal"], open: true },
+  { id: "showdown", label: "Showdowns", short: "SD", contests: ["sd_gb_chi", "sd_lar_sea", "sd_phi_lal"], open: true },
   { id: "single", label: "Single Stat", short: "Single", contests: ["nba_single"], open: true },
 ];
 
