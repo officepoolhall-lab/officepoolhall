@@ -20,6 +20,7 @@ import {
   dkStandings,
   groupPoints,
   overallStandings,
+  ownership,
   pickValue,
   pushPoints,
   picksmasSettings,
@@ -163,6 +164,7 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestPa
             initial={l.lineups.find((x) => x.userId === me && x.contest === "nba_single")?.players ?? []}
             statLabel={SINGLE_STAT_LABEL[picksmasSettings(ctx.pool.settings).single_stat]}
             statKey={SINGLE_STAT_KEY[picksmasSettings(ctx.pool.settings).single_stat]}
+            owned={d.games.some((g) => pmLocked(g)) ? ownership(l.lineups, "nba_single") : null}
             timezone={tz}
             readOnly={readOnly}
           />
@@ -239,7 +241,7 @@ function DkTab({ ctx, slug, tab, contestParam, d, l, status, tz, readOnly }: { c
       {!players.length ? (
         <Empty>{SOON}</Empty>
       ) : (
-        <PmDkBuilder key={id} slug={slug} meta={meta} games={games} players={players} initial={mine} timezone={tz} readOnly={readOnly} />
+        <PmDkBuilder key={id} slug={slug} meta={meta} games={games} players={players} initial={mine} timezone={tz} readOnly={readOnly} owned={games.some((g) => pmLocked(g)) ? ownership(l.lineups, id) : null} />
       )}
       <p className="mt-4 text-sm text-muted lg:hidden">{DK_RULES[meta.kind]} Lineups lock when the first game starts.</p>
     </>

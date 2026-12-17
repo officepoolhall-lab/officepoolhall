@@ -63,6 +63,7 @@ export function PmDkBuilder({
   initial,
   timezone,
   readOnly,
+  owned = null,
 }: {
   slug: string;
   meta: DkMeta;
@@ -71,6 +72,8 @@ export function PmDkBuilder({
   initial: string[];
   timezone: string;
   readOnly: boolean;
+  /** Once the pool locks: each player's ownership across the pool (percent). */
+  owned?: Record<string, number> | null;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -217,6 +220,14 @@ export function PmDkBuilder({
       </>
     );
   };
+  /** A player's ownership across the pool, once it locks. */
+  const ownTag = (p: DkBuilderPlayer, inline = false) =>
+    owned && owned[p.key] !== undefined ? (
+      <span className={`${inline ? "ml-1.5" : "mt-0.5"} inline-block rounded bg-surface px-1 text-[10px] font-semibold text-muted tabular-nums`} title="Share of the pool's lineups with him">
+        {owned[p.key]}% owned
+      </span>
+    ) : null;
+
   const nameCell = (p: DkBuilderPlayer) => {
     const tag = injuryTag(p.status);
     return (
@@ -403,6 +414,7 @@ export function PmDkBuilder({
                   <span className="min-w-0">
                     {nameCell(p)}
                     <span className="block text-[11px] text-muted sm:hidden">{opp(p)}</span>
+                    {ownTag(p)}
                   </span>
                   <span className="hidden text-[13px] text-muted tabular-nums sm:block">{opp(p)}</span>
                   <span className="justify-self-end tabular-nums">{started ? fmt(Math.round(p.pts * (cpt ? 1.5 : 1) * 100) / 100) : p.fppg != null ? fmt(p.fppg) : "–"}</span>
@@ -495,6 +507,7 @@ export function PmDkBuilder({
                       <FitText min={10} className="row-name block text-[15px] leading-tight font-semibold text-ink transition">{p.name}</FitText>
                       <span className="block text-xs text-muted tabular-nums">
                         {opp(p)} · {when(p)}
+                        {ownTag(p, true)}
                       </span>
                     </span>
                     <span className="shrink-0 text-right tabular-nums">
