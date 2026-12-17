@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { PlayerProfile } from "@/lib/espnProfiles";
 import { basketballRow, footballRows, type StatRow } from "@/lib/picksmasStatRows";
 
-// Standings: a player's line in one game, as one game-log row: FPTS, then only the stats that
-// count toward his fantasy points. Loads his game log from ESPN the first time his row is opened, and picks
+// Standings: a player's line in one game, as one game-log row of only the stats that count toward
+// his fantasy points (his points themselves are on his row, just above). Loads his game log from ESPN the first time his row is opened, and picks
 // out that game (same day and opponent). A game ESPN doesn't have (a defense, or a simulated
 // game) falls back to the pool's own numbers.
 
@@ -52,7 +52,6 @@ export function PmGameLogLine({
   const day = dayET(gameStart);
   // His line for that day, as short rows (see picksmasStatRows).
   let rows: StatRow[] = [];
-  let fpts: number | undefined;
   if (data && typeof data === "object") {
     for (const t of data.tables) {
       const gi = t.games.findIndex((g) => g.date && dayET(g.date) === day && (!opponent || g.opponent?.toUpperCase() === opponent.toUpperCase()));
@@ -69,16 +68,13 @@ export function PmGameLogLine({
           return i < 0 ? undefined : stats[i];
         });
       }
-      if (rows.length) {
-        fpts = t.fpts?.games[gi];
-        break;
-      }
+      if (rows.length) break;
     }
   }
 
   return (
     <div ref={ref}>
-      {data === "loading" ? <p className="py-1 text-xs text-muted">Loading his game log…</p> : rows.length ? <StatGrid rows={rows} fpts={fpts} /> : fallback}
+      {data === "loading" ? <p className="py-1 text-xs text-muted">Loading his game log…</p> : rows.length ? <StatGrid rows={rows} /> : fallback}
     </div>
   );
 }
