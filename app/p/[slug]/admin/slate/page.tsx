@@ -128,19 +128,32 @@ export default async function SlateAdminPage({ params, searchParams }: PageProps
     const onSlate = await getSlateGames(ctx, slateId);
     const onSlateIds = new Set(onSlate.map((g) => g.id));
 
-    const [{ data: games }, { data: lines }, { data: teams }, { data: queue }] = await Promise.all([
-      ctx.supabase
-        .from("games")
-        .select(`id, espn_id, start_at, time_tbd, tv_network, home_rank, away_rank, neutral_site, venue,
+    // Every game in the week's window, a page of 1,000 at a time: a two-week college window
+    // (with D-I teams' games against non-D-I schools, filtered out below) runs past 1,000, and
+    // the database hands back at most 1,000 rows a request, which cut the list off early.
+    const windowGames = async () => {
+      const all = [];
+      for (let from = 0; from < 20_000; from += 1000) {
+        const { data } = await ctx.supabase
+          .from("games")
+          .select(`id, espn_id, start_at, time_tbd, tv_network, home_rank, away_rank, neutral_site, venue,
           home:teams!games_home_team_id_fkey ( espn_id, name, short_name, abbreviation, conference, logo_url ),
           away:teams!games_away_team_id_fkey ( espn_id, name, short_name, abbreviation, conference, logo_url )`)
-        .eq("sport", ctx.pool.sport)
-        // Widened by a few hours: a TBD game's placeholder (midnight Eastern) sits outside
-        // the window's Central edges. The exact day filter is below.
-        .gte("start_at", new Date(new Date(s.window_start).getTime() - EDGE_MS).toISOString())
-        .lt("start_at", new Date(new Date(s.window_end).getTime() + EDGE_MS).toISOString())
-        .order("start_at")
-        .limit(1000),
+          .eq("sport", ctx.pool.sport)
+          // Widened by a few hours: a TBD game's placeholder (midnight Eastern) sits outside
+          // the window's Central edges. The exact day filter is below.
+          .gte("start_at", new Date(new Date(s.window_start).getTime() - EDGE_MS).toISOString())
+          .lt("start_at", new Date(new Date(s.window_end).getTime() + EDGE_MS).toISOString())
+          .order("start_at")
+          .order("id")
+          .range(from, from + 999);
+        all.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
+      }
+      return { data: all };
+    };
+    const [{ data: games }, { data: lines }, { data: teams }, { data: queue }] = await Promise.all([
+      windowGames(),
       ctx.supabase.from("latest_game_lines").select("game_id, home_spread").eq("bookmaker", ctx.settings.lines.bookmaker),
       ctx.supabase.from("teams").select("id, name").eq("sport", ctx.pool.sport).order("name"),
       ctx.supabase.from("team_match_queue").select("*").eq("sport", ctx.pool.sport).eq("resolved", false).order("last_seen_at", { ascending: false }),
