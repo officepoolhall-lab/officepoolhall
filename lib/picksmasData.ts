@@ -2,8 +2,8 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { getActiveMembers } from "./bench";
 import type { PoolBase } from "./pool";
-import { parseEspnSpread, picksmasSettings, pmLocked, PICKSMAS_LEAGUES, type PicksmasLeague, type PmEntry, type PmGame, type PmLineup, type PmPick, type PmPlayer, type PmStats } from "./picksmas";
-import { DK, DK_CONTESTS, DK_NFL_SCORING, NFL_SKILL, eligibleSlots, estimateSalary, estimateTiers, isDkContest, type DkContest } from "./picksmasDk";
+import { parseEspnSpread, picksmasSettings, pmLocked, poolContests, PICKSMAS_LEAGUES, type PicksmasLeague, type PmEntry, type PmGame, type PmLineup, type PmPick, type PmPlayer, type PmStats } from "./picksmas";
+import { DK_NFL_SCORING, NFL_SKILL, dkMeta, eligibleSlots, estimateSalary, estimateTiers, isDkContest } from "./picksmasDk";
 import { applyExtras, defLine, defPoints, nameKey, playerLines, playerPoints, pointsAgainstDefense, scoringExtras, type BoxTeam } from "./playoffFantasy";
 import { getGameSummary } from "./gameSummary";
 import { applySimToGames, applySimToStats, getPicksmasSim } from "./picksmasSim";
@@ -170,9 +170,11 @@ export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ gam
     // again whenever a contest still has no players (its league's rosters loaded later).
     const { data: dkHave } = await db.from("picksmas_dk").select("contest").eq("pool_id", pool.id);
     const dkContests = new Set(((dkHave ?? []) as Row[]).map((r) => r.contest as string));
-    // NBA players without their per-game averages yet (Single Stat sorts by them) count as missing too.
-    const { count: noAverages } = await db.from("picksmas_players").select("espn_id", { count: "exact", head: true }).eq("pool_id", pool.id).eq("league", "nba").is("averages", null);
-    const missing = DK_CONTESTS.some((c) => !dkContests.has(c)) || Boolean(noAverages);
+    // Players without their per-game averages yet (Single Stat sorts by them) count as missing too.
+    const { count: noAverages } = await db.from("picksmas_players").select("espn_id", { count: "exact", head: true }).eq("pool_id", pool.id).not("espn_id", "like", "dst-%").is("averages", null);
+    // The DraftKings-style contests this pool has turned on (its settings).
+    const wanted = poolContests(picksmasSettings(pool.settings)).filter(isDkContest);
+    const missing = wanted.some((c) => !dkContests.has(c)) || Boolean(noAverages);
     let dk: DkBuild | undefined;
     if (force || !dkContests.size || (missing && (nflMissing || Date.now() - (lastDkTry.get(pool.id) ?? 0) > 30 * 60_000))) {
       lastDkTry.set(pool.id, Date.now());
@@ -198,7 +200,7 @@ async function freshen(pool: PoolLike) {
   // More than a week out the games aren't refreshed, but NBA players still missing their
   // per-game averages (Single Stat lists and sorts by them) are fetched, at most every 30 minutes.
   if (now - (lastDkTry.get(pool.id) ?? 0) > 30 * 60_000) {
-    const { count } = await db.from("picksmas_players").select("espn_id", { count: "exact", head: true }).eq("pool_id", pool.id).eq("league", "nba").is("averages", null);
+    const { count } = await db.from("picksmas_players").select("espn_id", { count: "exact", head: true }).eq("pool_id", pool.id).not("espn_id", "like", "dst-%").is("averages", null);
     if (count) return syncPicksmas(pool);
   }
   return null;
@@ -538,9 +540,13 @@ async function seasonAverage(league: PicksmasLeague, season: number, espnId: str
   const gp = v("gamesPlayed");
   if (!gp) return null;
   let fp: number;
-  // NBA: the per-game points and rebounds too (Single Stat sorts by the contest's stat).
+  // The per-game numbers Single Stat can count (it sorts by the contest's stat): NBA points and
+  // rebounds; NFL rushing yards, receiving yards, receptions and passing yards.
   const per = (n: number) => Math.round((n / gp) * 10) / 10;
-  const averages = league === "nba" ? { PTS: per(v("points")), REB: per(v("rebounds", "totalRebounds")) } : null;
+  const averages: Record<string, number> =
+    league === "nba"
+      ? { PTS: per(v("points")), REB: per(v("rebounds", "totalRebounds")) }
+      : { RUSHYDS: per(v("rushingYards")), RECYDS: per(v("receivingYards")), REC: per(v("receptions")), PASSYDS: per(v("passingYards")) };
   if (league === "nba") {
     fp =
       v("points") +
@@ -585,7 +591,8 @@ export async function buildDkEstimates(pool: PoolLike, force = false): Promise<D
   ]);
   const players = (playerRows ?? []) as Row[];
   // Season averages, a few requests at a time.
-  const need = players.filter((p) => force || p.fppg === null || (p.league === "nba" && !p.averages));
+  // (Defenses have no per-game averages; everyone else is fetched until he has them.)
+  const need = players.filter((p) => force || p.fppg === null || (!p.averages && !String(p.espn_id).startsWith("dst-")));
   const queue = [...need];
   await Promise.all(
     Array.from({ length: 16 }, async () => {
@@ -607,9 +614,10 @@ export async function buildDkEstimates(pool: PoolLike, force = false): Promise<D
   const fromDk = new Set(((kept ?? []) as Row[]).map((r) => r.contest as string));
   const out: Row[] = [];
   let contests = 0;
-  for (const c of DK_CONTESTS) {
+  // Only the contests this pool has turned on.
+  for (const c of poolContests(picksmasSettings(pool.settings)).filter(isDkContest)) {
     if (fromDk.has(c)) continue;
-    const meta = DK[c as DkContest];
+    const meta = dkMeta(c)!;
     let list = players.filter((p) => p.league === meta.league && !/^out$/i.test(p.status ?? ""));
     if (meta.kind === "showdown") list = list.filter((p) => meta.teams!.includes(teamAbbr.get(p.team_id) ?? ""));
     // Kickers only in Showdown, as on DraftKings.

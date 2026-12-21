@@ -1,11 +1,13 @@
+import type React from "react";
 import Link from "next/link";
 import { FitText } from "@/components/FitText";
 import { FitName } from "@/components/FitName";
 import { Medal, TeamLogo } from "@/components/ui";
 import { timeOnly } from "@/lib/format";
 import {
-  PM_CONTESTS,
-  PM_GROUPS,
+  contestLabel,
+  isSingleContest,
+  pmGroups,
   dkPoints,
   groupPoints,
   ownership,
@@ -21,7 +23,7 @@ import {
   type PmResult,
 } from "@/lib/picksmas";
 import type { PicksmasData, PicksmasLineups } from "@/lib/picksmasData";
-import { DK, isDkContest, type DkContest } from "@/lib/picksmasDk";
+import { dkMeta, isDkContest, type DkContest } from "@/lib/picksmasDk";
 import { PmPlayerGamePanel, PmToggle, ToggleArrow } from "./PmGameLogLine";
 
 // Picksmas Standings, below the tabs (wide screens) or the contest drop-down (phones):
@@ -153,15 +155,16 @@ function Leaders({ rows, me, unit, games, final }: { rows: Ranked[]; me: string;
 
 // ---------- Overall ----------
 
-export function OverallStandings({ rows, me, final, games }: { rows: PmOverallRow[]; me: string; final: boolean; games: PmGame[] }) {
-  const grid = "grid grid-cols-[1.75rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(6,3.75rem)] sm:gap-2";
+export function OverallStandings({ rows, me, final, games, groups }: { rows: PmOverallRow[]; me: string; final: boolean; games: PmGame[]; groups: ReturnType<typeof pmGroups> }) {
+  // --n (set below): the pool's contest groups and the total.
+  const grid = "grid grid-cols-[1.75rem_minmax(0,1fr)_repeat(var(--n),2.6rem)] items-center gap-1 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(var(--n),3.75rem)] sm:gap-2";
   return (
-    <>
+    <div style={{ "--n": groups.length + 1 } as React.CSSProperties}>
       <Leaders rows={rows.map((r) => ({ userId: r.userId, name: r.name, place: r.place, points: r.total }))} me={me} unit="points" games={games} final={final} />
       <div className={`${grid} ${headRow} !px-1 sm:!px-2`}>
         <span>#</span>
         <span>Entry</span>
-        {PM_GROUPS.map((g) => (
+        {groups.map((g) => (
           <span key={g.id} className="min-w-0 text-center">
             <FitText min={7} className="block text-center sm:hidden">{g.short}</FitText>
             <FitText min={8} className="hidden text-center sm:block">{g.label}</FitText>
@@ -173,14 +176,14 @@ export function OverallStandings({ rows, me, final, games }: { rows: PmOverallRo
         <div key={r.userId} className={`${grid} border-b border-line px-1 py-2 text-sm sm:px-2 ${r.userId === me ? mineBg : ""}`}>
           <Place place={r.place} final={final} />
           <EntryName name={r.name} mine={r.userId === me} />
-          {PM_GROUPS.map((g) => {
+          {groups.map((g) => {
             const v = groupPoints(r as unknown as { byContest: Partial<Record<string, { points: number }>> }, g.contests);
             return <span key={g.id} className={`text-center text-xs tabular-nums sm:text-sm ${v === null ? "text-faint" : "text-muted"}`}>{v === null ? "–" : fmt(v)}</span>;
           })}
           <span className="text-center font-bold tabular-nums">{fmt(r.total)}</span>
         </div>
       ))}
-    </>
+    </div>
   );
 }
 
@@ -379,7 +382,7 @@ export function LineupStandings({
   slug: string;
   /** Once the contest is final: the points each entry's finish earned toward the overall standings. */
   earned?: Record<string, number> | null;
-  contest: DkContest | "nba_single";
+  contest: DkContest;
   rows: PmContestRow[];
   l: PicksmasLineups;
   games: PmGame[];
@@ -389,8 +392,8 @@ export function LineupStandings({
   statKey: string;
   statLabel: string;
 }) {
-  const single = contest === "nba_single";
-  const slots = single ? ["1", "2", "3"] : DK[contest].slots;
+  const single = isSingleContest(contest);
+  const slots = single ? ["1", "2", "3"] : dkMeta(contest)!.slots;
   const gameOf = new Map(games.map((g) => [g.id, g]));
   const lineupOf = new Map(l.lineups.filter((x) => x.contest === contest).map((x) => [x.userId, x.players]));
   // Each player's ownership across the pool, once the pool locks (every lineup shows then).
@@ -460,7 +463,7 @@ export function LineupStandings({
                           rowClassName="grid grid-cols-[2.25rem_2rem_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-1.5"
                           summary={
                             <>
-                        <span className={`text-[11px] font-bold ${x.cpt ? "text-[#a8741a]" : "text-muted"}`}>{single ? i + 1 : DK[contest as DkContest].kind === "tiers" ? `T${x.slot.slice(1)}` : x.slot}</span>
+                        <span className={`text-[11px] font-bold ${x.cpt ? "text-[#a8741a]" : "text-muted"}`}>{single ? i + 1 : dkMeta(contest)!.kind === "tiers" ? `T${x.slot.slice(1)}` : x.slot}</span>
                         {/* His photo (a defense: its team's logo). */}
                         {x.p?.headshot ? (
                           // eslint-disable-next-line @next/next/no-img-element -- ESPN headshots, small and many
@@ -549,7 +552,7 @@ export function LineupStandings({
                     rowClassName="flex items-center gap-2 py-1.5 text-sm"
                     summary={
                     <>
-                      <span className={`w-9 shrink-0 text-[11px] font-bold ${s.cpt ? "text-[#a8741a]" : "text-muted"}`}>{single ? "" : DK[contest as DkContest].kind === "tiers" ? `T${s.slot.slice(1)}` : s.slot}</span>
+                      <span className={`w-9 shrink-0 text-[11px] font-bold ${s.cpt ? "text-[#a8741a]" : "text-muted"}`}>{single ? "" : dkMeta(contest)!.kind === "tiers" ? `T${s.slot.slice(1)}` : s.slot}</span>
                       {/* His photo (a defense: its team's logo). */}
                       {s.p?.headshot ? (
                         // eslint-disable-next-line @next/next/no-img-element -- ESPN headshots, small and many
@@ -588,11 +591,10 @@ export function LineupStandings({
   );
 }
 
-/** The contests on Standings: Overall, Picks (spread and total together), then the rest in order. */
-export const STANDINGS_TABS = [
-  { id: "overall", label: "Overall" },
-  { id: "picks", label: "Picks (Spread & Total)" },
-  ...PM_CONTESTS.filter((c) => c.id !== "ats" && c.id !== "ou").map((c) => ({ id: c.id, label: c.label })),
-];
+/** The pool's tabs on Standings: Overall, Picks (spread and total together), then its lineup contests in order. */
+export function standingsTabs(contests: string[], games: PmGame[]): { id: string; label: string }[] {
+  return [{ id: "overall", label: "Overall" }, { id: "picks", label: "Picks (Spread & Total)" }, ...contests.map((c) => ({ id: c, label: contestLabel(c, games) }))];
+}
 
-export const isLineupContest = (id: string): id is DkContest | "nba_single" => id === "nba_single" || isDkContest(id);
+export const isLineupContest = (id: string) => isSingleContest(id) || isDkContest(id);
+

@@ -21,7 +21,8 @@ export function footballRows(get: (name: string) => string | undefined): StatRow
   if (num(get("receptions")) > 0 || num(get("receivingTargets")) > 0) cells.push(["Rec", v("receptions")], ["ReYds", v("receivingYards")], ["ReTD", v("receivingTouchdowns")]);
   const fg = get("fieldGoalsMade-fieldGoalsAttempted") ?? get("fieldGoalsMade");
   const xp = get("extraPointsMade-extraPointAttempts") ?? get("extraPointsMade-extraPointsAttempted") ?? get("extraPointsMade");
-  if (fg !== undefined || xp !== undefined) cells.push(["FG", made(fg)], ["XP", made(xp)]);
+  // Kicking: only when he made a field goal or extra point (every player's line carries zeros).
+  if (num(fg) > 0 || num(xp) > 0) cells.push(["FG", made(fg)], ["XP", made(xp)]);
   if (num(get("fumblesLost")) > 0) cells.push(["FL", v("fumblesLost")]);
   return cells.length ? [{ name: "", cells }] : [];
 }
@@ -31,23 +32,36 @@ export function poolFootballRows(line: Record<string, number>): StatRow[] {
   if (line.SACK !== undefined || line.PA !== undefined) {
     return [{ name: "", cells: [["SACK", String(line.SACK ?? 0)], ["INT", String(line.INT ?? 0)], ["FR", String(line.FR ?? 0)], ["TD", String(line.TD ?? 0)], ["PA", String(line.PA ?? 0)]] }];
   }
-  const map: Record<string, string> = {
-    passingAttempts: "ATT",
-    passingYards: "PASS YDS",
-    passingTouchdowns: "PASS TD",
-    interceptions: "INT",
-    rushingAttempts: "CAR",
-    rushingYards: "RUSH YDS",
-    rushingTouchdowns: "RUSH TD",
-    receptions: "REC",
-    receivingTargets: "TGTS",
-    receivingYards: "REC YDS",
-    receivingTouchdowns: "REC TD",
-    fieldGoalsMade: "FG",
-    extraPointsMade: "XP",
-    fumblesLost: "FUM",
+  // The box score's names (PASSYDS, …; older simulations used "PASS YDS", …). Live lines
+  // have no attempts, carries or targets: a nonzero yard or touchdown count says he did it.
+  const v = (...keys: string[]) => {
+    for (const k of keys) if (line[k] !== undefined) return line[k]!;
+    return undefined;
   };
-  return footballRows((n) => (map[n] && line[map[n]!] !== undefined ? String(line[map[n]!]) : undefined));
+  const did = (...xs: (number | undefined)[]) => (xs.some((x) => x !== undefined && x !== 0) ? 1 : 0);
+  const passYds = v("PASSYDS", "PASS YDS");
+  const passTd = v("PASSTD", "PASS TD");
+  const rushYds = v("RUSHYDS", "RUSH YDS");
+  const rushTd = v("RUSHTD", "RUSH TD");
+  const recYds = v("RECYDS", "REC YDS");
+  const recTd = v("RECTD", "REC TD");
+  const vals: Record<string, number | undefined> = {
+    passingAttempts: v("ATT") ?? did(passYds, passTd),
+    passingYards: passYds,
+    passingTouchdowns: passTd,
+    interceptions: v("INT"),
+    rushingAttempts: v("CAR") ?? did(rushYds, rushTd),
+    rushingYards: rushYds,
+    rushingTouchdowns: rushTd,
+    receptions: v("REC"),
+    receivingTargets: v("TGTS") ?? did(v("REC"), recYds),
+    receivingYards: recYds,
+    receivingTouchdowns: recTd,
+    fieldGoalsMade: v("FG"),
+    extraPointsMade: v("XP"),
+    fumblesLost: v("FUM"),
+  };
+  return footballRows((n) => (vals[n] === undefined ? undefined : String(vals[n])));
 }
 
 /** Basketball, from a lookup by game-log label ("PTS", "3PT"). */

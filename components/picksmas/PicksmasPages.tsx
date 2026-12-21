@@ -1,3 +1,4 @@
+import type React from "react";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { ActionForm, SubmitButton } from "@/components/ActionForm";
@@ -11,11 +12,15 @@ import { settingInput } from "@/components/SettingsUI";
 import { savePicksmasTiebreak } from "@/app/p/[slug]/picksmas/actions";
 import type { PoolBase } from "@/lib/pool";
 import {
-  PM_CONTESTS,
-  PM_GROUPS,
-  PM_TABS,
-  SINGLE_STAT_KEY,
-  SINGLE_STAT_LABEL,
+  contestLabel,
+  isSingleContest,
+  pmContestList,
+  pmGroups,
+  pmTabs,
+  poolContests,
+  showdownGame,
+  singleLeague,
+  singleStat,
   contestStandings,
   dkPoints,
   dkStandings,
@@ -38,14 +43,14 @@ import { getPicksmas, getPicksmasLineups, type PicksmasData, type PicksmasLineup
 import { PmBoard } from "./PmBoard";
 import { PmSingleStat } from "./PmSingleStat";
 import { PmDkBuilder } from "./PmDkBuilder";
-import { DK, DK_CONTESTS, isDkContest, type DkContest } from "@/lib/picksmasDk";
+import { dkMeta, isDkContest, type DkContest } from "@/lib/picksmasDk";
 import { PmTabs } from "./PmTabs";
 import { ChristmasLights } from "./ChristmasLights";
 import { Snowfall } from "./Snowfall";
 import { PmHomePanels } from "./PmHomePanels";
 import { PmScoreboard } from "./PmScoreboard";
 import { PmContestSelect } from "./PmContestSelect";
-import { LineupStandings, OverallStandings, PicksStandings, STANDINGS_TABS, isLineupContest, picksRows } from "./PmStandings";
+import { LineupStandings, OverallStandings, PicksStandings, isLineupContest, picksRows, standingsTabs } from "./PmStandings";
 
 // The pages of a Picksmas pool: Home, My Picks and Standings (settings.format = "picksmas"),
 // built from the same pieces as the other pools: the page header, Pick 'Em style game cards, the bottom bar on My Picks, and Home's standings column.
@@ -64,51 +69,63 @@ const allDecided = (games: PmGame[]) => games.length > 0 && games.every((g) => g
 const DAY = "Christmas Day";
 
 function standings(d: PicksmasData, l: PicksmasLineups, settings: unknown) {
-  const stat = SINGLE_STAT_KEY[picksmasSettings(settings).single_stat];
+  const s = picksmasSettings(settings);
+  const lineupContests = poolContests(s);
   const contests = {
     ats: contestStandings("ats", d.games, d.picks, d.entries, d.tiebreakGameId),
     ou: contestStandings("ou", d.games, d.picks, d.entries, d.tiebreakGameId),
-    nba_single: singleStatStandings(l.lineups, l.players, l.stats, stat, d.entries, d.games, d.tiebreakGameId),
   } as Record<PmContest, PmContestRow[]>;
-  // A DraftKings contest counts once its players are loaded.
-  for (const c of DK_CONTESTS) if (l.dk.get(c)?.size) contests[c] = dkStandings(c, l.lineups, l.players, l.stats, d.entries, d.games, d.tiebreakGameId);
+  for (const c of lineupContests) {
+    // Single Stat counts from the start; a DraftKings contest once its players are loaded.
+    if (isSingleContest(c)) contests[c] = singleStatStandings(c, l.lineups, l.players, l.stats, singleStat(c, s).key, d.entries, d.games, d.tiebreakGameId);
+    else if (l.dk.get(c)?.size) contests[c] = dkStandings(c, l.lineups, l.players, l.stats, d.entries, d.games, d.tiebreakGameId);
+  }
   // A contest earns place points once one of its games is under way; before that everyone is
   // tied, and a tie would hand every entry the same average points in every contest.
   const begun = (g: PmGame) => g.status === "in_progress" || g.status === "final";
   const scoring = Object.fromEntries(
-    (Object.keys(contests) as PmContest[]).filter((c) => {
-      const meta = isDkContest(c) ? DK[c] : null;
-      const league = c === "nba_single" ? "nba" : meta?.league;
-      return d.games.some((g) => begun(g) && (!league || g.league === league) && (!meta?.teams || meta.teams.includes(g.home.abbr.toUpperCase())));
-    }).map((c) => [c, contests[c]]),
+    (Object.keys(contests) as PmContest[]).filter((c) => contestGames(c, d.games).some(begun)).map((c) => [c, contests[c]]),
   ) as Partial<Record<PmContest, PmContestRow[]>>;
   // Spread and total picks: points per correct pick, so all the picks offer as many points as
   // all the other contests together.
-  const others = (Object.keys(contests) as PmContest[]).filter((c) => c !== "ats" && c !== "ou").length;
+  const others = lineupContests.length;
   const perPick = pickValue(d.entries.length, d.games.length * 2, others || 8);
-  return { contests, perPick, overall: overallStandings(scoring, d.entries, d.games, d.tiebreakGameId, perPick) };
+  return { contests, perPick, overall: overallStandings(scoring, d.entries, d.games, d.tiebreakGameId, perPick), lineupContests };
 }
 
-/** Which of the 10 contests the viewer has finished (null: not open yet). */
-function myStatus(d: PicksmasData, l: PicksmasLineups, me: string): Record<string, boolean | null> {
+/** A contest's games: its league's (Single Stat, All Day, Tiers), its one game (a Showdown), or all (picks). */
+function contestGames(c: string, games: PmGame[]): PmGame[] {
+  if (c === "ats" || c === "ou") return games;
+  if (isSingleContest(c)) return games.filter((g) => g.league === singleLeague(c));
+  const meta = dkMeta(c);
+  if (!meta) return [];
+  return games.filter((g) => g.league === meta.league && (!meta.teams || (g.away.abbr.toUpperCase() === meta.teams[0] && g.home.abbr.toUpperCase() === meta.teams[1])));
+}
+
+/** Which of the pool's contests the viewer has finished (null: not open yet). */
+function myStatus(d: PicksmasData, l: PicksmasLineups, me: string, settings: unknown): Record<string, boolean | null> {
   const mine = d.picks.filter((p) => p.userId === me);
   const n = d.games.length;
-  const single = l.lineups.find((x) => x.userId === me && x.contest === "nba_single");
   const out: Record<string, boolean | null> = {};
-  for (const c of PM_CONTESTS) out[c.id] = null;
   out.ats = n > 0 && mine.filter((p) => p.kind === "ats").length >= n;
   out.ou = n > 0 && mine.filter((p) => p.kind === "ou").length >= n;
-  out.nba_single = (single?.players.length ?? 0) >= 3;
-  for (const c of DK_CONTESTS) {
-    if (!l.dk.get(c)?.size) continue;
-    const mine = l.lineups.find((x) => x.userId === me && x.contest === c);
-    out[c] = Boolean(mine && mine.players.length === DK[c].slots.length && mine.players.every(Boolean));
+  for (const c of poolContests(picksmasSettings(settings))) {
+    const lineup = l.lineups.find((x) => x.userId === me && x.contest === c);
+    if (isSingleContest(c)) {
+      out[c] = (lineup?.players.length ?? 0) >= 3;
+      continue;
+    }
+    if (!l.dk.get(c)?.size) {
+      out[c] = null;
+      continue;
+    }
+    out[c] = Boolean(lineup && lineup.players.length === dkMeta(c)!.slots.length && lineup.players.every(Boolean));
   }
   return out;
 }
 
-function tabLinks(status: Record<string, boolean | null>) {
-  return PM_TABS.map((t) => ({
+function tabLinks(status: Record<string, boolean | null>, settings: unknown) {
+  return pmTabs(poolContests(picksmasSettings(settings))).map((t) => ({
     id: t.id,
     label: t.label,
     short: t.short,
@@ -117,8 +134,10 @@ function tabLinks(status: Record<string, boolean | null>) {
   }));
 }
 
-const singleRules = (ctx: PoolBase) =>
-  `Pick any 3 NBA players from at least 2 teams. Your score is their total ${SINGLE_STAT_LABEL[picksmasSettings(ctx.pool.settings).single_stat].toLowerCase()}. Lineups lock when the first game starts.`;
+const singleRules = (ctx: PoolBase, contest: string) => {
+  const st = singleStat(contest, picksmasSettings(ctx.pool.settings));
+  return `Pick any 3 ${singleLeague(contest).toUpperCase()} players from at least 2 teams. Your score is their total ${st.label.toLowerCase()}. Lineups lock when the first game starts.`;
+};
 
 /** Each lineup player's line in his game so far (the pool's box scores), for his drop-down. */
 const lineLines = (l: PicksmasLineups, keys: string[]): Record<string, Record<string, number>> => {
@@ -145,8 +164,10 @@ const NO_GAMES = "Christmas Day's NFL and NBA games load from ESPN as soon as it
 export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestParam }: { ctx: PoolBase; slug: string; tab?: string; contest?: string }) {
   const d = await getPicksmas(ctx);
   const l = await getPicksmasLineups(ctx, d.games);
-  const tab: PmTab = PM_TABS.some((t) => t.id === tabParam) ? (tabParam as PmTab) : "picks";
-  const status = myStatus(d, l, ctx.entryUserId);
+  const lineupContests = poolContests(picksmasSettings(ctx.pool.settings));
+  const tabs = pmTabs(lineupContests);
+  const tab: PmTab = tabs.some((t) => t.id === tabParam) ? (tabParam as PmTab) : "picks";
+  const status = myStatus(d, l, ctx.entryUserId, ctx.pool.settings);
   const tz = tzOf(ctx);
   const me = ctx.entryUserId;
   // eslint-disable-next-line react-hooks/purity -- render-time snapshot; the cards tick client-side
@@ -162,27 +183,11 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestPa
       <ChristmasLights className="-mt-2 mb-2" />
       <PoolPageHeader title="My Picks" now={now} timezone={tz} />
       <SyncNotice ctx={ctx} d={d} />
-      <PmTabs base={`/p/${slug}/picks`} tabs={tabLinks(status)} active={tab} />
+      <PmTabs base={`/p/${slug}/picks`} tabs={tabLinks(status, ctx.pool.settings)} active={tab} />
       {!d.games.length ? (
         <Empty>{NO_GAMES}</Empty>
       ) : tab === "single" ? (
-        <>
-          {/* The contest's rules: above the builder on wide screens, below the lineup on phones. */}
-          <p className="mb-4 hidden text-sm text-muted lg:block">{singleRules(ctx)}</p>
-          <PmSingleStat
-            slug={slug}
-            games={d.games.filter((g) => g.league === "nba")}
-            players={[...l.players.values()].filter((p) => p.league === "nba").map((p) => ({ ...p, stat: playerStat(l.stats, p, SINGLE_STAT_KEY[picksmasSettings(ctx.pool.settings).single_stat]) }))}
-            initial={l.lineups.find((x) => x.userId === me && x.contest === "nba_single")?.players ?? []}
-            statLabel={SINGLE_STAT_LABEL[picksmasSettings(ctx.pool.settings).single_stat]}
-            statKey={SINGLE_STAT_KEY[picksmasSettings(ctx.pool.settings).single_stat]}
-            owned={d.games.some((g) => pmLocked(g)) ? ownership(l.lineups, "nba_single") : null}
-            lines={lineLines(l, l.lineups.find((x) => x.userId === me && x.contest === "nba_single")?.players ?? [])}
-            timezone={tz}
-            readOnly={readOnly}
-          />
-          <p className="mt-4 text-sm text-muted lg:hidden">{singleRules(ctx)}</p>
-        </>
+        <SingleTab ctx={ctx} slug={slug} contestParam={contestParam} contests={lineupContests.filter(isSingleContest)} d={d} l={l} status={status} tz={tz} readOnly={readOnly} />
       ) : tab !== "picks" ? (
         <DkTab ctx={ctx} slug={slug} tab={tab} contestParam={contestParam} d={d} l={l} status={status} tz={tz} readOnly={readOnly} />
       ) : (
@@ -219,6 +224,41 @@ export async function PmPicksPage({ ctx, slug, tab: tabParam, contest: contestPa
   );
 }
 
+/** Single Stat on My Picks: a chip per league when the pool has both, then the picker. */
+function SingleTab({ ctx, slug, contestParam, contests, d, l, status, tz, readOnly }: { ctx: PoolBase; slug: string; contestParam?: string; contests: string[]; d: PicksmasData; l: PicksmasLineups; status: Record<string, boolean | null>; tz: string; readOnly: boolean }) {
+  const id = contests.includes(contestParam ?? "") ? contestParam! : contests[0]!;
+  const league = singleLeague(id);
+  const st = singleStat(id, picksmasSettings(ctx.pool.settings));
+  const mine = l.lineups.find((x) => x.userId === ctx.entryUserId && x.contest === id)?.players ?? [];
+  const games = d.games.filter((g) => g.league === league);
+  return (
+    <>
+      {contests.length > 1 && (
+        <PmTabs base={`/p/${slug}/picks?c=single`} param="k" active={id} tabs={contests.map((c) => ({ id: c, label: contestLabel(c), done: status[c] === true }))} />
+      )}
+      {/* The contest's rules: above the builder on wide screens, below the lineup on phones. */}
+      <p className="mb-4 hidden text-sm text-muted lg:block">{singleRules(ctx, id)}</p>
+      <PmSingleStat
+        key={id}
+        slug={slug}
+        contest={id}
+        games={games}
+        players={[...l.players.values()]
+          .filter((p) => p.league === league && (league === "nba" || ["QB", "RB", "WR", "TE"].includes(String(p.position ?? "").toUpperCase())))
+          .map((p) => ({ ...p, stat: playerStat(l.stats, p, st.key) }))}
+        initial={mine}
+        statLabel={st.label}
+        statKey={st.key}
+        owned={games.some((g) => pmLocked(g)) ? ownership(l.lineups, id) : null}
+        lines={lineLines(l, mine)}
+        timezone={tz}
+        readOnly={readOnly}
+      />
+      <p className="mt-4 text-sm text-muted lg:hidden">{singleRules(ctx, id)}</p>
+    </>
+  );
+}
+
 const DK_RULES: Record<string, string> = {
   classic: "Build a lineup under the $50,000 salary cap from players in at least 2 games.",
   tiers: "Pick one player from each tier. No salary cap.",
@@ -227,11 +267,11 @@ const DK_RULES: Record<string, string> = {
 
 /** All Day, Tiers or Showdown on My Picks: a chip per contest in the tab, then its lineup builder. */
 function DkTab({ ctx, slug, tab, contestParam, d, l, status, tz, readOnly }: { ctx: PoolBase; slug: string; tab: PmTab; contestParam?: string; d: PicksmasData; l: PicksmasLineups; status: Record<string, boolean | null>; tz: string; readOnly: boolean }) {
-  const ids = (PM_TABS.find((t) => t.id === tab)?.contests ?? []).filter(isDkContest);
+  const ids = (pmTabs(poolContests(picksmasSettings(ctx.pool.settings))).find((t) => t.id === tab)?.contests ?? []).filter(isDkContest);
   const id: DkContest = ids.includes(contestParam as DkContest) ? (contestParam as DkContest) : ids[0]!;
-  const meta = DK[id];
+  const meta = dkMeta(id)!;
   const rows = l.dk.get(id);
-  const games = d.games.filter((g) => g.league === meta.league && (!meta.teams || meta.teams.includes(g.home.abbr.toUpperCase())));
+  const games = contestGames(id, d.games);
   const players = rows
     ? [...rows.entries()].flatMap(([key, r]) => {
         const p = l.players.get(key);
@@ -246,7 +286,7 @@ function DkTab({ ctx, slug, tab, contestParam, d, l, status, tz, readOnly }: { c
           base={`/p/${slug}/picks?c=${tab}`}
           param="k"
           active={id}
-          tabs={ids.map((c) => ({ id: c, label: DK[c].kind === "showdown" ? DK[c].short : DK[c].label, done: status[c] === true }))}
+          tabs={ids.map((c) => ({ id: c, label: dkMeta(c)!.kind === "showdown" ? dkMeta(c)!.short : dkMeta(c)!.label, done: status[c] === true }))}
         />
       )}
       {/* The contest's rules: above the builder on wide screens, below the lineup on phones. */}
@@ -275,12 +315,12 @@ function Place({ place, final }: { place: number; final: boolean }) {
  * (Picks, All Day, Tiers, Showdown, Single Stat) and the total. A group shows "–" until one of
  * its contests opens. Every cell stays on one line; the names shrink to fit.
  */
-function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOverallRow[]; me: string; final: boolean; limit?: number; compact?: boolean }) {
+function OverallTable({ rows, me, final, limit, compact = false, groups }: { rows: PmOverallRow[]; me: string; final: boolean; limit?: number; compact?: boolean; groups: ReturnType<typeof pmGroups> }) {
   // Compact (Home): tighter rows and the short group names at every width.
   const grid = compact
     ? // Tabbed (below 2xl) it fills the panel's width; side by side (2xl) it stays tight.
-      "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(6,minmax(2.75rem,5.5rem))] 2xl:grid-cols-[1.25rem_minmax(0,1fr)_repeat(6,2.4rem)]"
-    : "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(6,2.6rem)] items-center gap-1 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(6,3.75rem)] sm:gap-2";
+      "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(var(--n),2.6rem)] items-center gap-1 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(var(--n),minmax(2.75rem,5.5rem))] 2xl:grid-cols-[1.25rem_minmax(0,1fr)_repeat(var(--n),2.4rem)]"
+    : "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(var(--n),2.6rem)] items-center gap-1 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(var(--n),3.75rem)] sm:gap-2";
   // Compact on a wide screen: rows share the column's height (up to 3rem each), so the
   // standings end level with the scoreboard and rules beside them.
   const rowPad = compact ? "py-1.5 2xl:max-h-12 2xl:flex-1 2xl:py-1 2xl:text-[13px]" : "py-2";
@@ -290,7 +330,7 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
     <div key={r.userId} className={`${grid} border-b border-line px-1 ${rowPad} text-sm sm:px-2 ${r.userId === me ? mineBg : ""}`}>
       <Place place={r.place} final={final} />
       <FitName name={r.name} fallback={shortName(r.name)} min={12} className={`block font-semibold ${r.userId === me ? "text-accent" : ""}`} />
-      {PM_GROUPS.map((g) => {
+      {groups.map((g) => {
         const v = groupPoints(r as unknown as { byContest: Partial<Record<string, { points: number }>> }, g.contests);
         return (
           <span key={g.id} className={`text-center text-xs tabular-nums sm:text-sm ${v === null ? "text-faint" : "text-muted"}`}>{v === null ? "–" : fmt(v)}</span>
@@ -301,11 +341,12 @@ function OverallTable({ rows, me, final, limit, compact = false }: { rows: PmOve
   );
   return (
     // Compact (Home): never wider than it needs, so names sit close to the points.
-    <div className={compact ? "2xl:flex 2xl:flex-1 2xl:flex-col" : ""}>
+    // --n: the pool's contest groups and the total (the grid's point columns).
+    <div className={compact ? "2xl:flex 2xl:flex-1 2xl:flex-col" : ""} style={{ "--n": groups.length + 1 } as React.CSSProperties}>
       <div className={`${grid} ${headRow} !px-1 sm:!px-2`}>
         <span>#</span>
         <span>Entry</span>
-        {PM_GROUPS.map((g) => (
+        {groups.map((g) => (
           <span key={g.id} className="min-w-0 text-center">
             <FitText min={7} className={`block text-center ${compact ? "" : "sm:hidden"}`}>{g.short}</FitText>
             {!compact && <FitText min={8} className="hidden text-center sm:block">{g.label}</FitText>}
@@ -328,27 +369,23 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
   const d = await getPicksmas(ctx);
   const l = await getPicksmasLineups(ctx, d.games);
   const tz = tzOf(ctx);
-  const { contests, overall, perPick } = standings(d, l, ctx.pool.settings);
+  const { contests, overall, perPick, lineupContests } = standings(d, l, ctx.pool.settings);
   const final = allDecided(d.games);
   const me = ctx.entryUserId;
   // eslint-disable-next-line react-hooks/purity -- render-time snapshot
   const now = Date.now();
   const n = d.entries.length;
   const settings = picksmasSettings(ctx.pool.settings);
-  const statKey = SINGLE_STAT_KEY[settings.single_stat];
-  const statLabel = SINGLE_STAT_LABEL[settings.single_stat];
   const open = new Set(Object.keys(contests));
-  const tabs = STANDINGS_TABS.map((t) => ({ ...t, label: t.label.replace("Showdown: ", "SD: ").replace("Picks (Spread & Total)", "Picks"), soon: t.id !== "overall" && t.id !== "picks" && !open.has(t.id) }));
+  const allTabs = standingsTabs(lineupContests, d.games);
+  const tabs = allTabs.map((t) => ({ ...t, label: t.label.replace("Showdown: ", "SD: ").replace("Picks (Spread & Total)", "Picks"), soon: t.id !== "overall" && t.id !== "picks" && !open.has(t.id) }));
   // Old links to the spread or total tab open Picks.
   const asked = tabParam === "ats" || tabParam === "ou" ? "picks" : tabParam;
   const tab = tabs.some((t) => t.id === asked) ? asked! : "overall";
   // Each contest's games, for its podium's "games final".
-  const gamesFor = (c: string) => {
-    if (c === "nba_single") return d.games.filter((g) => g.league === "nba");
-    if (!isDkContest(c)) return d.games;
-    const meta = DK[c];
-    return d.games.filter((g) => g.league === meta.league && (!meta.teams || meta.teams.includes(g.home.abbr.toUpperCase())));
-  };
+  const gamesFor = (c: string) => contestGames(c, d.games);
+  // Single Stat: the contest's stat.
+  const st = isSingleContest(tab) ? singleStat(tab, settings) : null;
   // How the points work, under the standings.
   const scoring =
     tab === "picks"
@@ -367,19 +404,19 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
         <PmTabs base={`/p/${slug}/standings`} tabs={tabs} active={tab} />
       </div>
       <div className="lg:hidden">
-        <PmContestSelect base={`/p/${slug}/standings`} options={STANDINGS_TABS.map((t) => ({ ...t, soon: tabs.find((x) => x.id === t.id)?.soon }))} active={tab} />
+        <PmContestSelect base={`/p/${slug}/standings`} options={allTabs.map((t) => ({ ...t, soon: tabs.find((x) => x.id === t.id)?.soon }))} active={tab} />
       </div>
       {!n ? (
         <Empty>No entries yet.</Empty>
       ) : tab === "overall" ? (
-        <OverallStandings rows={overall} me={me} final={final} games={d.games} />
+        <OverallStandings rows={overall} me={me} final={final} games={d.games} groups={pmGroups(lineupContests)} />
       ) : tab === "picks" ? (
         <PicksStandings rows={picksRows(contests.ats, contests.ou, perPick)} d={d} me={me} final={final} tz={tz} />
       ) : isLineupContest(tab) && contests[tab] ? (
         <LineupStandings
           earned={allDecided(gamesFor(tab)) ? Object.fromEntries(overall.flatMap((o) => (o.byContest[tab as PmContest] ? [[o.userId, o.byContest[tab as PmContest]!.points]] : []))) : null}
           slug={slug}
-          contest={tab} rows={contests[tab]} l={l} games={gamesFor(tab)} me={me} final={allDecided(gamesFor(tab))} tz={tz} statKey={statKey} statLabel={statLabel} />
+          contest={tab} rows={contests[tab]} l={l} games={gamesFor(tab)} me={me} final={allDecided(gamesFor(tab))} tz={tz} statKey={st?.key ?? "PTS"} statLabel={st?.label ?? "Points"} />
       ) : (
         <Empty>{SOON}</Empty>
       )}
@@ -391,8 +428,20 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
 /** Home's Rules & Scoring: how the day works, in the commissioner's words. */
 function PmRules({ d, perPick, settings }: { d: PicksmasData; perPick: number; settings: unknown }) {
   const tie = d.games.find((g) => g.id === d.tiebreakGameId);
-  const stat = SINGLE_STAT_LABEL[picksmasSettings(settings).single_stat].toLowerCase();
+  const ps = picksmasSettings(settings);
+  const contests = poolContests(ps);
   const n = d.entries.length;
+  // Only the contests this pool has, in the commissioner's words.
+  const leaguesOf = (kind: "classic" | "tiers") => contests.filter((c) => dkMeta(c)?.kind === kind).map((c) => dkMeta(c)!.league);
+  const slate = (leagues: string[]) => leagues.map((x) => `full ${x.toUpperCase()} slate`).join(" and ");
+  const allDay = leaguesOf("classic");
+  const tiers = leaguesOf("tiers");
+  const showdowns = contests.filter((c) => dkMeta(c)?.kind === "showdown").map((c) => {
+    const g = showdownGame(c, d.games);
+    return g ? `${g.away.short}–${g.home.short}` : dkMeta(c)!.short;
+  });
+  const singles = contests.filter(isSingleContest);
+  const count = (k: number) => ["", "one", "two", "three", "four", "five", "six", "seven", "eight"][k] ?? String(k);
   const h = "mt-4 text-xs font-bold tracking-wide text-accent uppercase first:mt-0";
   const p = "mt-1 text-muted";
   return (
@@ -406,17 +455,42 @@ function PmRules({ d, perPick, settings }: { d: PicksmasData; perPick: number; s
         Each user will make a pick against the spread and an over/under pick for each game. Correct picks are worth <b className="text-ink">{fmt(perPick)}</b> and a push is worth <b className="text-ink">{fmt(perPick / 2)}</b>.
       </p>
 
-      <h3 className={h}>All Day Contests</h3>
-      <p className={p}>Each user will submit a traditional daily fantasy lineup for the full NFL slate and full NBA slate.</p>
+      {allDay.length > 0 && (
+        <>
+          <h3 className={h}>All Day Contests</h3>
+          <p className={p}>Each user will submit a traditional daily fantasy lineup for the {slate(allDay)}.</p>
+        </>
+      )}
 
-      <h3 className={h}>Tiers</h3>
-      <p className={p}>Each user will submit a Tiers daily fantasy lineup for the full NFL slate and full NBA slate.</p>
+      {tiers.length > 0 && (
+        <>
+          <h3 className={h}>Tiers</h3>
+          <p className={p}>Each user will submit a Tiers daily fantasy lineup for the {slate(tiers)}.</p>
+        </>
+      )}
 
-      <h3 className={h}>Showdowns</h3>
-      <p className={p}>Each user will submit a Showdown daily fantasy lineup for the three listed games: Packers–Bears, Rams–Seahawks and 76ers–Lakers.</p>
+      {showdowns.length > 0 && (
+        <>
+          <h3 className={h}>Showdowns</h3>
+          <p className={p}>
+            Each user will submit a Showdown daily fantasy lineup for {showdowns.length === 1 ? `the listed game: ${showdowns[0]}` : `the ${count(showdowns.length)} listed games: ${showdowns.slice(0, -1).join(", ")} and ${showdowns[showdowns.length - 1]}`}.
+          </p>
+        </>
+      )}
 
-      <h3 className={h}>Single Stat</h3>
-      <p className={p}>Each user will submit a Single Stat lineup ({stat === "points" ? "points scored" : stat}) consisting of three players across the full NBA slate.</p>
+      {singles.length > 0 && (
+        <>
+          <h3 className={h}>Single Stat</h3>
+          {singles.map((c) => {
+            const st = singleStat(c, ps).label.toLowerCase();
+            return (
+              <p key={c} className={p}>
+                Each user will submit a Single Stat lineup ({st === "points" ? "points scored" : st}) consisting of three players across the full {singleLeague(c).toUpperCase()} slate.
+              </p>
+            );
+          })}
+        </>
+      )}
 
       <h3 className={h}>Contest Points</h3>
       <p className={p}>
@@ -437,9 +511,10 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
   const d = await getPicksmas(ctx);
   const l = await getPicksmasLineups(ctx, d.games);
   const tz = tzOf(ctx);
-  const { overall, perPick, contests } = standings(d, l, ctx.pool.settings);
-  const status = myStatus(d, l, ctx.entryUserId);
-  const firstOpen = PM_CONTESTS.find((c) => status[c.id] === false);
+  const { overall, perPick, contests, lineupContests } = standings(d, l, ctx.pool.settings);
+  const status = myStatus(d, l, ctx.entryUserId, ctx.pool.settings);
+  const contestList = pmContestList(lineupContests, d.games);
+  const firstOpen = contestList.find((c) => status[c.id] === false);
   // Contests taking entries now, and how many of them the viewer has finished.
   const openCount = Object.values(status).filter((v) => v !== null).length;
   const doneCount = Object.values(status).filter((v) => v === true).length;
@@ -471,12 +546,12 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
     <section>
       <SectionLabel fit className="!text-sm lg:!text-base">My Contests</SectionLabel>
       <ul className="mt-2 divide-y divide-line border-y border-line">
-        {PM_CONTESTS.map((c) => {
+        {contestList.map((c) => {
           const st = status[c.id];
           return (
             <li key={c.id}>
               <Link
-                href={c.tab === "picks" ? `/p/${slug}/picks` : isDkContest(c.id) ? `/p/${slug}/picks?c=${c.tab}&k=${c.id}` : `/p/${slug}/picks?c=${c.tab}`}
+                href={c.tab === "picks" ? `/p/${slug}/picks` : `/p/${slug}/picks?c=${c.tab}&k=${c.id}`}
                 className="flex items-center gap-2 px-1 py-1.5 text-sm transition hover:text-accent"
               >
                 <span className="grid size-5 shrink-0 place-items-center">
@@ -555,7 +630,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                 </div>
                 {open.length > 0 && !ctx.isGuest && firstOpen && (
                   <Link
-                    href={firstOpen.tab === "picks" ? `/p/${slug}/picks` : isDkContest(firstOpen.id) ? `/p/${slug}/picks?c=${firstOpen.tab}&k=${firstOpen.id}` : `/p/${slug}/picks?c=${firstOpen.tab}`}
+                    href={firstOpen.tab === "picks" ? `/p/${slug}/picks` : `/p/${slug}/picks?c=${firstOpen.tab}&k=${firstOpen.id}`}
                     className="mt-3 flex h-10 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 text-[15px] font-semibold text-white shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:brightness-95"
                   >
                     <span className="whitespace-nowrap">
@@ -586,7 +661,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                       <SectionLabel fit className="!text-sm lg:!text-base">Overall Standings</SectionLabel>
                       <Link href={`/p/${slug}/standings`} className="shrink-0 rounded px-1 text-xs font-semibold whitespace-nowrap text-accent hover:underline">All standings ›</Link>
                     </div>
-                    {!overall.length ? <Empty>No entries yet.</Empty> : <OverallTable rows={overall} me={me} final={final} limit={15} compact />}
+                    {!overall.length ? <Empty>No entries yet.</Empty> : <OverallTable rows={overall} me={me} final={final} limit={15} compact groups={pmGroups(lineupContests)} />}
                   </section>
                 ),
               },

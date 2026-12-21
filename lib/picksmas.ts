@@ -5,7 +5,7 @@
 // Pure functions only: the data and ESPN live in lib/picksmasData.ts.
 
 import { block } from "./formats";
-import { DK, dkNbaPoints, isDkContest, lineupPoints, type DkContest } from "./picksmasDk";
+import { dkMeta, dkNbaPoints, isDkContest, lineupPoints, type DkContest } from "./picksmasDk";
 
 export type PicksmasLeague = "nfl" | "nba";
 export const PICKSMAS_LEAGUES: PicksmasLeague[] = ["nfl", "nba"];
@@ -21,9 +21,23 @@ export type PicksmasSettings = {
   place_points: "entries";
   /** Games the commissioner took out of the pool (game ids); ESPN's sync leaves them out. */
   removed: string[];
+  /**
+   * The lineup contests the commissioner turned on (the spread and total picks are always on):
+   * "nfl_classic", "nba_classic", "nfl_tiers", "nba_tiers", "nfl_single", "nba_single", and a
+   * Showdown per chosen game ("sd_nfl_gb_chi"). Null: the default set (DEFAULT_CONTESTS).
+   */
+  contests: string[] | null;
+  /** NFL Single Stat counts this stat. */
+  nfl_single_stat: NflSingleStat;
 };
 
-export const PICKSMAS_DEFAULT: PicksmasSettings = { date: "2026-12-25", single_stat: "points", tiebreak_game_id: null, place_points: "entries", removed: [] };
+export type NflSingleStat = "rushing" | "receiving" | "receptions" | "passing";
+export const NFL_SINGLE_STATS: NflSingleStat[] = ["rushing", "receiving", "receptions", "passing"];
+
+/** A new pool's contests until the commissioner chooses: both All Days, both Tiers, NBA Single Stat. */
+export const DEFAULT_CONTESTS = ["nfl_classic", "nba_classic", "nfl_tiers", "nba_tiers", "nba_single"];
+
+export const PICKSMAS_DEFAULT: PicksmasSettings = { date: "2026-12-25", single_stat: "points", tiebreak_game_id: null, place_points: "entries", removed: [], contests: null, nfl_single_stat: "rushing" };
 
 export function picksmasSettings(settings: unknown): PicksmasSettings {
   const b = block(settings, "picksmas");
@@ -33,7 +47,56 @@ export function picksmasSettings(settings: unknown): PicksmasSettings {
     tiebreak_game_id: typeof b.tiebreak_game_id === "string" ? b.tiebreak_game_id : null,
     place_points: "entries",
     removed: Array.isArray(b.removed) ? b.removed.filter((x: unknown): x is string => typeof x === "string") : [],
+    contests: Array.isArray(b.contests) ? b.contests.filter((x: unknown): x is string => typeof x === "string") : null,
+    nfl_single_stat: NFL_SINGLE_STATS.includes(b.nfl_single_stat as NflSingleStat) ? (b.nfl_single_stat as NflSingleStat) : "rushing",
   };
+}
+
+// ---------- The pool's contests ----------
+
+export const isSingleContest = (c: string): c is "nfl_single" | "nba_single" => c === "nfl_single" || c === "nba_single";
+export const singleLeague = (c: string): PicksmasLeague => (c === "nfl_single" ? "nfl" : "nba");
+
+/**
+ * The pool's lineup contests (everything but the spread and total picks), in display order:
+ * All Days (NFL, NBA), Tiers, the Showdowns in the commissioner's order, then Single Stats.
+ */
+export function poolContests(s: PicksmasSettings): string[] {
+  const list = [...new Set(s.contests ?? DEFAULT_CONTESTS)].filter((c) => isDkContest(c) || isSingleContest(c));
+  const rank = (c: string) => {
+    if (isSingleContest(c)) return c === "nfl_single" ? 40 : 41;
+    const m = dkMeta(c)!;
+    return (m.kind === "classic" ? 10 : m.kind === "tiers" ? 20 : 30) + (m.kind === "showdown" ? 0 : m.league === "nfl" ? 0 : 1);
+  };
+  return list.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
+}
+
+/** A contest's name: "NFL All Day", "Showdown: Packers at Bears" (team names from the pool's games when they're given). */
+export function contestLabel(id: string, games: PmGame[] = []): string {
+  if (id === "ats") return "Against the spread";
+  if (id === "ou") return "Over/under";
+  if (isSingleContest(id)) return `${singleLeague(id).toUpperCase()} Single Stat`;
+  const m = dkMeta(id);
+  if (!m) return id;
+  if (m.kind !== "showdown") return m.label;
+  const g = showdownGame(id, games);
+  return g ? `Showdown: ${g.away.short} at ${g.home.short}` : m.label;
+}
+
+/** A Showdown's game among the pool's games (by its teams), if it's there. */
+export function showdownGame(id: string, games: PmGame[]): PmGame | undefined {
+  const m = dkMeta(id);
+  if (!m?.teams) return undefined;
+  const [a, h] = m.teams;
+  return games.find((g) => g.league === m.league && g.away.abbr.toUpperCase() === a && g.home.abbr.toUpperCase() === h);
+}
+
+/** The My Picks tab a contest lives on. */
+export function contestTab(id: string): PmTab {
+  if (id === "ats" || id === "ou") return "picks";
+  if (isSingleContest(id)) return "single";
+  const k = dkMeta(id)?.kind;
+  return k === "classic" ? "salary" : k === "tiers" ? "tiers" : "showdown";
 }
 
 export type PmGame = {
@@ -90,39 +153,39 @@ export function pickResult(g: PmGame, p: PmPick | undefined): { result: PmResult
 /** Points for a result: a win 1, a push 0.5. */
 export const resultPoints = (r: PmResult) => (r === "win" ? 1 : r === "push" ? 0.5 : 0);
 
-/** Every contest that has a leaderboard; the overall standings add their place points. */
-export type PmContest = "ats" | "ou" | "nba_single" | DkContest;
-export const CONTEST_LABEL: Record<PmContest, string> = {
-  ats: "Against the spread",
-  ou: "Over/under",
-  nba_single: "NBA Single Stat",
-  ...(Object.fromEntries(Object.values(DK).map((m) => [m.id, m.label])) as Record<DkContest, string>),
-};
-
 /**
- * The contests on My Picks' tabs, in order. `open`: it takes entries now (the DraftKings
- * contests open once their files are loaded).
+ * Every contest that has a leaderboard; the overall standings add their place points. A lineup
+ * contest's id is a DkContest or "nfl_single" / "nba_single".
  */
+export type PmContest = string;
+
+/** The contests on My Picks' tabs, in order: only tabs the pool has contests for. */
 export type PmTab = "picks" | "salary" | "tiers" | "showdown" | "single";
-export const PM_TABS: { id: PmTab; label: string; short: string; contests: string[]; open: boolean }[] = [
-  { id: "picks", label: "Spread & Total", short: "Picks", contests: ["ats", "ou"], open: true },
-  { id: "salary", label: "All Day", short: "All Day", contests: ["nfl_classic", "nba_classic"], open: true },
-  { id: "tiers", label: "Tiers", short: "Tiers", contests: ["nfl_tiers", "nba_tiers"], open: true },
-  { id: "showdown", label: "Showdowns", short: "SD", contests: ["sd_gb_chi", "sd_lar_sea", "sd_phi_lal"], open: true },
-  { id: "single", label: "Single Stat", short: "Single", contests: ["nba_single"], open: true },
+const TAB_DEFS: { id: PmTab; label: string; short: string }[] = [
+  { id: "picks", label: "Spread & Total", short: "Picks" },
+  { id: "salary", label: "All Day", short: "All Day" },
+  { id: "tiers", label: "Tiers", short: "Tiers" },
+  { id: "showdown", label: "Showdowns", short: "SD" },
+  { id: "single", label: "Single Stat", short: "Single" },
 ];
+export function pmTabs(contests: string[]): { id: PmTab; label: string; short: string; contests: string[]; open: boolean }[] {
+  return TAB_DEFS.map((t) => ({ ...t, contests: t.id === "picks" ? ["ats", "ou"] : contests.filter((c) => contestTab(c) === t.id), open: true })).filter((t) => t.contests.length);
+}
 
 /**
  * The overall standings' columns: each group's place points added up (Picks = spread + total,
- * All Day = the NFL and NBA Salary Cap contests, and so on).
+ * All Day = the NFL and NBA Salary Cap contests, and so on): only groups the pool has.
  */
-export const PM_GROUPS: { id: string; label: string; short: string; contests: string[] }[] = [
-  { id: "picks", label: "Picks", short: "Picks", contests: ["ats", "ou"] },
-  { id: "allday", label: "All Day", short: "AD", contests: ["nfl_classic", "nba_classic"] },
-  { id: "tiers", label: "Tiers", short: "Tiers", contests: ["nfl_tiers", "nba_tiers"] },
-  { id: "showdown", label: "Showdown", short: "SD", contests: ["sd_gb_chi", "sd_lar_sea", "sd_phi_lal"] },
-  { id: "single", label: "Single Stat", short: "Single", contests: ["nba_single"] },
+const GROUP_DEFS: { id: string; label: string; short: string; tab: PmTab }[] = [
+  { id: "picks", label: "Picks", short: "Picks", tab: "picks" },
+  { id: "allday", label: "All Day", short: "AD", tab: "salary" },
+  { id: "tiers", label: "Tiers", short: "Tiers", tab: "tiers" },
+  { id: "showdown", label: "Showdown", short: "SD", tab: "showdown" },
+  { id: "single", label: "Single Stat", short: "Single", tab: "single" },
 ];
+export function pmGroups(contests: string[]): { id: string; label: string; short: string; contests: string[] }[] {
+  return GROUP_DEFS.map((g) => ({ id: g.id, label: g.label, short: g.short, contests: g.tab === "picks" ? ["ats", "ou"] : contests.filter((c) => contestTab(c) === g.tab) })).filter((g) => g.contests.length);
+}
 
 /** A group's place points for one entry, or null while none of its contests is open. */
 export function groupPoints(row: { byContest: Partial<Record<string, { points: number }>> }, contests: string[]): number | null {
@@ -134,19 +197,10 @@ export function groupPoints(row: { byContest: Partial<Record<string, { points: n
   return total;
 }
 
-/** All 10 contests, for Home's checklist: the tab each lives on. */
-export const PM_CONTESTS: { id: string; label: string; tab: PmTab }[] = [
-  { id: "ats", label: "Against the spread", tab: "picks" },
-  { id: "ou", label: "Over/under", tab: "picks" },
-  { id: "nfl_classic", label: "NFL All Day", tab: "salary" },
-  { id: "nba_classic", label: "NBA All Day", tab: "salary" },
-  { id: "nfl_tiers", label: "NFL Tiers", tab: "tiers" },
-  { id: "nba_tiers", label: "NBA Tiers", tab: "tiers" },
-  { id: "sd_gb_chi", label: "Showdown: Packers at Bears", tab: "showdown" },
-  { id: "sd_lar_sea", label: "Showdown: Rams at Seahawks", tab: "showdown" },
-  { id: "sd_phi_lal", label: "Showdown: 76ers at Lakers", tab: "showdown" },
-  { id: "nba_single", label: "NBA Single Stat", tab: "single" },
-];
+/** Every contest the pool has, for Home's checklist: the spread, the total, then the lineup contests. */
+export function pmContestList(contests: string[], games: PmGame[] = []): { id: string; label: string; tab: PmTab }[] {
+  return ["ats", "ou", ...contests].map((id) => ({ id, label: contestLabel(id, games), tab: contestTab(id) }));
+}
 
 // ---------- Lineup contests ----------
 
@@ -173,6 +227,18 @@ export type PmStats = Map<string, Map<string, Record<string, number>>>;
 /** The ESPN box-score column each Single Stat counts. */
 export const SINGLE_STAT_KEY: Record<PicksmasSettings["single_stat"], string> = { points: "PTS", rebounds: "REB" };
 export const SINGLE_STAT_LABEL: Record<PicksmasSettings["single_stat"], string> = { points: "Points", rebounds: "Rebounds" };
+/** NFL Single Stat: the box-score column each choice counts, and its name. */
+export const NFL_SINGLE_KEY: Record<NflSingleStat, string> = { rushing: "RUSHYDS", receiving: "RECYDS", receptions: "REC", passing: "PASSYDS" };
+export const NFL_SINGLE_LABEL: Record<NflSingleStat, string> = { rushing: "Rushing yards", receiving: "Receiving yards", receptions: "Receptions", passing: "Passing yards" };
+
+/** A Single Stat contest's stat: the box-score column, its name, and its short per-game label. */
+export function singleStat(contest: string, s: PicksmasSettings): { key: string; label: string; short: string } {
+  if (singleLeague(contest) === "nfl") {
+    const key = NFL_SINGLE_KEY[s.nfl_single_stat];
+    return { key, label: NFL_SINGLE_LABEL[s.nfl_single_stat], short: { RUSHYDS: "RuYds", RECYDS: "ReYds", REC: "Rec", PASSYDS: "PaYds" }[key] ?? key };
+  }
+  return { key: SINGLE_STAT_KEY[s.single_stat], label: SINGLE_STAT_LABEL[s.single_stat], short: SINGLE_STAT_KEY[s.single_stat] };
+}
 
 /** A player's count of one stat (0 until his game starts, or if he didn't play). */
 export function playerStat(stats: PmStats, p: PmPlayer, key: string): number {
@@ -189,7 +255,7 @@ export function dkPoints(stats: PmStats, p: PmPlayer): number {
 /** A DraftKings contest's standings: lineup points (a Captain's count 1.5x), then the tiebreaker. */
 export function dkStandings(contest: DkContest, lineups: PmLineup[], players: Map<string, PmPlayer>, stats: PmStats, entries: PmEntry[], games: PmGame[], tiebreakGameId: string | null): PmContestRow[] {
   const total = tiebreakTotal(games, tiebreakGameId);
-  const meta = DK[contest];
+  const meta = dkMeta(contest)!;
   const byUser = new Map(lineups.filter((l) => l.contest === contest).map((l) => [l.userId, l]));
   const rows = entries.map((e) => {
     const keys = byUser.get(e.userId)?.players ?? [];
@@ -209,9 +275,9 @@ export function dkStandings(contest: DkContest, lineups: PmLineup[], players: Ma
 export { isDkContest };
 
 /** Single Stat standings: the lineup's total of the stat, then the tiebreaker; level entries share a place. */
-export function singleStatStandings(lineups: PmLineup[], players: Map<string, PmPlayer>, stats: PmStats, statKey: string, entries: PmEntry[], games: PmGame[], tiebreakGameId: string | null): PmContestRow[] {
+export function singleStatStandings(contest: string, lineups: PmLineup[], players: Map<string, PmPlayer>, stats: PmStats, statKey: string, entries: PmEntry[], games: PmGame[], tiebreakGameId: string | null): PmContestRow[] {
   const total = tiebreakTotal(games, tiebreakGameId);
-  const byUser = new Map(lineups.filter((l) => l.contest === "nba_single").map((l) => [l.userId, l]));
+  const byUser = new Map(lineups.filter((l) => l.contest === contest).map((l) => [l.userId, l]));
   const rows = entries.map((e) => {
     const l = byUser.get(e.userId);
     let points = 0;

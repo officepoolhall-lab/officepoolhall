@@ -11,6 +11,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getPoolBase, requireCommissioner, requirePoolCommissioner } from "@/lib/pool";
 import { squaresSettings, squaresSettingsError } from "@/lib/squares";
 import { survivorSettings, survivorSettingsError } from "@/lib/survivor";
+import { NFL_SINGLE_STATS, isSingleContest, picksmasSettings } from "@/lib/picksmas";
+import { buildDkEstimates, getPicksmas } from "@/lib/picksmasData";
+import { isDkContest } from "@/lib/picksmasDk";
 
 // Server actions for the Survivor, Squares and Playoff Fantasy pools. Every commissioner
 // action re-checks the caller; the database checks again (RLS / security definer functions).
@@ -35,10 +38,28 @@ export async function saveFormatSettings(slug: string, _: ActionState, form: For
   // Picksmas: just the name and fee here; its games and lines are on Commissioner → Games.
   if (format === "picksmas") {
     const current = (ctx.pool.settings as Record<string, unknown> | null) ?? {};
-    const stat = form.get("single_stat") === "rebounds" ? "rebounds" : "points";
-    const settings = { ...current, picksmas: { ...((current.picksmas as object) ?? {}), single_stat: stat } };
+    const prev = picksmasSettings(current);
+    const picksmas: Record<string, unknown> = { ...((current.picksmas as object) ?? {}) };
+    // The contests and their stats: only before the pool locks (the boxes are disabled after,
+    // and a disabled box isn't sent, so leave them as they are).
+    const game = await getPicksmas(ctx);
+    const locked = game.games.some((g) => Date.parse(g.lockAt) <= Date.now());
+    if (form.get("contests_form") && !locked) {
+      const contests = [...new Set(form.getAll("contest").map(String))].filter((c) => isDkContest(c) || isSingleContest(c));
+      picksmas.contests = contests;
+      picksmas.single_stat = form.get("single_stat") === "rebounds" ? "rebounds" : form.get("single_stat") === "points" ? "points" : prev.single_stat;
+      const nfl = String(form.get("nfl_single_stat") ?? "");
+      picksmas.nfl_single_stat = (NFL_SINGLE_STATS as string[]).includes(nfl) ? nfl : prev.nfl_single_stat;
+    }
+    const settings = { ...current, picksmas };
     const { error } = await ctx.supabase.from("pools").update({ name, entry_fee: fee, settings: settings as never }).eq("id", ctx.pool.id);
     if (error) return { error: error.message };
+    // A contest just turned on gets its players, salaries and tiers now, so it opens right away.
+    try {
+      await buildDkEstimates({ ...ctx.pool, settings });
+    } catch {
+      // The next refresh builds it.
+    }
     refresh(slug);
     return { ok: "Settings saved." };
   }

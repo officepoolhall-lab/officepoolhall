@@ -6,7 +6,12 @@
 import type { PfScoring } from "./playoffFantasy";
 import type { PicksmasLeague } from "./picksmas";
 
-export type DkContest = "nfl_classic" | "nba_classic" | "nfl_tiers" | "nba_tiers" | "sd_gb_chi" | "sd_lar_sea" | "sd_phi_lal";
+/**
+ * A contest id: the fixed ones ("nfl_classic", "nba_tiers", …) or a Showdown on one game,
+ * "sd_<league>_<away>_<home>" by ESPN abbreviation ("sd_nfl_gb_chi"), which the commissioner
+ * picks per pool. Its rules come from the id alone (dkMeta).
+ */
+export type DkContest = string;
 export type DkKind = "classic" | "tiers" | "showdown";
 
 export type DkMeta = {
@@ -25,17 +30,30 @@ export type DkMeta = {
 
 const TIERS = ["T1", "T2", "T3", "T4", "T5", "T6"];
 
-export const DK: Record<DkContest, DkMeta> = {
+/** The fixed contests (a pool turns on the ones it wants). */
+const FIXED: Record<string, DkMeta> = {
   nfl_classic: { id: "nfl_classic", label: "NFL All Day", short: "NFL", league: "nfl", kind: "classic", slots: ["QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "DST"], cap: 50_000 },
   nba_classic: { id: "nba_classic", label: "NBA All Day", short: "NBA", league: "nba", kind: "classic", slots: ["PG", "SG", "SF", "PF", "C", "G", "F", "UTIL"], cap: 50_000 },
   nfl_tiers: { id: "nfl_tiers", label: "NFL Tiers", short: "NFL", league: "nfl", kind: "tiers", slots: TIERS, cap: null },
   nba_tiers: { id: "nba_tiers", label: "NBA Tiers", short: "NBA", league: "nba", kind: "tiers", slots: TIERS, cap: null },
-  sd_gb_chi: { id: "sd_gb_chi", label: "Showdown: Packers at Bears", short: "GB @ CHI", league: "nfl", kind: "showdown", slots: ["CPT", "FLEX", "FLEX", "FLEX", "FLEX", "FLEX"], cap: 50_000, teams: ["GB", "CHI"] },
-  sd_lar_sea: { id: "sd_lar_sea", label: "Showdown: Rams at Seahawks", short: "LAR @ SEA", league: "nfl", kind: "showdown", slots: ["CPT", "FLEX", "FLEX", "FLEX", "FLEX", "FLEX"], cap: 50_000, teams: ["LAR", "SEA"] },
-  sd_phi_lal: { id: "sd_phi_lal", label: "Showdown: 76ers at Lakers", short: "PHI @ LAL", league: "nba", kind: "showdown", slots: ["CPT", "UTIL", "UTIL", "UTIL", "UTIL", "UTIL"], cap: 50_000, teams: ["PHI", "LAL"] },
 };
-export const DK_CONTESTS = Object.keys(DK) as DkContest[];
-export const isDkContest = (c: string): c is DkContest => c in DK;
+export const DK_FIXED_CONTESTS = Object.keys(FIXED);
+
+/** A Showdown's id for a game: "sd_nfl_gb_chi" (away, then home). */
+export const showdownId = (league: PicksmasLeague, away: string, home: string) => `sd_${league}_${away.toLowerCase()}_${home.toLowerCase()}`;
+
+/** A contest's rules from its id (a fixed contest, or a Showdown's id), or null for any other id. */
+export function dkMeta(id: string): DkMeta | null {
+  if (FIXED[id]) return FIXED[id];
+  const m = /^sd_(nfl|nba)_([a-z0-9]+)_([a-z0-9]+)$/.exec(id);
+  if (!m) return null;
+  const league = m[1] as PicksmasLeague;
+  const away = m[2]!.toUpperCase();
+  const home = m[3]!.toUpperCase();
+  const flex = league === "nba" ? "UTIL" : "FLEX";
+  return { id, label: `Showdown: ${away} at ${home}`, short: `${away} @ ${home}`, league, kind: "showdown", slots: ["CPT", flex, flex, flex, flex, flex], cap: 50_000, teams: [away, home] };
+}
+export const isDkContest = (c: string): c is DkContest => dkMeta(c) !== null;
 
 /** Roster spots a player can fill in a contest, from his position (and tier). */
 export function eligibleSlots(meta: DkMeta, position: string | null, tier: number | null): string[] {
