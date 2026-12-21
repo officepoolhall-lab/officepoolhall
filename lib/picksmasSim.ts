@@ -1,7 +1,8 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { getActiveMembers } from "./bench";
-import { DK, DK_CONTESTS, dkLineupError, randomLineup, salaryUsed, type DkMeta, type DkPlayer } from "./picksmasDk";
+import { dkLineupError, dkMeta, isDkContest, randomLineup, salaryUsed, type DkMeta, type DkPlayer } from "./picksmasDk";
+import { isSingleContest, picksmasSettings, poolContests, singleLeague, singleStat } from "./picksmas";
 import type { PmGame, PmStats } from "./picksmas";
 
 // Picksmas simulation (Commissioner → Games, site owner only), for trying out Standings before
@@ -95,12 +96,12 @@ function nbaLine(p: Row, starter = true): Record<string, number> | null {
 function nflPoints(l: Record<string, number>): number {
   const v = (k: string) => l[k] ?? 0;
   let pts =
-    v("PASS YDS") * 0.04 + v("PASS TD") * 4 - v("INT") +
-    (v("RUSH YDS") + v("REC YDS")) * 0.1 + (v("RUSH TD") + v("REC TD")) * 6 + v("REC") - v("FUM") +
+    v("PASSYDS") * 0.04 + v("PASSTD") * 4 - v("INT") +
+    (v("RUSHYDS") + v("RECYDS")) * 0.1 + (v("RUSHTD") + v("RECTD")) * 6 + v("REC") - v("FUM") +
     v("FG") * 3.5 + v("XP");
-  if (v("PASS YDS") >= 300) pts += 3;
-  if (v("RUSH YDS") >= 100) pts += 3;
-  if (v("REC YDS") >= 100) pts += 3;
+  if (v("PASSYDS") >= 300) pts += 3;
+  if (v("RUSHYDS") >= 100) pts += 3;
+  if (v("RECYDS") >= 100) pts += 3;
   return Math.round(pts * 10) / 10;
 }
 
@@ -127,11 +128,11 @@ function nflLine(p: Row): Record<string, number> | null {
     const att = n(normal(33, 6));
     const cmp = n(att * between(0.56, 0.72));
     const scale = clamp(f / 17, 0.6, 1.6) * form;
-    l = { CMP: cmp, ATT: att, "PASS YDS": n(cmp * between(9.5, 12.5) * clamp(scale, 0.55, 1.7)), "PASS TD": tds(1.6 * scale), INT: Math.random() < 0.55 ? 0 : n(between(1, 2.6)), CAR: n(between(2, 8)), "RUSH YDS": n(between(0, 6) * form * 4) };
+    l = { CMP: cmp, ATT: att, PASSYDS: n(cmp * between(9.5, 12.5) * clamp(scale, 0.55, 1.7)), PASSTD: tds(1.6 * scale), INT: Math.random() < 0.55 ? 0 : n(between(1, 2.6)), CAR: n(between(2, 8)), RUSHYDS: n(between(0, 6) * form * 4) };
   } else if (pos === "RB") {
     const car = n((f / 0.95) * form + between(0, 3));
     const rec = n(between(0, 4.4) * clamp(form, 0.5, 1.6));
-    l = { CAR: car, "RUSH YDS": n(car * between(3, 5.4)), "RUSH TD": tds(0.55 * form), REC: rec, TGTS: rec + n(between(0, 2)), "REC YDS": n(rec * between(5, 10)) };
+    l = { CAR: car, RUSHYDS: n(car * between(3, 5.4)), RUSHTD: tds(0.55 * form), REC: rec, TGTS: rec + n(between(0, 2)), RECYDS: n(rec * between(5, 10)) };
   } else if (pos === "K" || pos === "PK") {
     l = { FG: n(between(0, 3.6)), FGA: 0, XP: n(between(1, 4.6)) };
     l.FGA = l.FG! + (Math.random() < 0.25 ? 1 : 0);
@@ -139,7 +140,7 @@ function nflLine(p: Row): Record<string, number> | null {
     // WR, TE: targets and catches.
     const tgts = n((f / 2.2) * form + between(0, 2));
     const rec = n(tgts * between(0.55, 0.78));
-    l = { REC: rec, TGTS: tgts, "REC YDS": n(rec * between(8, 15)), "REC TD": tds((pos === "TE" ? 0.35 : 0.5) * form) };
+    l = { REC: rec, TGTS: tgts, RECYDS: n(rec * between(8, 15)), RECTD: tds((pos === "TE" ? 0.35 : 0.5) * form) };
   }
   if (Math.random() < 0.06) l.FUM = 1;
   l.DKFP = nflPoints(l);
@@ -301,34 +302,44 @@ async function fillLineups(pool: { id: string }): Promise<number> {
     if (!dkPools.has(r.contest)) dkPools.set(r.contest, []);
     dkPools.get(r.contest)!.push({ key: r.player_key, teamId: p.team_id, gameId: p.game_id, salary: r.salary, tier: r.tier, slots: r.positions ?? [], fppg: Number(p.fppg ?? 0) });
   }
-  const nbaStarters = all.filter((p) => p.league === "nba" && starters.has(`nba:${p.espn_id}`));
+  // The pool's contests (its settings), and its Single Stat contests' stats.
+  const { data: poolRow } = await db.from("pools").select("settings").eq("id", pool.id).maybeSingle();
+  const ps = picksmasSettings((poolRow as Row | null)?.settings);
+  const contests = poolContests(ps);
+  const singlePool = (league: string) =>
+    all.filter((p) => p.league === league && starters.has(`${league}:${p.espn_id}`) && (league === "nba" || ["QB", "RB", "WR", "TE"].includes(String(p.position ?? "").toUpperCase())));
   let filled = 0;
   for (const m of members.data) {
     const userId = m.user_id;
     const redo = testers.has(userId);
-    for (const c of DK_CONTESTS) {
+    for (const c of contests.filter(isDkContest)) {
       if (!redo && have.has(`${userId}|${c}`)) continue;
       const list = dkPools.get(c);
       if (!list?.length) continue;
-      const keys = realisticLineup(DK[c], list, starters) ?? randomLineup(DK[c], list);
+      const meta = dkMeta(c)!;
+      const keys = realisticLineup(meta, list, starters) ?? randomLineup(meta, list);
       if (!keys.every(Boolean)) continue;
-      await db.from("picksmas_lineups").upsert({ pool_id: pool.id, user_id: userId, contest: c, players: keys, captain: DK[c].slots[0] === "CPT" ? keys[0] : null }, { onConflict: "pool_id,user_id,contest" });
+      await db.from("picksmas_lineups").upsert({ pool_id: pool.id, user_id: userId, contest: c, players: keys, captain: meta.slots[0] === "CPT" ? keys[0] : null }, { onConflict: "pool_id,user_id,contest" });
       filled++;
     }
-    // Single Stat: 3 starters from at least 2 teams, high scorers more often.
-    if ((redo || !have.has(`${userId}|nba_single`)) && nbaStarters.length >= 3) {
+    // Single Stat: 3 starters from at least 2 teams, those averaging more of the stat more often.
+    for (const c of contests.filter(isSingleContest)) {
+      const league = singleLeague(c);
+      const key = singleStat(c, ps).key;
+      const choices = singlePool(league);
+      if ((!redo && have.has(`${userId}|${c}`)) || choices.length < 3) continue;
       let three: Row[] = [];
       for (let tries = 0; tries < 20; tries++) {
         three = [];
-        const left = [...nbaStarters];
+        const left = [...choices];
         while (three.length < 3 && left.length) {
-          const p = weighted(left, (x) => Math.pow(Number(x.averages?.PTS ?? x.fppg ?? 1), 2))!;
+          const p = weighted(left, (x) => Math.pow(Number(x.averages?.[key] ?? x.fppg ?? 1), 2))!;
           three.push(p);
           left.splice(left.indexOf(p), 1);
         }
         if (new Set(three.map((p) => p.team_id)).size >= 2) break;
       }
-      await db.from("picksmas_lineups").upsert({ pool_id: pool.id, user_id: userId, contest: "nba_single", players: three.map((p) => `nba:${p.espn_id}`), captain: null }, { onConflict: "pool_id,user_id,contest" });
+      await db.from("picksmas_lineups").upsert({ pool_id: pool.id, user_id: userId, contest: c, players: three.map((p) => `${league}:${p.espn_id}`), captain: null }, { onConflict: "pool_id,user_id,contest" });
       filled++;
     }
   }

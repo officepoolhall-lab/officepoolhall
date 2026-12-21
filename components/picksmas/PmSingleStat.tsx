@@ -12,7 +12,7 @@ import { PmPickSheet } from "./PmPickSheet";
 import { PmPlayerGamePanel, PmToggle, ToggleArrow } from "./PmGameLogLine";
 import { useFitScreen } from "./useFitScreen";
 
-// NBA Single Stat on My Picks: your 3 players across the top, the player list below (filter by
+// Single Stat (NBA or NFL) on My Picks: your 3 players across the top, the player list below (filter by
 // game, search by name). A tap adds or drops a player and saves at once; a player locks at his
 // game's tip. The rule (3 players from at least 2 teams) is checked again by the database.
 // On phones, as in the All Day builder: the 3 spots first; tap one for the full-screen player list.
@@ -24,6 +24,7 @@ const injuryShort = (s: string | null) => (!s ? null : /out/i.test(s) ? "Out" : 
 
 export function PmSingleStat({
   slug,
+  contest = "nba_single",
   games,
   players,
   initial,
@@ -35,6 +36,8 @@ export function PmSingleStat({
   lines = {},
 }: {
   slug: string;
+  /** "nba_single" or "nfl_single". */
+  contest?: string;
   games: PmGame[];
   players: P[];
   initial: string[];
@@ -76,7 +79,7 @@ export function PmSingleStat({
     setLineup(next);
     setNotice(null);
     start(async () => {
-      const r = await savePicksmasLineup(slug, "nba_single", next);
+      const r = await savePicksmasLineup(slug, contest, next);
       if (r.error) {
         setLineup(before);
         setNotice(r.error);
@@ -105,7 +108,7 @@ export function PmSingleStat({
     .filter((p) => (game === "all" || p.gameId === game) && (!q || p.name.toLowerCase().includes(q.toLowerCase())))
     // Highest season average of the contest's stat first.
     .sort((a, b) => (b.averages?.[statKey] ?? -1) - (a.averages?.[statKey] ?? -1) || a.name.localeCompare(b.name));
-  const perGameLabel = statKey === "REB" ? "RPG" : statKey === "PTS" ? "PPG" : `${statKey}/G`;
+  const perGameLabel = ({ REB: "RPG", PTS: "PPG", RUSHYDS: "RuYds/G", RECYDS: "ReYds/G", REC: "Rec/G", PASSYDS: "PaYds/G" } as Record<string, string>)[statKey] ?? `${statKey}/G`;
   const total = lineup.reduce((n: number, k: string) => n + (byKey.get(k)?.stat ?? 0), 0);
 
   const row = (p: P, onAdd?: (p: P) => void) => {
@@ -166,7 +169,7 @@ export function PmSingleStat({
             </>
           }
         >
-          <PmPlayerGamePanel p={p} g={g} line={lines[p.key]} slug={slug} back={`/p/${slug}/picks?c=single`} className="px-3 pb-3" />
+          <PmPlayerGamePanel p={p} g={g} line={lines[p.key]} slug={slug} back={`/p/${slug}/picks?c=single&k=${contest}`} className="px-3 pb-3" />
         </PmToggle>
       </li>
     );

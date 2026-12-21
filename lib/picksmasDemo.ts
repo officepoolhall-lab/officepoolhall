@@ -1,7 +1,8 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { buildDkEstimates, loadPlayers, syncPicksmas } from "./picksmasData";
-import { DK, DK_CONTESTS, randomLineup, type DkPlayer } from "./picksmasDk";
+import { dkMeta, isDkContest, randomLineup, type DkPlayer } from "./picksmasDk";
+import { isSingleContest, picksmasSettings, poolContests, singleLeague } from "./picksmas";
 
 // Test data for a Picksmas pool (Commissioner → Games, site owner only): 14 made-up members
 // with spread, over/under and tiebreaker picks, a Single Stat lineup and a lineup in every
@@ -51,9 +52,11 @@ export async function seedPicksmasTestData(pool: { id: string; season: number; s
     lines++;
   }
 
-  // NBA players, by team, for the Single Stat lineups.
-  const { data: playerRows } = await db.from("picksmas_players").select("espn_id, team_id, status").eq("pool_id", pool.id).eq("league", "nba");
+  // The pool's contests, and each league's players for the Single Stat lineups (NFL: skill players).
+  const contests = poolContests(picksmasSettings(pool.settings));
+  const { data: playerRows } = await db.from("picksmas_players").select("league, espn_id, team_id, position, status").eq("pool_id", pool.id);
   const players = ((playerRows ?? []) as Row[]).filter((p) => !/out/i.test(p.status ?? ""));
+  const singleChoices = (league: string) => players.filter((p) => p.league === league && (league === "nba" || ["QB", "RB", "WR", "TE"].includes(String(p.position ?? "").toUpperCase())));
 
   // The DraftKings contests' players (estimated salaries and tiers), loaded if missing.
   let { data: dkRows } = await db.from("picksmas_dk").select("contest, player_key, salary, tier, positions").eq("pool_id", pool.id);
@@ -94,26 +97,30 @@ export async function seedPicksmasTestData(pool: { id: string; season: number; s
     await db.from("picksmas_picks").upsert(picks, { onConflict: "pool_id,user_id,game_id,kind" });
     await db.from("picksmas_entries").upsert({ pool_id: pool.id, user_id: userId, tiebreak: Math.round(200 + Math.random() * 45) }, { onConflict: "pool_id,user_id" });
 
-    // Single Stat: 3 players from at least 2 teams.
-    if (players.length >= 3) {
+    // Single Stat (each the pool has): 3 players from at least 2 teams.
+    for (const c of contests.filter(isSingleContest)) {
+      const league = singleLeague(c);
+      const choices = singleChoices(league);
+      if (choices.length < 3) continue;
       let three: Row[] = [];
       for (let tries = 0; tries < 10; tries++) {
-        three = shuffle(players).slice(0, 3);
+        three = shuffle(choices).slice(0, 3);
         if (new Set(three.map((p) => p.team_id)).size >= 2) break;
       }
       await db
         .from("picksmas_lineups")
-        .upsert({ pool_id: pool.id, user_id: userId, contest: "nba_single", players: three.map((p) => `nba:${p.espn_id}`), captain: null }, { onConflict: "pool_id,user_id,contest" });
+        .upsert({ pool_id: pool.id, user_id: userId, contest: c, players: three.map((p) => `${league}:${p.espn_id}`), captain: null }, { onConflict: "pool_id,user_id,contest" });
     }
-    // A random lineup that fits each DraftKings contest.
-    for (const c of DK_CONTESTS) {
+    // A random lineup that fits each of the pool's DraftKings contests.
+    for (const c of contests.filter(isDkContest)) {
       const list = dkPools.get(c);
       if (!list?.length) continue;
-      const keys = randomLineup(DK[c], list);
+      const meta = dkMeta(c)!;
+      const keys = randomLineup(meta, list);
       if (!keys.every(Boolean)) continue;
       await db
         .from("picksmas_lineups")
-        .upsert({ pool_id: pool.id, user_id: userId, contest: c, players: keys, captain: DK[c].slots[0] === "CPT" ? keys[0] : null }, { onConflict: "pool_id,user_id,contest" });
+        .upsert({ pool_id: pool.id, user_id: userId, contest: c, players: keys, captain: meta.slots[0] === "CPT" ? keys[0] : null }, { onConflict: "pool_id,user_id,contest" });
     }
     members++;
   }

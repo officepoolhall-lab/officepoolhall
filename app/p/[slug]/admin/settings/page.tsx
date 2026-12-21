@@ -19,7 +19,9 @@ import { survivorSettings } from "@/lib/survivor";
 import { squaresSettings } from "@/lib/squares";
 import { pfSettings } from "@/lib/playoffFantasy";
 import { SeasonEndCard } from "@/components/SeasonEndCard";
-import { picksmasSettings } from "@/lib/picksmas";
+import { DEFAULT_CONTESTS, NFL_SINGLE_LABEL, NFL_SINGLE_STATS, picksmasSettings } from "@/lib/picksmas";
+import { getPicksmas } from "@/lib/picksmasData";
+import { showdownId } from "@/lib/picksmasDk";
 
 export const metadata: Metadata = { title: "Pool settings" };
 
@@ -124,16 +126,82 @@ async function FormatSettingsPage({ slug, ctx, format }: { slug: string; ctx: Aw
     );
     note = "The playoff teams and the player list are on Commissioner → Players.";
   } else if (format === "picksmas") {
-    const stat = picksmasSettings(ctx.pool.settings).single_stat;
+    // The pool's contests: the commissioner turns each on or off (spread and total picks are
+    // always on). Showdowns: one per game the pool has. Fixed once the pool locks.
+    const ps = picksmasSettings(ctx.pool.settings);
+    const on = new Set(ps.contests ?? DEFAULT_CONTESTS);
+    const d = await getPicksmas(ctx);
+    const locked = d.games.some((g) => Date.parse(g.lockAt) <= now);
+    const box = (id: string, label: ReactNode, extra?: ReactNode) => (
+      <label key={id} className="flex min-h-10 cursor-pointer items-center gap-3 py-1.5 text-sm">
+        <input type="checkbox" name="contest" value={id} defaultChecked={on.has(id)} disabled={locked} className="size-4 shrink-0 cursor-pointer accent-[var(--accent)]" />
+        <span className="min-w-0 flex-1">{label}</span>
+        {extra}
+      </label>
+    );
     fields = (
-      <SettingsSection title="NBA Single Stat" description="Every lineup's 3 players count one stat.">
-        <SettingRow label="Stat">
-          <select name="single_stat" defaultValue={stat} aria-label="Single Stat stat" className={`${settingInput} w-40`}>
-            <option value="points">Points</option>
-            <option value="rebounds">Rebounds</option>
-          </select>
-        </SettingRow>
-      </SettingsSection>
+      <>
+        <input type="hidden" name="contests_form" value="1" />
+        <SettingsSection
+          title="Contests"
+          description={
+            locked
+              ? "The pool has locked, so its contests are set."
+              : "Choose the daily fantasy contests in this pool. Spread and total picks are always on. Each contest you add counts toward the overall standings."
+          }
+        >
+          <div className="divide-y divide-line">
+            <div className="py-2">
+              <div className="text-xs font-bold tracking-wide text-muted uppercase">All Day</div>
+              {box("nfl_classic", "NFL All Day")}
+              {box("nba_classic", "NBA All Day")}
+            </div>
+            <div className="py-2">
+              <div className="text-xs font-bold tracking-wide text-muted uppercase">Tiers</div>
+              {box("nfl_tiers", "NFL Tiers")}
+              {box("nba_tiers", "NBA Tiers")}
+            </div>
+            <div className="py-2">
+              <div className="text-xs font-bold tracking-wide text-muted uppercase">Single Stat</div>
+              {box(
+                "nfl_single",
+                "NFL Single Stat",
+                <select name="nfl_single_stat" defaultValue={ps.nfl_single_stat} disabled={locked} aria-label="NFL Single Stat stat" className={`${settingInput} w-40`}>
+                  {NFL_SINGLE_STATS.map((x) => (
+                    <option key={x} value={x}>{NFL_SINGLE_LABEL[x]}</option>
+                  ))}
+                </select>,
+              )}
+              {box(
+                "nba_single",
+                "NBA Single Stat",
+                <select name="single_stat" defaultValue={ps.single_stat} disabled={locked} aria-label="NBA Single Stat stat" className={`${settingInput} w-40`}>
+                  <option value="points">Points</option>
+                  <option value="rebounds">Rebounds</option>
+                </select>,
+              )}
+            </div>
+            <div className="py-2">
+              <div className="text-xs font-bold tracking-wide text-muted uppercase">Showdowns</div>
+              {d.games.length ? (
+                d.games.map((g) =>
+                  box(
+                    showdownId(g.league, g.away.abbr, g.home.abbr),
+                    <>
+                      {g.away.short} at {g.home.short}
+                      <span className="ml-2 text-xs text-muted">
+                        {g.league.toUpperCase()} · {formatInTimeZone(g.startAt, ctx.settings.timezone, "h:mm a")}
+                      </span>
+                    </>,
+                  ),
+                )
+              ) : (
+                <p className="py-1.5 text-sm text-muted">The games show here once ESPN lists them (Commissioner → Games).</p>
+              )}
+            </div>
+          </div>
+        </SettingsSection>
+      </>
     );
   }
   return (
