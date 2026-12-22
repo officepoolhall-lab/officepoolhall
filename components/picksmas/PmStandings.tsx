@@ -232,12 +232,17 @@ function GameHead({ g, tz }: { g: PmGame; tz: string }) {
   const scored = (g.status === "final" || g.status === "in_progress") && g.home.score !== null;
   return (
     <span className="flex min-w-0 flex-col items-center gap-0.5 text-center normal-case">
-      <span className="flex items-center gap-1 text-[11px] font-bold text-ink">
-        <TeamLogo src={g.away.logo} abbr={g.away.abbr} className="size-3.5" />
-        {g.away.abbr}
+      {/* Each team's logo above its abbreviation, so the header stays narrow. */}
+      <span className="flex items-end gap-1 text-[11px] font-bold text-ink">
+        <span className="flex flex-col items-center gap-0.5">
+          <TeamLogo src={g.away.logo} abbr={g.away.abbr} className="size-5" />
+          {g.away.abbr}
+        </span>
         <span className="font-normal text-muted">@</span>
-        {g.home.abbr}
-        <TeamLogo src={g.home.logo} abbr={g.home.abbr} className="size-3.5" />
+        <span className="flex flex-col items-center gap-0.5">
+          <TeamLogo src={g.home.logo} abbr={g.home.abbr} className="size-5" />
+          {g.home.abbr}
+        </span>
       </span>
       <span className={`text-[10px] font-medium tabular-nums ${g.status === "in_progress" ? "text-live" : "text-muted"}`}>
         {scored ? `${g.away.score}–${g.home.score} ${g.status === "final" ? "F" : (g.detail ?? "Live")}` : timeOnly(g.startAt, tz)}
