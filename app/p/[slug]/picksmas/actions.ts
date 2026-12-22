@@ -3,9 +3,12 @@
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/ActionForm";
 import { getPoolBase, requirePoolCommissioner } from "@/lib/pool";
-import { removePicksmasGame, syncPicksmas } from "@/lib/picksmasData";
+import { buildDkEstimates, getPicksmas, removePicksmasGame, syncPicksmas } from "@/lib/picksmasData";
 import { clearPicksmasTestData, seedPicksmasTestData } from "@/lib/picksmasDemo";
 import { clearPicksmasSim, simulatePicksmas } from "@/lib/picksmasSim";
+import { clearDkSalaries, importDkSalaries } from "@/lib/picksmasDkImport";
+import { picksmasSettings, poolContests, pmLocked } from "@/lib/picksmas";
+import { isDkContest } from "@/lib/picksmasDk";
 import { isSiteOwner } from "@/lib/siteOwner";
 import { getPlayerLog, type PmPlayerLog } from "@/lib/picksmasLog";
 import { getTeamLog, type PmTeamLog } from "@/lib/picksmasTeamLog";
@@ -98,6 +101,35 @@ export async function removePicksmasGameAction(slug: string, _: ActionState, for
   if (r.error) return { error: r.error };
   refresh(slug);
   return { ok: `Removed ${r.label} from the pool.` };
+}
+
+/**
+ * Commissioner: a contest's salaries and tiers from DraftKings (its "Export to CSV" player list,
+ * DKSalaries.csv), in place of the estimates. Before the pool locks.
+ */
+export async function importPicksmasDk(slug: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const ctx = await requirePoolCommissioner(slug);
+  const contest = String(form.get("contest") ?? "");
+  if (!poolContests(picksmasSettings(ctx.pool.settings)).filter(isDkContest).includes(contest)) return { error: "Pick one of the pool's contests." };
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) return { error: "Choose the DraftKings file (DKSalaries.csv)." };
+  if (file.size > 2_000_000) return { error: "That file is too big for a DraftKings player list." };
+  const d = await getPicksmas(ctx);
+  if (d.games.some((g) => pmLocked(g))) return { error: "The pool has locked, so its salaries are set." };
+  const r = await importDkSalaries(ctx.pool.id, contest, await file.text());
+  if (r.error) return { error: r.error };
+  refresh(slug);
+  const missed = r.unmatched.length ? ` Not matched (${r.unmatched.length}), so not in the contest: ${r.unmatched.slice(0, 25).join(", ")}${r.unmatched.length > 25 ? ", …" : ""}.` : "";
+  return { ok: `Imported ${r.matched} of ${r.total} DraftKings players.${missed}` };
+}
+
+/** Commissioner: back to the site's estimated salaries and tiers for a contest. */
+export async function clearPicksmasDk(slug: string, contest: string): Promise<ActionState> {
+  const ctx = await requirePoolCommissioner(slug);
+  await clearDkSalaries(ctx.pool.id, contest);
+  await buildDkEstimates(ctx.pool);
+  refresh(slug);
+  return { ok: "Back to the estimates." };
 }
 
 /** A player's season and recent games, for the player card (anyone who can see the pool). */

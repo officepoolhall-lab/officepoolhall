@@ -6,10 +6,11 @@ import { ActionForm, SubmitButton } from "@/components/ActionForm";
 import { SettingsSection, settingInput } from "@/components/SettingsUI";
 import { TeamLogo } from "@/components/ui";
 import { poolFormat } from "@/lib/formats";
-import { pmLocked, spreadLabel } from "@/lib/picksmas";
+import { contestLabel, picksmasSettings, pmLocked, poolContests, spreadLabel } from "@/lib/picksmas";
+import { isDkContest } from "@/lib/picksmasDk";
 import { getPicksmas } from "@/lib/picksmasData";
 import { requireCommissioner } from "@/lib/pool";
-import { addPicksmasTestData, clearPicksmasSimulation, reloadPicksmas, removePicksmasGameAction, removePicksmasTestData, savePicksmasLine, simulatePicksmasGames } from "../../picksmas/actions";
+import { addPicksmasTestData, clearPicksmasDk, clearPicksmasSimulation, importPicksmasDk, reloadPicksmas, removePicksmasGameAction, removePicksmasTestData, savePicksmasLine, simulatePicksmasGames } from "../../picksmas/actions";
 import { getPicksmasSim } from "@/lib/picksmasSim";
 import { isSiteOwner } from "@/lib/siteOwner";
 
@@ -29,6 +30,12 @@ export default async function PicksmasGamesAdminPage({ params }: PageProps<"/p/[
   // The simulation's default stopping point: 76ers at Lakers, else the last game.
   const simDefault = (d.games.find((g) => g.home.abbr === "LAL" && g.away.abbr === "PHI") ?? d.games[d.games.length - 1])?.id;
   const tz = ctx.settings.timezone;
+  // The DraftKings-style contests and whose salaries each has (DraftKings' or the estimates).
+  const dkContests = poolContests(picksmasSettings(ctx.pool.settings)).filter(isDkContest);
+  const { data: dkRows } = await ctx.supabase.from("picksmas_dk" as never).select("contest, source").eq("pool_id", ctx.pool.id).eq("source", "dk");
+  const fromDk = new Map<string, number>();
+  for (const r of (dkRows ?? []) as { contest: string }[]) fromDk.set(r.contest, (fromDk.get(r.contest) ?? 0) + 1);
+  const locked = d.games.some((g) => pmLocked(g));
   return (
     <div className="space-y-4">
       <SettingsSection
@@ -76,6 +83,47 @@ export default async function PicksmasGamesAdminPage({ params }: PageProps<"/p/[
           </ul>
         )}
       </SettingsSection>
+      {dkContests.length > 0 && (
+        <SettingsSection
+          title="Salaries and tiers from DraftKings"
+          description={
+            <>
+              Until you import them, each contest uses salaries and tiers the site estimates from season averages. On DraftKings, open the contest&apos;s lineup page and use <b>Export to CSV</b> (it downloads DKSalaries.csv), then import it here for that contest. Players are matched by name and team; any that don&apos;t match are listed and left out.
+            </>
+          }
+        >
+          <ul className="divide-y divide-line">
+            {dkContests.map((c) => (
+              <li key={c} className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-sm">
+                <span className="min-w-0 flex-1 font-medium">{contestLabel(c, d.games)}</span>
+                {fromDk.get(c) ? (
+                  <>
+                    <span className="rounded bg-accent/10 px-1.5 py-0.5 text-xs font-semibold text-accent">DraftKings · {fromDk.get(c)} players</span>
+                    {!locked && (
+                      <ActionButton action={clearPicksmasDk.bind(null, slug, c)} kind="secondary" pendingLabel="Clearing…">Use estimates</ActionButton>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-xs text-muted">Estimated</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {locked ? (
+            <p className="py-2 text-sm text-muted">The pool has locked, so its salaries and tiers are set.</p>
+          ) : (
+            <ActionForm action={importPicksmasDk.bind(null, slug)} className="flex flex-wrap items-center gap-3 py-2">
+              <select name="contest" aria-label="Contest" className={`${settingInput} w-56 cursor-pointer`} defaultValue={dkContests.find((c) => !fromDk.get(c)) ?? dkContests[0]}>
+                {dkContests.map((c) => (
+                  <option key={c} value={c}>{contestLabel(c, d.games)}</option>
+                ))}
+              </select>
+              <input type="file" name="file" accept=".csv,text/csv" aria-label="DraftKings file" className="min-w-0 cursor-pointer text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-line file:bg-bg file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink hover:file:border-accent" />
+              <SubmitButton pending="Importing…">Import</SubmitButton>
+            </ActionForm>
+          )}
+        </SettingsSection>
+      )}
       {d.games.length > 1 && !d.games.some((g) => pmLocked(g)) && (
         <SettingsSection
           title="Remove a game"
