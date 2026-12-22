@@ -50,6 +50,7 @@ import { Snowfall } from "./Snowfall";
 import { PmHomePanels } from "./PmHomePanels";
 import { PmScoreboard } from "./PmScoreboard";
 import { PmContestSelect } from "./PmContestSelect";
+import { PmScoringInfo } from "./PmScoringInfo";
 import { LineupStandings, OverallStandings, PicksStandings, isLineupContest, picksRows, standingsTabs } from "./PmStandings";
 
 // The pages of a Picksmas pool: Home, My Picks and Standings (settings.format = "picksmas"),
@@ -229,7 +230,7 @@ function SingleTab({ ctx, slug, contestParam, contests, d, l, status, tz, readOn
         <PmTabs base={`/p/${slug}/picks?c=single`} param="k" active={id} tabs={contests.map((c) => ({ id: c, label: contestLabel(c), done: status[c] === true }))} />
       )}
       {/* The contest's rules: above the builder on wide screens, below the lineup on phones. */}
-      <p className="mb-4 hidden text-sm text-muted lg:block">{singleRules(ctx, id)}</p>
+      <p className="mb-4 hidden text-sm text-muted lg:block">{singleRules(ctx, id)} <PmScoringInfo contest={id} statLabel={st.label} /></p>
       <PmSingleStat
         key={id}
         slug={slug}
@@ -246,7 +247,7 @@ function SingleTab({ ctx, slug, contestParam, contests, d, l, status, tz, readOn
         timezone={tz}
         readOnly={readOnly}
       />
-      <p className="mt-4 text-sm text-muted lg:hidden">{singleRules(ctx, id)}</p>
+      <p className="mt-4 text-sm text-muted lg:hidden">{singleRules(ctx, id)} <PmScoringInfo contest={id} statLabel={st.label} /></p>
     </>
   );
 }
@@ -282,13 +283,13 @@ function DkTab({ ctx, slug, tab, contestParam, d, l, status, tz, readOnly }: { c
         />
       )}
       {/* The contest's rules: above the builder on wide screens, below the lineup on phones. */}
-      <p className="mb-4 hidden text-sm text-muted lg:block">{DK_RULES[meta.kind]} Each player locks when his game starts.</p>
+      <p className="mb-4 hidden text-sm text-muted lg:block">{DK_RULES[meta.kind]} Each player locks when his game starts. <PmScoringInfo contest={id} /></p>
       {!players.length ? (
         <Empty>{SOON}</Empty>
       ) : (
         <PmDkBuilder key={id} slug={slug} meta={meta} games={games} players={players} initial={mine} timezone={tz} readOnly={readOnly} owned={l.owned[id] ?? null} lines={lineLines(l, mine)} />
       )}
-      <p className="mt-4 text-sm text-muted lg:hidden">{DK_RULES[meta.kind]} Each player locks when his game starts.</p>
+      <p className="mt-4 text-sm text-muted lg:hidden">{DK_RULES[meta.kind]} Each player locks when his game starts. <PmScoringInfo contest={id} /></p>
     </>
   );
 }
@@ -405,10 +406,16 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
       ) : tab === "picks" ? (
         <PicksStandings rows={picksRows(contests.ats, contests.ou, perPick)} d={d} me={me} final={final} tz={tz} />
       ) : isLineupContest(tab) && contests[tab] ? (
+        <>
+        {/* How this contest is scored: hover or tap the (i). */}
+        <div className="mb-2 flex justify-end text-sm text-muted">
+          <span className="flex items-center gap-1.5">How it&apos;s scored <PmScoringInfo contest={tab} statLabel={st?.label} /></span>
+        </div>
         <LineupStandings
           earned={allDecided(gamesFor(tab)) ? Object.fromEntries(overall.flatMap((o) => (o.byContest[tab as PmContest] ? [[o.userId, o.byContest[tab as PmContest]!.points]] : []))) : null}
           slug={slug}
           contest={tab} rows={contests[tab]} l={l} games={gamesFor(tab)} me={me} final={allDecided(gamesFor(tab))} tz={tz} statKey={st?.key ?? "PTS"} statLabel={st?.label ?? "Points"} />
+        </>
       ) : (
         <Empty>{SOON}</Empty>
       )}

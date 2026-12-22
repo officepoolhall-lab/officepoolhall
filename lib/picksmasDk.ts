@@ -115,13 +115,16 @@ export const DK_NFL_SCORING: PfScoring = {
  * DraftKings NBA points from a box-score line: points 1, made 3 0.5, rebound 1.25, assist 1.5,
  * steal 2, block 2, turnover −0.5; a double-double adds 1.5 and a triple-double 3 more.
  */
+export const DK_NBA_SCORING = { pts: 1, three: 0.5, reb: 1.25, ast: 1.5, stl: 2, blk: 2, to: -0.5, doubleDouble: 1.5, tripleDouble: 3 };
+
 export function dkNbaPoints(line: Record<string, number> | undefined): number {
   if (!line) return 0;
   const v = (k: string) => line[k] ?? 0;
-  let pts = v("PTS") + 0.5 * v("3PT") + 1.25 * v("REB") + 1.5 * v("AST") + 2 * v("STL") + 2 * v("BLK") - 0.5 * v("TO");
+  const S = DK_NBA_SCORING;
+  let pts = S.pts * v("PTS") + S.three * v("3PT") + S.reb * v("REB") + S.ast * v("AST") + S.stl * v("STL") + S.blk * v("BLK") + S.to * v("TO");
   const tens = ["PTS", "REB", "AST", "BLK", "STL"].filter((k) => v(k) >= 10).length;
-  if (tens >= 2) pts += 1.5;
-  if (tens >= 3) pts += 3;
+  if (tens >= 2) pts += S.doubleDouble;
+  if (tens >= 3) pts += S.tripleDouble;
   return Math.round(pts * 100) / 100;
 }
 
