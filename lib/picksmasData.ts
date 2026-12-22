@@ -1,5 +1,7 @@
 import "server-only";
+import { after } from "next/server";
 import { createAdminClient } from "./supabase/admin";
+import { getPlayerProfile } from "./espnProfiles";
 import { getActiveMembers } from "./bench";
 import type { PoolBase } from "./pool";
 import { parseEspnSpread, picksmasSettings, pmLocked, poolContests, PICKSMAS_LEAGUES, type PicksmasLeague, type PmEntry, type PmGame, type PmLineup, type PmPick, type PmPlayer, type PmStats } from "./picksmas";
@@ -166,19 +168,45 @@ export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ gam
     } else if (nflMissing) {
       await loadPlayers(pool.id, "nfl");
     }
-    // The players' season averages (the player cards, Single Stat's sort): fetched for players
-    // without them, at most every 30 minutes (and all of them on Reload). Salaries and tiers come
-    // only from the commissioner's DraftKings files; nothing is estimated.
-    const { count: noAverages } = await db.from("picksmas_players").select("espn_id", { count: "exact", head: true }).eq("pool_id", pool.id).not("espn_id", "like", "dst-%").is("averages", null);
-    let dk: DkBuild | undefined;
-    if (force || (noAverages && (nflMissing || Date.now() - (lastDkTry.get(pool.id) ?? 0) > 30 * 60_000))) {
+    // The players' FPPG (as their player cards work it out) and season averages (Single Stat's
+    // sort): in the background, a batch at a time, for players without them yet (and everyone on
+    // Reload). Salaries and tiers come only from the commissioner's DraftKings files.
+    const missing = await playersMissingFppg(pool.id);
+    if (force || (missing && Date.now() - (lastDkTry.get(pool.id) ?? 0) > FPPG_RETRY_MS)) {
       lastDkTry.set(pool.id, Date.now());
-      dk = await buildDkEstimates(pool, force, false);
+      const run = () => buildDkEstimates(pool, force, false).then(() => undefined);
+      try {
+        after(run);
+      } catch {
+        await run();
+      }
     }
-    return { games: games.length, dk };
+    return { games: games.length };
   } catch (e) {
     return { games: 0, error: e instanceof Error ? e.message : String(e) };
   }
+}
+
+/** How often another batch of players' FPPG is worked out while some are missing. */
+const FPPG_RETRY_MS = 2 * 60_000;
+/** Players per batch: each loads his season's games, so a batch takes a little while. */
+const FPPG_BATCH = 60;
+
+/** Players (not defenses) whose FPPG hasn't been worked out the player card's way yet. */
+async function playersMissingFppg(poolId: string): Promise<number> {
+  const { count } = await admin().from("picksmas_players").select("espn_id", { count: "exact", head: true }).eq("pool_id", poolId).not("espn_id", "like", "dst-%").is("averages->>CARD", null);
+  return count ?? 0;
+}
+
+/**
+ * A player's FPPG exactly as his player card shows it: the average of his game log's fantasy
+ * points (NFL games scored from each game's summary). Undefined when ESPN can't be reached; null
+ * when he has no games this season.
+ */
+async function cardFppg(league: PicksmasLeague, espnId: string): Promise<number | null | undefined> {
+  const profile = await getPlayerProfile(league, espnId, { fantasy: true }).catch(() => undefined);
+  if (profile === undefined || profile === null) return undefined;
+  return profile.tables.find((t) => t.fpts)?.fpts?.avg ?? null;
 }
 
 /** Refresh from ESPN when the pool has no games yet, or its unfinished games are over a minute old. */
@@ -192,12 +220,9 @@ async function freshen(pool: PoolLike) {
     (r) => r.game.status !== "final" && r.game.status !== "cancelled" && now - Date.parse(r.game.updated_at) > REFRESH_MS && Date.parse(r.game.start_at) - now < 7 * 86_400_000,
   );
   if (stale) return syncPicksmas(pool);
-  // More than a week out the games aren't refreshed, but NBA players still missing their
-  // per-game averages (Single Stat lists and sorts by them) are fetched, at most every 30 minutes.
-  if (now - (lastDkTry.get(pool.id) ?? 0) > 30 * 60_000) {
-    const { count } = await db.from("picksmas_players").select("espn_id", { count: "exact", head: true }).eq("pool_id", pool.id).not("espn_id", "like", "dst-%").is("averages", null);
-    if (count) return syncPicksmas(pool);
-  }
+  // More than a week out the games aren't refreshed, but players still missing their FPPG or
+  // averages are worked out, a batch every couple of minutes.
+  if (now - (lastDkTry.get(pool.id) ?? 0) > FPPG_RETRY_MS && (await playersMissingFppg(pool.id))) return syncPicksmas(pool);
   return null;
 }
 
@@ -610,20 +635,24 @@ export async function buildDkEstimates(pool: PoolLike, force = false, estimate =
     db.from("picksmas_dk").select("contest").eq("pool_id", pool.id).eq("source", "dk"),
   ]);
   const players = (playerRows ?? []) as Row[];
-  // Season averages, a few requests at a time.
-  // (Defenses have no per-game averages; everyone else is fetched until he has them.)
-  const need = players.filter((p) => force || p.fppg === null || (!p.averages && !String(p.espn_id).startsWith("dst-")));
-  const queue = [...need];
+  // Each player's FPPG as his player card has it (CARD marks it done) and his season averages,
+  // a few players at a time and a batch per run (everyone on Reload). Defenses keep the season
+  // estimate: they have no game log.
+  const isDst = (p: Row) => String(p.espn_id).startsWith("dst-");
+  const need = players.filter((p) => force || (isDst(p) ? p.fppg === null : !(p.averages as Record<string, number> | null)?.CARD));
+  const queue = force ? [...need] : need.slice(0, FPPG_BATCH);
   await Promise.all(
-    Array.from({ length: 16 }, async () => {
+    Array.from({ length: 6 }, async () => {
       while (queue.length) {
         const p = queue.shift()!;
-        const avg = await seasonAverage(p.league, seasonOf(p.league, date), String(p.espn_id));
-        if (avg === null) continue;
-        // DraftKings' own average (from an imported file) stays the player's FPPG.
-        const dkAvg = (p.averages as Record<string, number> | null)?.DKFPPG;
-        p.fppg = dkAvg ?? avg.fppg;
-        p.averages = dkAvg === undefined ? avg.averages : { ...(avg.averages ?? {}), DKFPPG: dkAvg };
+        const [avg, card] = await Promise.all([
+          seasonAverage(p.league, seasonOf(p.league, date), String(p.espn_id)),
+          isDst(p) ? Promise.resolve(undefined) : cardFppg(p.league, String(p.espn_id)),
+        ]);
+        if (avg === null && card === undefined) continue;
+        p.fppg = card ?? avg?.fppg ?? null;
+        // CARD: the player card's number is in (or he has no games); otherwise tried again later.
+        p.averages = card === undefined ? (avg?.averages ?? null) : { ...(avg?.averages ?? {}), CARD: 1 };
         await db.from("picksmas_players").update({ fppg: p.fppg, averages: p.averages }).eq("pool_id", pool.id).eq("league", p.league).eq("espn_id", p.espn_id);
       }
     }),

@@ -156,8 +156,7 @@ export async function reloadPicksmas(slug: string, _: ActionState): Promise<Acti
   const r = await syncPicksmas(ctx.pool, true);
   if (r.error) return { error: r.error };
   refresh(slug);
-  const dk = r.dk ? ` Season averages for ${r.dk.withAverages} of ${r.dk.players} players.` : "";
-  return { ok: `Loaded ${r.games} games from ESPN.${dk}` };
+  return { ok: `Loaded ${r.games} games from ESPN. Players' FPPG updates in the background over the next few minutes.` };
 }
 
 /** Site owner: 14 test members with picks and lineups, and lines for unpriced games. */
