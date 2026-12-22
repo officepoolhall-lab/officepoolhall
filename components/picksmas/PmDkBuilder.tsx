@@ -538,10 +538,10 @@ export function PmDkBuilder({
                       {face(p)}
                       <span className="min-w-0 flex-1">
                         <FitText min={10} className="row-name block text-[15px] leading-tight font-semibold text-ink transition">{p.name}</FitText>
-                        <span className="block text-xs text-muted tabular-nums">
+                        <FitText min={8} className="block text-xs whitespace-nowrap text-muted tabular-nums">
                           {opp(p)} · {when(p)}
                           {ownTag(p, true)}
-                        </span>
+                        </FitText>
                       </span>
                       <span className="shrink-0 text-right tabular-nums">
                         <span className="block text-[15px] font-bold">{fmt(Math.round(p.pts * (cpt ? 1.5 : 1) * 100) / 100)}</span>
@@ -570,10 +570,11 @@ export function PmDkBuilder({
                     {face(p)}
                     <span className="min-w-0 flex-1">
                       <FitText min={10} className="row-name block text-[15px] leading-tight font-semibold text-ink transition">{p.name}</FitText>
-                      <span className="block text-xs text-muted tabular-nums">
+                      {/* The game and its start on one line, shrinking to fit. */}
+                      <FitText min={8} className="block text-xs whitespace-nowrap text-muted tabular-nums">
                         {opp(p)} · {when(p)}
                         {ownTag(p, true)}
-                      </span>
+                      </FitText>
                     </span>
                     <span className="shrink-0 text-right tabular-nums">
                       <span className="block text-sm font-semibold">{meta.cap ? price(p, slot) : `Tier ${p.tier}`}</span>
