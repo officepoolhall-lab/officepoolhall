@@ -446,10 +446,31 @@ export async function setMemberNote(slug: string, userId: string, note: string) 
   return { ok: true as const };
 }
 
+/** Whether the signed-in commissioner may bench or remove this member: never the main
+ * commissioner, and another commissioner only by the main one. */
+async function mayManage(ctx: Awaited<ReturnType<typeof requirePoolCommissioner>>, userId: string): Promise<boolean> {
+  if (userId === ctx.user.id || userId === ctx.pool.commissioner_id) return false;
+  if (ctx.user.id === ctx.pool.commissioner_id) return true;
+  const { data } = await ctx.supabase.from("pool_members").select("role").eq("pool_id", ctx.pool.id).eq("user_id", userId).maybeSingle();
+  return data?.role !== "commissioner";
+}
+
+/**
+ * The main commissioner makes a member a co-commissioner (every Commissioner page, alongside
+ * them) or takes it away. Only the pool's main commissioner can, and never on themselves.
+ */
+export async function setCoCommissioner(slug: string, userId: string, on: boolean) {
+  const ctx = await requirePoolCommissioner(slug);
+  if (ctx.user.id !== ctx.pool.commissioner_id || userId === ctx.pool.commissioner_id) return;
+  await ctx.supabase.from("pool_members").update({ role: on ? "commissioner" : "player" }).eq("pool_id", ctx.pool.id).eq("user_id", userId);
+  revalidateRoster(slug);
+  revalidatePath(`/p/${slug}`, "layout");
+}
+
 /** Bench an entry: it sits out (no picks, out of the standings) but keeps its spot. */
 export async function benchMember(slug: string, userId: string) {
   const ctx = await requirePoolCommissioner(slug);
-  if (userId === ctx.user.id) return;
+  if (!(await mayManage(ctx, userId))) return;
   await ctx.supabase.from("pool_member_bench").upsert({ pool_id: ctx.pool.id, user_id: userId });
   revalidateRoster(slug);
   revalidatePath(`/p/${slug}`, "layout");
@@ -465,7 +486,7 @@ export async function unbenchMember(slug: string, userId: string) {
 
 export async function removeMember(slug: string, userId: string) {
   const ctx = await requirePoolCommissioner(slug);
-  if (userId === ctx.user.id) return;
+  if (!(await mayManage(ctx, userId))) return;
   await ctx.supabase.from("pool_members").delete().eq("pool_id", ctx.pool.id).eq("user_id", userId);
   revalidateRoster(slug);
 }

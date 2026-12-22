@@ -12,12 +12,15 @@ export function RosterActions({
   bench,
   unbench,
   remove,
+  coCommissioner,
 }: {
   name: string;
   benched: boolean;
   bench: () => Promise<void>;
   unbench: () => Promise<void>;
   remove: () => Promise<void>;
+  /** The main commissioner only: make them a co-commissioner, or take it away. */
+  coCommissioner?: { on: boolean; toggle: () => Promise<void> };
 }) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
@@ -57,6 +60,13 @@ export function RosterActions({
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-11 z-30 w-52 rounded-xl bg-bg p-1 shadow-lg ring-1 ring-line">
+          {coCommissioner && (
+            <form action={coCommissioner.toggle}>
+              <button role="menuitem" className={`${item} text-ink`}>
+                {coCommissioner.on ? "Remove co-commissioner" : "Make co-commissioner"}
+              </button>
+            </form>
+          )}
           <form action={benched ? unbench : bench}>
             <button role="menuitem" className={`${item} text-ink`}>
               {benched ? "Bring back" : "Bench for now"}
