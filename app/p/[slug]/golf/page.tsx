@@ -35,13 +35,16 @@ import { getNews } from "@/lib/news";
 import { getWorldRankings } from "@/lib/worldRankings";
 import { formatShown, formatToPar, golferShown, hasStarted, isSingleTournament, posLabel, withAmateurMark } from "@/lib/golfMajors";
 import { getMajorsScoreboard, getVisibleLineups } from "@/lib/golfMajorsData";
+import { FinalPodium } from "@/components/FinalPodium";
 
 export const metadata: Metadata = { title: "Home" };
 
 export default async function GolfHomePage({ params }: PageProps<"/p/[slug]">) {
   const { slug } = await params;
   const ctx = await getGolfContext(slug);
-  if (golfFormat(ctx.pool) === "majors") return <MajorsHome slug={slug} ctx={ctx} />;
+  // Once the pool is final: the champion and the rest of the top three, above everything.
+  const podium = <FinalPodium pool={ctx.pool} me={ctx.entryUserId} />;
+  if (golfFormat(ctx.pool) === "majors") return <>{podium}<MajorsHome slug={slug} ctx={ctx} /></>;
   const [events, myPicks, standings] = await Promise.all([getGolfEvents(ctx), getGolfMyPicks(ctx), getGolfStandings(ctx)]);
   // Server render time is fine here; the countdown itself ticks client-side.
   // eslint-disable-next-line react-hooks/purity
@@ -56,6 +59,7 @@ export default async function GolfHomePage({ params }: PageProps<"/p/[slug]">) {
   return (
     // data-wide: full screen width on desktop, like the football and basketball home.
     <div data-wide className="space-y-6">
+      {podium}
       {/* Mon–Tue last week's finish, from Wednesday tee times, then the live leaderboard. */}
       <Suspense fallback={<div className="h-7" />}>
         <GolfLiveTicker ctx={ctx} />

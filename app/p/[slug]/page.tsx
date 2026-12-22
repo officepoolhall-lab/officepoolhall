@@ -33,18 +33,21 @@ import { getTournamentPicks, getTournaments, tournamentUpside } from "@/lib/tour
 import { getStandingsBook, standingsByPoints } from "@/lib/standings";
 import { weeklySeasonFinal } from "@/lib/seasonFinal";
 import { NEWS_TITLE, teamSport, type TeamSport } from "@/lib/sports";
+import { FinalPodium } from "@/components/FinalPodium";
 
 export default async function PoolHome({ params }: PageProps<"/p/[slug]">) {
   const { slug } = await params;
   const ctx = await getPoolContext(slug);
   // An NCAA Pick X pool has its own Home.
-  if (isPickX(ctx.pool.settings)) return <PickXHome ctx={ctx} slug={slug} />;
+  // Once the pool is final: the champion and the rest of the top three, above everything.
+  const podium = <FinalPodium pool={ctx.pool} me={ctx.entryUserId} />;
+  if (isPickX(ctx.pool.settings)) return <>{podium}<PickXHome ctx={ctx} slug={slug} /></>;
   // So do Survivor, Squares (its board) and Playoff Fantasy.
   const format = poolFormat(ctx.pool.settings);
-  if (format === "survivor") return <SurvivorHome ctx={ctx} slug={slug} />;
-  if (format === "squares") return <SquaresHome ctx={ctx} slug={slug} />;
-  if (format === "playoff_fantasy") return <PfHome ctx={ctx} slug={slug} />;
-  if (format === "picksmas") return <PmHome ctx={ctx} slug={slug} />;
+  if (format === "survivor") return <>{podium}<SurvivorHome ctx={ctx} slug={slug} /></>;
+  if (format === "squares") return <>{podium}<SquaresHome ctx={ctx} slug={slug} /></>;
+  if (format === "playoff_fantasy") return <>{podium}<PfHome ctx={ctx} slug={slug} /></>;
+  if (format === "picksmas") return <>{podium}<PmHome ctx={ctx} slug={slug} /></>;
   const [slate, upcoming] = await Promise.all([getCurrentSlate(ctx), getUpcomingSlate(ctx)]);
   const sport = teamSport(ctx.pool.sport);
   // Everything the pool's own data needs, in one round: the standings (one load of the
@@ -119,6 +122,7 @@ export default async function PoolHome({ params }: PageProps<"/p/[slug]">) {
   return (
     // data-wide: full screen width on desktop, like the Picks and Grid tabs.
     <div data-wide className="space-y-6">
+      {podium}
       {/* The week's scores across the top; refreshed every minute while a game is live. */}
       {games.length > 0 && <LiveTicker games={games} now={now} timezone={ctx.displayTz} />}
       <AutoRefresh active={anyLive} />
