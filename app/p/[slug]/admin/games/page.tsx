@@ -6,7 +6,7 @@ import { ActionForm, SubmitButton } from "@/components/ActionForm";
 import { SettingsSection, settingInput } from "@/components/SettingsUI";
 import { TeamLogo } from "@/components/ui";
 import { poolFormat } from "@/lib/formats";
-import { contestLabel, picksmasSettings, pmLocked, poolContests, spreadLabel } from "@/lib/picksmas";
+import { contestLabel, contestStarted, picksmasSettings, pmLocked, poolContests, spreadLabel } from "@/lib/picksmas";
 import { isDkContest } from "@/lib/picksmasDk";
 import { getPicksmas } from "@/lib/picksmasData";
 import { requireCommissioner } from "@/lib/pool";
@@ -30,12 +30,13 @@ export default async function PicksmasGamesAdminPage({ params }: PageProps<"/p/[
   // The simulation's default stopping point: 76ers at Lakers, else the last game.
   const simDefault = (d.games.find((g) => g.home.abbr === "LAL" && g.away.abbr === "PHI") ?? d.games[d.games.length - 1])?.id;
   const tz = ctx.settings.timezone;
-  // The DraftKings-style contests and whose salaries each has (DraftKings' or the estimates).
+  // The DraftKings-style contests and how many players each has imported.
   const dkContests = poolContests(picksmasSettings(ctx.pool.settings)).filter(isDkContest);
   const { data: dkRows } = await ctx.supabase.from("picksmas_dk" as never).select("contest, source").eq("pool_id", ctx.pool.id).eq("source", "dk");
   const fromDk = new Map<string, number>();
   for (const r of (dkRows ?? []) as { contest: string }[]) fromDk.set(r.contest, (fromDk.get(r.contest) ?? 0) + 1);
-  const locked = d.games.some((g) => pmLocked(g));
+  // A contest's salaries are set once its first game starts.
+  const open = dkContests.filter((c) => !contestStarted(c, d.games));
   return (
     <div className="space-y-4">
       <SettingsSection
@@ -88,7 +89,7 @@ export default async function PicksmasGamesAdminPage({ params }: PageProps<"/p/[
           title="Salaries and tiers from DraftKings"
           description={
             <>
-              Until you import them, each contest uses salaries and tiers the site estimates from season averages. On DraftKings, open the contest&apos;s lineup page and use <b>Export to CSV</b> (it downloads DKSalaries.csv), then import it here for that contest. Players are matched by name and team; any that don&apos;t match are listed and left out.
+              A contest opens for lineups once its file is imported; until then it tells everyone its salaries and tiers will be available soon. On DraftKings, open the contest&apos;s lineup page and use <b>Export to CSV</b> (it downloads DKSalaries.csv), then import it here for that contest. Players are matched by name and team; any that don&apos;t match are listed and left out.
             </>
           }
         >
@@ -99,22 +100,22 @@ export default async function PicksmasGamesAdminPage({ params }: PageProps<"/p/[
                 {fromDk.get(c) ? (
                   <>
                     <span className="rounded bg-accent/10 px-1.5 py-0.5 text-xs font-semibold text-accent">DraftKings · {fromDk.get(c)} players</span>
-                    {!locked && (
-                      <ActionButton action={clearPicksmasDk.bind(null, slug, c)} kind="secondary" pendingLabel="Clearing…">Use estimates</ActionButton>
+                    {open.includes(c) && (
+                      <ActionButton action={clearPicksmasDk.bind(null, slug, c)} kind="secondary" pendingLabel="Clearing…">Clear</ActionButton>
                     )}
                   </>
                 ) : (
-                  <span className="text-xs text-muted">Estimated</span>
+                  <span className="text-xs font-semibold text-loss">Not imported yet</span>
                 )}
               </li>
             ))}
           </ul>
-          {locked ? (
-            <p className="py-2 text-sm text-muted">The pool has locked, so its salaries and tiers are set.</p>
+          {!open.length ? (
+            <p className="py-2 text-sm text-muted">Every contest&apos;s games have started, so its salaries and tiers are set.</p>
           ) : (
             <ActionForm action={importPicksmasDk.bind(null, slug)} className="flex flex-wrap items-center gap-3 py-2">
-              <select name="contest" aria-label="Contest" className={`${settingInput} w-56 cursor-pointer`} defaultValue={dkContests.find((c) => !fromDk.get(c)) ?? dkContests[0]}>
-                {dkContests.map((c) => (
+              <select name="contest" aria-label="Contest" className={`${settingInput} w-56 cursor-pointer`} defaultValue={open.find((c) => !fromDk.get(c)) ?? open[0]}>
+                {open.map((c) => (
                   <option key={c} value={c}>{contestLabel(c, d.games)}</option>
                 ))}
               </select>
@@ -127,7 +128,7 @@ export default async function PicksmasGamesAdminPage({ params }: PageProps<"/p/[
       {d.games.length > 1 && !d.games.some((g) => pmLocked(g)) && (
         <SettingsSection
           title="Remove a game"
-          description="Takes a game out of the pool for good: its spread and over/under picks are deleted, and its players leave every lineup and contest. The pool then locks at the first remaining game."
+          description="Takes a game out of the pool for good: its spread and over/under picks are deleted, and its players leave every lineup and contest."
         >
           {/* Deletes picks: confirmed first. */}
           <ActionForm action={removePicksmasGameAction.bind(null, slug)} className="flex flex-wrap items-center gap-3 py-2">
@@ -170,7 +171,7 @@ export default async function PicksmasGamesAdminPage({ params }: PageProps<"/p/[
       {isSiteOwner(ctx.user.email) && d.games.length > 0 && (
         <SettingsSection
           title="Simulation"
-          description="For trying out Standings before Christmas Day. Fills in any entry's missing lineups, then makes up final scores and box scores for the chosen game and every game before it, from the players' season averages and the lines. Only this pool sees it: the real games and scores aren't touched. While it's on, the pool shows as locked. Run it again to re-roll; Clear ends it (the filled-in lineups stay)."
+          description="For trying out Standings before Christmas Day. Fills in any entry's missing lineups, then makes up final scores and box scores for the chosen game and every game before it, from the players' season averages and the lines. Only this pool sees it: the real games and scores aren't touched. While it's on, the simulated games show as started, so their picks and players lock and show. Run it again to re-roll; Clear ends it (the filled-in lineups stay)."
         >
           {sim && (
             <p className="py-1 text-sm text-muted">

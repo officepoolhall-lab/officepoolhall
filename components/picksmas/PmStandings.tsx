@@ -10,8 +10,6 @@ import {
   pmGroups,
   dkPoints,
   groupPoints,
-  ownership,
-  pmLocked,
   pickResult,
   playerStat,
   pushPoints,
@@ -35,7 +33,7 @@ import { PmPlayerGamePanel, PmToggle, ToggleArrow } from "./PmGameLogLine";
 //   entry with the whole lineup down it (2 to 4 across); phones list the standings, tap a name
 //   for the lineup. Every row says how many of the entry's players are still to finish.
 // Tap a player whose game has started for his line in it and a link to the game's pop-up.
-// Others' picks and players show once the pool locks (the server hides them until then).
+// Others' picks and players show as their games start (the server hides them until then).
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : (Math.round(n * 100) / 100).toString());
 const ordinal = (n: number) => {
@@ -396,9 +394,11 @@ export function LineupStandings({
   const slots = single ? ["1", "2", "3"] : dkMeta(contest)!.slots;
   const gameOf = new Map(games.map((g) => [g.id, g]));
   const lineupOf = new Map(l.lineups.filter((x) => x.contest === contest).map((x) => [x.userId, x.players]));
-  // Each player's ownership across the pool, once the pool locks (every lineup shows then).
+  // Someone else's players whose games haven't started yet (not shown until they do).
+  const hiddenOf = new Map(l.lineups.filter((x) => x.contest === contest).map((x) => [x.userId, x.hidden ?? 0]));
+  // Each player's ownership across the pool, once his game starts.
   // eslint-disable-next-line react-hooks/purity -- render-time snapshot
-  const owned = games.some((g) => pmLocked(g)) ? ownership(l.lineups, contest) : null;
+  const owned = l.owned[contest] ?? null;
   const teamLogo = new Map<string, string | null>();
   for (const g of games) {
     teamLogo.set(g.home.id, g.home.logo);
@@ -420,7 +420,10 @@ export function LineupStandings({
     });
   };
   /** Players still to finish (not started, or on the floor or field now). */
-  const left = (spots: Spot[]) => spots.filter((s) => s.p && s.g?.status !== "final").length;
+  const left = (spots: Spot[], userId: string) => spots.filter((s) => s.p && s.g?.status !== "final").length + (hiddenOf.get(userId) ?? 0);
+  /** An empty spot: someone else's player held back until his game starts, or not filled. */
+  const emptyLabel = (userId: string) => (hiddenOf.get(userId) ? "Shows at game time" : "—");
+  const noneShown = (userId: string) => (userId === me ? "No lineup yet." : hiddenOf.get(userId) ? "Players show as their games start." : "No lineup.");
   const relevant = games.filter((g) => [...lineupOf.values()].some((keys) => keys.some((k) => l.players.get(k)?.gameId === g.id)));
   const mobileGrid = "grid grid-cols-[1.75rem_minmax(0,1fr)_3.75rem_3.75rem_1rem] items-center gap-1.5";
   const ranked = rows.map((r) => ({ userId: r.userId, name: r.name, place: r.place, points: r.points }));
@@ -432,7 +435,7 @@ export function LineupStandings({
       <div className="hidden gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {rows.map((r) => {
           const spots = spotsOf(r.userId);
-          const n = left(spots);
+          const n = left(spots, r.userId);
           const mine = r.userId === me;
           return (
             <article key={r.userId} className={`min-w-0 overflow-hidden rounded-xl border ${mine ? "border-accent shadow-sm" : "border-line"}`}>
@@ -451,7 +454,7 @@ export function LineupStandings({
                 </span>
               </header>
               {!spots.some((x) => x.p) ? (
-                <p className="px-3 py-4 text-xs text-muted">{mine ? "No lineup yet." : "The lineup shows once the pool locks."}</p>
+                <p className="px-3 py-4 text-xs text-muted">{noneShown(r.userId)}</p>
               ) : (
                 <ul className="divide-y divide-line">
                   {spots.map((x, i) => {
@@ -473,7 +476,7 @@ export function LineupStandings({
                         )}
                         <span className="min-w-0">
                           {/* The full name; a long one shrinks to fit. */}
-                          <FitText min={9} className={`row-name text-[13px] leading-tight font-semibold transition ${state === "scheduled" ? "text-muted" : "text-ink"}`}>{x.p ? x.p.name : "—"}</FitText>
+                          <FitText min={9} className={`row-name text-[13px] leading-tight font-semibold transition ${state === "scheduled" ? "text-muted" : "text-ink"}`}>{x.p ? x.p.name : emptyLabel(r.userId)}</FitText>
                           {x.p && (
                             <span className={`flex items-center gap-1 text-[10px] leading-tight ${state === "in_progress" ? "text-win" : "text-muted"}`}>
                               {logoOf(x.p) && <TeamLogo src={logoOf(x.p)} abbr={null} className="size-3" />}
@@ -517,7 +520,7 @@ export function LineupStandings({
         </div>
         {rows.map((r) => {
           const spots = spotsOf(r.userId);
-          const n = left(spots);
+          const n = left(spots, r.userId);
           return (
             <PmToggle
               key={r.userId}
@@ -542,7 +545,7 @@ export function LineupStandings({
   }
 >
               {!spots.some((s) => s.p) ? (
-                <p className="px-2 pb-3 text-xs text-muted">{r.userId === me ? "No lineup yet." : "The lineup shows once the pool locks."}</p>
+                <p className="px-2 pb-3 text-xs text-muted">{noneShown(r.userId)}</p>
               ) : (
                 <ul className="divide-y divide-line px-2 pb-2">
                   {spots.map((s, i) => (
@@ -561,7 +564,7 @@ export function LineupStandings({
                         <TeamLogo src={s.p ? logoOf(s.p) : null} abbr={s.p?.teamAbbr ?? null} className="size-9" />
                       )}
                       <span className="min-w-0 flex-1">
-                        <FitText min={10} className="row-name font-semibold transition">{s.p?.name ?? "—"}</FitText>
+                        <FitText min={10} className="row-name font-semibold transition">{s.p?.name ?? emptyLabel(r.userId)}</FitText>
                         {s.p && (
                           <span className={`block text-[11px] ${s.g?.status === "in_progress" ? "text-live" : "text-muted"}`}>
                             {s.p.teamAbbr}

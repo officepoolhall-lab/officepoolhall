@@ -22,7 +22,7 @@ import { useFitScreen } from "./useFitScreen";
 // then jump to the next open spot. Every change saves at once, and the database checks the cap,
 // the spots and the locks again. In a Showdown a player goes in as Captain (1.5x salary and
 // points) or in a flex spot. A player's name opens his card (season stats and recent games).
-// Every lineup locks when the pool's first game starts. On a desktop or laptop the player list
+// Each player locks when his game starts. On a desktop or laptop the player list
 // scrolls on its own and ends at the bottom of the window, so the page itself doesn't scroll.
 // On phones it works the way the DraftKings app does: the lineup first, one row per spot
 // ("QB · Select Quarterback"); tap a spot for a full-screen list of only the players who fit it,
@@ -74,7 +74,7 @@ export function PmDkBuilder({
   initial: string[];
   timezone: string;
   readOnly: boolean;
-  /** Once the pool locks: each player's ownership across the pool (percent). */
+  /** Each started player's ownership across the pool (percent). */
   owned?: Record<string, number> | null;
   /** Each lineup player's line in his game so far (the pool's box scores), for his drop-down. */
   lines?: Record<string, Record<string, number>>;

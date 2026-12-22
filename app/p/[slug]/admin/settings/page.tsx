@@ -146,7 +146,7 @@ async function FormatSettingsPage({ slug, ctx, format }: { slug: string; ctx: Aw
           title="Contests"
           description={
             locked
-              ? "The pool has locked, so its contests are set."
+              ? "Games have started, so the pool's contests are set."
               : "Choose the daily fantasy contests in this pool. Spread and total picks are always on. Each contest you add counts toward the overall standings."
           }
         >

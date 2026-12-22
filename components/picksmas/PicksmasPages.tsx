@@ -26,11 +26,11 @@ import {
   dkStandings,
   groupPoints,
   overallStandings,
-  ownership,
   pickValue,
   pushPoints,
   picksmasSettings,
   playerStat,
+  contestGames,
   pmLocked,
   singleStatStandings,
   type PmContest,
@@ -93,14 +93,6 @@ function standings(d: PicksmasData, l: PicksmasLineups, settings: unknown) {
   return { contests, perPick, overall: overallStandings(scoring, d.entries, d.games, d.tiebreakGameId, perPick), lineupContests };
 }
 
-/** A contest's games: its league's (Single Stat, All Day, Tiers), its one game (a Showdown), or all (picks). */
-function contestGames(c: string, games: PmGame[]): PmGame[] {
-  if (c === "ats" || c === "ou") return games;
-  if (isSingleContest(c)) return games.filter((g) => g.league === singleLeague(c));
-  const meta = dkMeta(c);
-  if (!meta) return [];
-  return games.filter((g) => g.league === meta.league && (!meta.teams || (g.away.abbr.toUpperCase() === meta.teams[0] && g.home.abbr.toUpperCase() === meta.teams[1])));
-}
 
 /** Which of the pool's contests the viewer has finished (null: not open yet). */
 function myStatus(d: PicksmasData, l: PicksmasLineups, me: string, settings: unknown): Record<string, boolean | null> {
@@ -136,7 +128,7 @@ function tabLinks(status: Record<string, boolean | null>, settings: unknown) {
 
 const singleRules = (ctx: PoolBase, contest: string) => {
   const st = singleStat(contest, picksmasSettings(ctx.pool.settings));
-  return `Pick any 3 ${singleLeague(contest).toUpperCase()} players from at least 2 teams. Your score is their total ${st.label.toLowerCase()}. Lineups lock when the first game starts.`;
+  return `Pick any 3 ${singleLeague(contest).toUpperCase()} players from at least 2 teams. Your score is their total ${st.label.toLowerCase()}. Each player locks when his game starts.`;
 };
 
 /** Each lineup player's line in his game so far (the pool's box scores), for his drop-down. */
@@ -150,7 +142,7 @@ const lineLines = (l: PicksmasLineups, keys: string[]): Record<string, Record<st
   return out;
 };
 
-const SOON = "This contest's players load from ESPN with the games. Check back soon.";
+const SOON = "Salaries and tiers for this contest will be available soon.";
 
 function SyncNotice({ ctx, d }: { ctx: PoolBase; d: PicksmasData }) {
   if (!d.syncError || !ctx.isCommissioner) return null;
@@ -249,7 +241,7 @@ function SingleTab({ ctx, slug, contestParam, contests, d, l, status, tz, readOn
         initial={mine}
         statLabel={st.label}
         statKey={st.key}
-        owned={games.some((g) => pmLocked(g)) ? ownership(l.lineups, id) : null}
+        owned={l.owned[id] ?? null}
         lines={lineLines(l, mine)}
         timezone={tz}
         readOnly={readOnly}
@@ -290,13 +282,13 @@ function DkTab({ ctx, slug, tab, contestParam, d, l, status, tz, readOnly }: { c
         />
       )}
       {/* The contest's rules: above the builder on wide screens, below the lineup on phones. */}
-      <p className="mb-4 hidden text-sm text-muted lg:block">{DK_RULES[meta.kind]} Lineups lock when the first game starts.</p>
+      <p className="mb-4 hidden text-sm text-muted lg:block">{DK_RULES[meta.kind]} Each player locks when his game starts.</p>
       {!players.length ? (
         <Empty>{SOON}</Empty>
       ) : (
-        <PmDkBuilder key={id} slug={slug} meta={meta} games={games} players={players} initial={mine} timezone={tz} readOnly={readOnly} owned={games.some((g) => pmLocked(g)) ? ownership(l.lineups, id) : null} lines={lineLines(l, mine)} />
+        <PmDkBuilder key={id} slug={slug} meta={meta} games={games} players={players} initial={mine} timezone={tz} readOnly={readOnly} owned={l.owned[id] ?? null} lines={lineLines(l, mine)} />
       )}
-      <p className="mt-4 text-sm text-muted lg:hidden">{DK_RULES[meta.kind]} Lineups lock when the first game starts.</p>
+      <p className="mt-4 text-sm text-muted lg:hidden">{DK_RULES[meta.kind]} Each player locks when his game starts.</p>
     </>
   );
 }
@@ -448,7 +440,7 @@ function PmRules({ d, perPick, settings }: { d: PicksmasData; perPick: number; s
     <section className="text-sm leading-snug">
       <SectionLabel fit className="mb-2 !text-sm lg:!text-base">Rules &amp; Scoring</SectionLabel>
       <h3 className={h}>The Lock</h3>
-      <p className={p}>All games and picks lock when the first game starts.</p>
+      <p className={p}>Each game&apos;s picks lock when that game starts, and so does each daily fantasy player. Everyone else&apos;s picks and players show once their games start. The tiebreaker locks when its game starts.</p>
 
       <h3 className={h}>Picks</h3>
       <p className={p}>
@@ -615,7 +607,7 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                     </div>
                   )}
                   <div>
-                    <FitText min={9} className="text-xs text-muted">{open.length ? "Picks Lock" : "Games Left"}</FitText>
+                    <FitText min={9} className="text-xs text-muted">{open.length ? (open.length < d.games.length ? "Next Lock" : "Picks Lock") : "Games Left"}</FitText>
                     <FitText min={18} className={stat}>
                       {open.length ? (
                         <Countdown to={open[0]!.lockAt} done="locked" />

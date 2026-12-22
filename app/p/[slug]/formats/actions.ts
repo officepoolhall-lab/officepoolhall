@@ -12,7 +12,7 @@ import { getPoolBase, requireCommissioner, requirePoolCommissioner } from "@/lib
 import { squaresSettings, squaresSettingsError } from "@/lib/squares";
 import { survivorSettings, survivorSettingsError } from "@/lib/survivor";
 import { NFL_SINGLE_STATS, isSingleContest, picksmasSettings } from "@/lib/picksmas";
-import { buildDkEstimates, getPicksmas } from "@/lib/picksmasData";
+import { getPicksmas } from "@/lib/picksmasData";
 import { isDkContest } from "@/lib/picksmasDk";
 
 // Server actions for the Survivor, Squares and Playoff Fantasy pools. Every commissioner
@@ -54,12 +54,6 @@ export async function saveFormatSettings(slug: string, _: ActionState, form: For
     const settings = { ...current, picksmas };
     const { error } = await ctx.supabase.from("pools").update({ name, entry_fee: fee, settings: settings as never }).eq("id", ctx.pool.id);
     if (error) return { error: error.message };
-    // A contest just turned on gets its players, salaries and tiers now, so it opens right away.
-    try {
-      await buildDkEstimates({ ...ctx.pool, settings });
-    } catch {
-      // The next refresh builds it.
-    }
     refresh(slug);
     return { ok: "Settings saved." };
   }

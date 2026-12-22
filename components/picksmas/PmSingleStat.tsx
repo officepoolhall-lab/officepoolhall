@@ -46,7 +46,7 @@ export function PmSingleStat({
   statKey: string;
   timezone: string;
   readOnly: boolean;
-  /** Once the pool locks: each player's ownership across the pool (percent). */
+  /** Each started player's ownership across the pool (percent). */
   owned?: Record<string, number> | null;
   /** Each lineup player's line in his game so far, for his drop-down. */
   lines?: Record<string, Record<string, number>>;
