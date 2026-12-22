@@ -1,7 +1,29 @@
 import "server-only";
 import { basketballOrder, reorder } from "./statOrder";
 import { ESPN_PATH, GAME_PATH, isBasketball, type GameSport, type TeamSport } from "./sports";
-import { expandLog, logPoints } from "./picksmasDk";
+import { DK_NFL_SCORING, expandLog, logPoints } from "./picksmasDk";
+import { getGameSummary } from "./gameSummary";
+import { applyExtras, nameKey, playerLines, playerPoints, scoringExtras, type BoxTeam } from "./playoffFantasy";
+
+/**
+ * One NFL player's DraftKings points in one game from its summary, the way live games are scored:
+ * the box score plus the scoring plays (two-point tries, field goal distances, return touchdowns),
+ * none of which ESPN's game log lists. Null when the summary can't be had.
+ */
+async function nflGamePoints(eventId: string, athleteId: string, name: string | null): Promise<number | null> {
+  const sum = await getGameSummary("nfl", eventId, false);
+  if (!sum?.players?.length) return null;
+  const extras = scoringExtras(sum.scoring ?? []);
+  const key = name ? nameKey(name) : null;
+  for (const box of sum.players as unknown as BoxTeam[]) {
+    if (!box.groups.some((g) => g.rows.some((r) => r.id === athleteId))) continue;
+    const lines = playerLines(box);
+    applyExtras(box, lines, extras, (n) => (key && nameKey(n) === key ? athleteId : undefined));
+    const l = lines.get(athleteId);
+    return l ? playerPoints(l, DK_NFL_SCORING) : null;
+  }
+  return null;
+}
 
 // Player and team profiles from ESPN's public APIs, for the box score's player pop-up and My
 // Picks' team pop-up. Every field is read defensively: these feeds are undocumented, and a
@@ -132,6 +154,13 @@ export async function getPlayerProfile(sport: GameSport, athleteId: string, opts
     let fpts: PlayerTable["fpts"];
     if (opts.fantasy && names.length && (sport === "nfl" || sport === "nba")) {
       const per = games.map((g) => logPoints(sport, expandLog(names, g.stats)));
+      // NFL: each game scored from its summary when it can be (two-point conversions and the like).
+      if (sport === "nfl") {
+        const fromSummary = await Promise.all(games.map((g) => nflGamePoints(g.id, athleteId, name ?? null).catch(() => null)));
+        fromSummary.forEach((p, i) => {
+          if (p !== null) per[i] = p;
+        });
+      }
       const total = Math.round(per.reduce((a, b) => a + b, 0) * 100) / 100;
       fpts = { games: per, total, avg: Math.round((total / per.length) * 100) / 100 };
     }
