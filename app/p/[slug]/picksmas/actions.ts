@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/ActionForm";
 import { getPoolBase, requirePoolCommissioner } from "@/lib/pool";
-import { buildDkEstimates, getPicksmas, removePicksmasGame, syncPicksmas } from "@/lib/picksmasData";
+import { getPicksmas, removePicksmasGame, syncPicksmas } from "@/lib/picksmasData";
 import { clearPicksmasTestData, seedPicksmasTestData } from "@/lib/picksmasDemo";
 import { clearPicksmasSim, simulatePicksmas } from "@/lib/picksmasSim";
 import { clearDkSalaries, importDkSalaries } from "@/lib/picksmasDkImport";
-import { picksmasSettings, poolContests, pmLocked } from "@/lib/picksmas";
+import { contestStarted, picksmasSettings, poolContests } from "@/lib/picksmas";
 import { isDkContest } from "@/lib/picksmasDk";
 import { isSiteOwner } from "@/lib/siteOwner";
 import { getPlayerLog, type PmPlayerLog } from "@/lib/picksmasLog";
@@ -105,7 +105,8 @@ export async function removePicksmasGameAction(slug: string, _: ActionState, for
 
 /**
  * Commissioner: a contest's salaries and tiers from DraftKings (its "Export to CSV" player list,
- * DKSalaries.csv), in place of the estimates. Before the pool locks.
+ * DKSalaries.csv). Until a contest has one, it says its salaries and tiers are coming soon.
+ * Before the contest's first game starts.
  */
 export async function importPicksmasDk(slug: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await requirePoolCommissioner(slug);
@@ -115,7 +116,7 @@ export async function importPicksmasDk(slug: string, _: ActionState, form: FormD
   if (!(file instanceof File) || !file.size) return { error: "Choose the DraftKings file (DKSalaries.csv)." };
   if (file.size > 2_000_000) return { error: "That file is too big for a DraftKings player list." };
   const d = await getPicksmas(ctx);
-  if (d.games.some((g) => pmLocked(g))) return { error: "The pool has locked, so its salaries are set." };
+  if (contestStarted(contest, d.games)) return { error: "That contest's games have started, so its salaries are set." };
   const r = await importDkSalaries(ctx.pool.id, contest, await file.text());
   if (r.error) return { error: r.error };
   refresh(slug);
@@ -123,13 +124,14 @@ export async function importPicksmasDk(slug: string, _: ActionState, form: FormD
   return { ok: `Imported ${r.matched} of ${r.total} DraftKings players.${missed}` };
 }
 
-/** Commissioner: back to the site's estimated salaries and tiers for a contest. */
+/** Commissioner: take out a contest's imported salaries and tiers (it shows as coming soon again). */
 export async function clearPicksmasDk(slug: string, contest: string): Promise<ActionState> {
   const ctx = await requirePoolCommissioner(slug);
+  const d = await getPicksmas(ctx);
+  if (contestStarted(contest, d.games)) return { error: "That contest's games have started, so its salaries are set." };
   await clearDkSalaries(ctx.pool.id, contest);
-  await buildDkEstimates(ctx.pool);
   refresh(slug);
-  return { ok: "Back to the estimates." };
+  return { ok: "Cleared. The contest shows as coming soon until you import its file." };
 }
 
 /** A player's season and recent games, for the player card (anyone who can see the pool). */
@@ -154,7 +156,7 @@ export async function reloadPicksmas(slug: string, _: ActionState): Promise<Acti
   const r = await syncPicksmas(ctx.pool, true);
   if (r.error) return { error: r.error };
   refresh(slug);
-  const dk = r.dk ? ` Salary and tier estimates: ${r.dk.contests} contests, season averages for ${r.dk.withAverages} of ${r.dk.players} players.` : "";
+  const dk = r.dk ? ` Season averages for ${r.dk.withAverages} of ${r.dk.players} players.` : "";
   return { ok: `Loaded ${r.games} games from ESPN.${dk}` };
 }
 

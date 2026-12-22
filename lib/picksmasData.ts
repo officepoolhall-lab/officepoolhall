@@ -166,19 +166,14 @@ export async function syncPicksmas(pool: PoolLike, force = false): Promise<{ gam
     } else if (nflMissing) {
       await loadPlayers(pool.id, "nfl");
     }
-    // The DraftKings contests' players, salaries and tiers: estimated once (and on Reload), and
-    // again whenever a contest still has no players (its league's rosters loaded later).
-    const { data: dkHave } = await db.from("picksmas_dk").select("contest").eq("pool_id", pool.id);
-    const dkContests = new Set(((dkHave ?? []) as Row[]).map((r) => r.contest as string));
-    // Players without their per-game averages yet (Single Stat sorts by them) count as missing too.
+    // The players' season averages (the player cards, Single Stat's sort): fetched for players
+    // without them, at most every 30 minutes (and all of them on Reload). Salaries and tiers come
+    // only from the commissioner's DraftKings files; nothing is estimated.
     const { count: noAverages } = await db.from("picksmas_players").select("espn_id", { count: "exact", head: true }).eq("pool_id", pool.id).not("espn_id", "like", "dst-%").is("averages", null);
-    // The DraftKings-style contests this pool has turned on (its settings).
-    const wanted = poolContests(picksmasSettings(pool.settings)).filter(isDkContest);
-    const missing = wanted.some((c) => !dkContests.has(c)) || Boolean(noAverages);
     let dk: DkBuild | undefined;
-    if (force || !dkContests.size || (missing && (nflMissing || Date.now() - (lastDkTry.get(pool.id) ?? 0) > 30 * 60_000))) {
+    if (force || (noAverages && (nflMissing || Date.now() - (lastDkTry.get(pool.id) ?? 0) > 30 * 60_000))) {
       lastDkTry.set(pool.id, Date.now());
-      dk = await buildDkEstimates(pool, force);
+      dk = await buildDkEstimates(pool, force, false);
     }
     return { games: games.length, dk };
   } catch (e) {
@@ -251,17 +246,22 @@ export async function getPicksmas(ctx: PoolBase): Promise<PicksmasData> {
     detail: r.detail ?? null,
   }));
   games.sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
-  // The whole pool locks at its first game (a postponed or cancelled game doesn't count).
-  const first = games.find((g) => g.status !== "postponed" && g.status !== "cancelled") ?? games[0];
-  for (const g of games) g.lockAt = first?.startAt ?? g.startAt;
+  // Each game locks when it starts.
   applySimToGames(games, sim);
-  const ties = new Map(((tieRows ?? []) as Row[]).map((r) => [r.user_id as string, r.tiebreak as number | null]));
+  // Someone else's pick shows once its game has locked, and his tiebreaker once the tiebreaker
+  // game has (the database already holds them back; a simulation reads with the server's access).
+  const now = Date.now();
+  const lockedGame = new Set(games.filter((g) => pmLocked(g, now)).map((g) => g.id));
+  const me = ctx.entryUserId;
+  const tiebreakGameId = picksmasSettings(poolRow?.settings ?? ctx.pool.settings).tiebreak_game_id;
+  const tieShown = Boolean(tiebreakGameId && lockedGame.has(tiebreakGameId));
+  const ties = new Map(((tieRows ?? []) as Row[]).filter((r) => r.user_id === me || tieShown).map((r) => [r.user_id as string, r.tiebreak as number | null]));
   const entries: PmEntry[] = members.data.map((m) => ({ userId: m.user_id, name: m.profile.display_name, tiebreak: ties.get(m.user_id) ?? null }));
   return {
     games,
-    picks: ((pickRows ?? []) as Row[]).map((p) => ({ userId: p.user_id, gameId: p.game_id, kind: p.kind, teamId: p.team_id, side: p.side })),
+    picks: ((pickRows ?? []) as Row[]).filter((p) => p.user_id === me || lockedGame.has(p.game_id)).map((p) => ({ userId: p.user_id, gameId: p.game_id, kind: p.kind, teamId: p.team_id, side: p.side })),
     entries,
-    tiebreakGameId: picksmasSettings(poolRow?.settings ?? ctx.pool.settings).tiebreak_game_id,
+    tiebreakGameId,
     syncError: sync?.error ?? null,
   };
 }
@@ -430,6 +430,8 @@ export type PicksmasLineups = {
   dk: Map<string, Map<string, DkRow>>;
   /** Where the salaries come from: estimates until a DraftKings file is loaded. */
   dkSource: "estimate" | "dk" | null;
+  /** Each contest's ownership (percent of its lineups), for players whose games have started only. */
+  owned: Record<string, Record<string, number>>;
 };
 
 /** The player pool, everyone's lineups (as the viewer may see them) and the box scores. */
@@ -452,10 +454,27 @@ export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promis
     const key = `${r.league}:${r.espn_id}`;
     players.set(key, { key, league: r.league, espnId: r.espn_id, name: r.name, position: r.position, teamId: r.team_id, teamAbbr: abbr.get(r.team_id) ?? "", gameId: r.game_id, headshot: r.headshot, status: r.status, fppg: r.fppg === null || r.fppg === undefined ? null : Number(r.fppg), averages: r.averages ?? null });
   }
-  // Every lineup shows once the pool locks (its first game starts).
+  // Someone else's player shows once his own game starts.
   const now = Date.now();
-  const poolLocked = games.some((g) => pmLocked(g, now));
-  const lockedPlayer = (k: string) => poolLocked && players.has(k);
+  const lockedGames = new Set(games.filter((g) => pmLocked(g, now)).map((g) => g.id));
+  const lockedPlayer = (k: string) => {
+    const p = players.get(k);
+    return Boolean(p && p.gameId && lockedGames.has(p.gameId));
+  };
+  // Ownership from everyone's whole lineups, shown only for players who have locked.
+  const owned: Record<string, Record<string, number>> = {};
+  const byContest = new Map<string, string[][]>();
+  for (const r of (lineupRows ?? []) as Row[]) {
+    const list = ((r.players ?? []) as string[]).filter(Boolean);
+    if (!list.length) continue;
+    if (!byContest.has(r.contest)) byContest.set(r.contest, []);
+    byContest.get(r.contest)!.push(list);
+  }
+  for (const [c, lists] of byContest) {
+    const count: Record<string, number> = {};
+    for (const list of lists) for (const k of new Set(list)) if (lockedPlayer(k)) count[k] = (count[k] ?? 0) + 1;
+    owned[c] = Object.fromEntries(Object.entries(count).map(([k, n]) => [k, Math.round((n / lists.length) * 100)]));
+  }
   const lineups: PmLineup[] = ((lineupRows ?? []) as Row[]).map((r) => {
     const own = r.user_id === ctx.entryUserId;
     const list: string[] = r.players ?? [];
@@ -467,6 +486,7 @@ export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promis
       contest: r.contest,
       players: shown,
       captain: own || (r.captain && lockedPlayer(r.captain)) ? r.captain : null,
+      hidden: own ? 0 : list.filter((k) => k && !lockedPlayer(k)).length,
     };
   });
   const stats: PmStats = new Map();
@@ -483,7 +503,7 @@ export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promis
     if (r.source === "dk") dkSource = "dk";
     else dkSource ??= "estimate";
   }
-  return { players, lineups, stats, dk, dkSource };
+  return { players, lineups, stats, dk, dkSource, owned };
 }
 
 // ---------- DraftKings estimates ----------
@@ -581,7 +601,7 @@ async function seasonAverage(league: PicksmasLeague, season: number, espnId: str
  * DraftKings' own files are loaded (a contest with a DraftKings file keeps it). Averages are
  * fetched for players who have none yet (or all of them, on Reload).
  */
-export async function buildDkEstimates(pool: PoolLike, force = false): Promise<DkBuild> {
+export async function buildDkEstimates(pool: PoolLike, force = false, estimate = true): Promise<DkBuild> {
   const db = admin();
   const date = picksmasSettings(pool.settings).date;
   const [{ data: playerRows }, { data: gameRows }, { data: kept }] = await Promise.all([
@@ -614,6 +634,11 @@ export async function buildDkEstimates(pool: PoolLike, force = false): Promise<D
   const fromDk = new Set(((kept ?? []) as Row[]).map((r) => r.contest as string));
   const out: Row[] = [];
   let contests = 0;
+  // Real pools use only DraftKings' files: just the averages, and any old estimates cleared.
+  if (!estimate) {
+    await db.from("picksmas_dk").delete().eq("pool_id", pool.id).eq("source", "estimate");
+    return { players: players.length, withAverages: players.filter((p) => p.fppg !== null).length, contests: 0 };
+  }
   // Only the contests this pool has turned on.
   for (const c of poolContests(picksmasSettings(pool.settings)).filter(isDkContest)) {
     if (fromDk.has(c)) continue;
@@ -652,7 +677,7 @@ export async function buildDkEstimates(pool: PoolLike, force = false): Promise<D
 /**
  * Take a game out of the pool (commissioner): it stays out of ESPN's sync, and its picks, its
  * players, their DraftKings salaries and their spots in lineups go with it. A new tiebreaker
- * game (the day's last) is chosen if it was the tiebreaker. Not once the pool has locked.
+ * game (the day's last) is chosen if it was the tiebreaker. Not once any game has started.
  */
 export async function removePicksmasGame(pool: PoolLike, gameId: string): Promise<{ error?: string; label?: string }> {
   const db = admin();
@@ -664,7 +689,7 @@ export async function removePicksmasGame(pool: PoolLike, gameId: string): Promis
     .maybeSingle();
   if (!row) return { error: "That game isn't in this pool." };
   const { data: locked } = await db.rpc("picksmas_locked", { p_pool_id: pool.id });
-  if (locked) return { error: "The pool has locked; games can't be removed now." };
+  if (locked) return { error: "Games have started, so games can't be removed now." };
 
   // Its players: out of every lineup, the DraftKings lists and the pool.
   const { data: playerRows } = await db.from("picksmas_players").select("league, espn_id").eq("pool_id", pool.id).eq("game_id", gameId);

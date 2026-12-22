@@ -103,7 +103,7 @@ export type PmGame = {
   id: string;
   league: PicksmasLeague;
   startAt: string;
-  /** When the whole pool locks: the first game's start (every pick and lineup locks then). */
+  /** When the game locks: its start (its picks, and its players in lineups, lock then). */
   lockAt: string;
   /** ESPN's short status once under way: "Q3 4:32", "Halftime", "Final/OT". */
   detail?: string | null;
@@ -119,8 +119,7 @@ export type PmGame = {
 
 export type PmPick = { userId: string; gameId: string; kind: "ats" | "ou"; teamId: string | null; side: "over" | "under" | null };
 
-/** A game whose picks are locked: started, or off the schedule. */
-/** Locked: the pool's first game has started (the whole pool locks then), or this game is under way. */
+/** Locked: this game has started, or it is under way or off the schedule. */
 export const pmLocked = (g: PmGame, now = Date.now()) => Date.parse(g.lockAt) <= now || g.status !== "scheduled";
 /** Graded: final, or postponed/cancelled (every pick on it is void). */
 const decided = (g: PmGame) => g.status === "final" || g.status === "postponed" || g.status === "cancelled";
@@ -220,7 +219,8 @@ export type PmPlayer = {
   /** Season per-game averages of the stats a contest counts (NBA: PTS, REB). */
   averages?: Record<string, number> | null;
 };
-export type PmLineup = { userId: string; contest: string; players: string[]; captain: string | null };
+/** A lineup as the viewer may see it: someone else's players whose games haven't started are held back (hidden counts them). */
+export type PmLineup = { userId: string; contest: string; players: string[]; captain: string | null; hidden?: number };
 /** ESPN box-score lines by game, then player ESPN id: {"PTS": 31, "REB": 9, ...}. */
 export type PmStats = Map<string, Map<string, Record<string, number>>>;
 
@@ -436,7 +436,7 @@ export function parseEspnSpread(details: string | null | undefined, homeAbbr: st
 
 /**
  * Ownership in one contest: each player's share of the entries' lineups he's in (whole percent).
- * Only meaningful once the pool locks, when every lineup shows.
+ * (The pages use the server's ownership instead, which counts only players whose games have started.)
  */
 export function ownership(lineups: PmLineup[], contest: string): Record<string, number> {
   const list = lineups.filter((l) => l.contest === contest && l.players.some(Boolean));
@@ -446,3 +446,15 @@ export function ownership(lineups: PmLineup[], contest: string): Record<string, 
   for (const [k, n] of Object.entries(count)) out[k] = Math.round((n / list.length) * 100);
   return out;
 }
+
+/** A contest's games: its league's (Single Stat, All Day, Tiers), its one game (a Showdown), or all (picks). */
+export function contestGames(c: string, games: PmGame[]): PmGame[] {
+  if (c === "ats" || c === "ou") return games;
+  if (isSingleContest(c)) return games.filter((g) => g.league === singleLeague(c));
+  const meta = dkMeta(c);
+  if (!meta) return [];
+  return games.filter((g) => g.league === meta.league && (!meta.teams || (g.away.abbr.toUpperCase() === meta.teams[0] && g.home.abbr.toUpperCase() === meta.teams[1])));
+}
+
+/** Whether any of a contest's games has started (its salaries and tiers are then set). */
+export const contestStarted = (c: string, games: PmGame[], now = Date.now()) => contestGames(c, games).some((g) => pmLocked(g, now));

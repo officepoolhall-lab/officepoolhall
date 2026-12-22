@@ -37,11 +37,10 @@ export async function getPicksmasSim(poolId: string): Promise<PmSim | null> {
   return { at, games };
 }
 
-/** The games as the simulation has them: simulated ones final with their scores; every game locked. */
+/** The games as the simulation has them: simulated ones final with their scores (and so locked). */
 export function applySimToGames(games: PmGame[], sim: PmSim | null): void {
   if (!sim) return;
   for (const g of games) {
-    g.lockAt = sim.at;
     const s = sim.games.get(g.id);
     if (!s) continue;
     g.status = s.status as PmGame["status"];
