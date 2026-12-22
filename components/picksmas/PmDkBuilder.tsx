@@ -182,7 +182,6 @@ export function PmDkBuilder({
   const perSpot = open ? Math.floor(left / open) : 0;
   const total = lineup.reduce((t, k, i) => t + (byKey.get(k)?.pts ?? 0) * (meta.slots[i] === "CPT" ? 1.5 : 1), 0);
   const started = games.some((g) => g.status !== "scheduled");
-  const projected = lineup.reduce((t, k, i) => t + (byKey.get(k)?.fppg ?? 0) * (meta.slots[i] === "CPT" ? 1.5 : 1), 0);
 
   const list = players.filter(
     (p) =>
@@ -471,14 +470,16 @@ export function PmDkBuilder({
           );
         })}
       </ul>
-      {/* The lineup's total: its points once games start, else the players' averages added up. */}
-      <div className={`${lcols} border-b-2 border-accent px-1 py-2 text-sm`}>
-        <span className="col-span-2 text-xs font-bold tracking-wide uppercase">{started ? "Total points" : "Projected (FPPG)"}</span>
-        <span className="hidden sm:block" />
-        <span className="justify-self-end text-base font-extrabold tabular-nums">{fmt(Math.round((started ? total : projected) * 100) / 100)}</span>
-        <span />
-        <span />
-      </div>
+      {/* The lineup's total, once its games start. */}
+      {started && (
+        <div className={`${lcols} border-b-2 border-accent px-1 py-2 text-sm`}>
+          <span className="col-span-2 text-xs font-bold tracking-wide uppercase">Total points</span>
+          <span className="hidden sm:block" />
+          <span className="justify-self-end text-base font-extrabold tabular-nums">{fmt(Math.round(total * 100) / 100)}</span>
+          <span />
+          <span />
+        </div>
+      )}
       {notice && (
         <p className="mt-2 text-sm text-loss" role="alert">
           {notice}
@@ -537,10 +538,10 @@ export function PmDkBuilder({
                       {face(p)}
                       <span className="min-w-0 flex-1">
                         <FitText min={10} className="row-name block text-[15px] leading-tight font-semibold text-ink transition">{p.name}</FitText>
-                        <span className="block text-xs text-muted tabular-nums">
+                        <FitText min={8} className="block text-xs whitespace-nowrap text-muted tabular-nums">
                           {opp(p)} · {when(p)}
                           {ownTag(p, true)}
-                        </span>
+                        </FitText>
                       </span>
                       <span className="shrink-0 text-right tabular-nums">
                         <span className="block text-[15px] font-bold">{fmt(Math.round(p.pts * (cpt ? 1.5 : 1) * 100) / 100)}</span>
@@ -569,10 +570,11 @@ export function PmDkBuilder({
                     {face(p)}
                     <span className="min-w-0 flex-1">
                       <FitText min={10} className="row-name block text-[15px] leading-tight font-semibold text-ink transition">{p.name}</FitText>
-                      <span className="block text-xs text-muted tabular-nums">
+                      {/* The game and its start on one line, shrinking to fit. */}
+                      <FitText min={8} className="block text-xs whitespace-nowrap text-muted tabular-nums">
                         {opp(p)} · {when(p)}
                         {ownTag(p, true)}
-                      </span>
+                      </FitText>
                     </span>
                     <span className="shrink-0 text-right tabular-nums">
                       <span className="block text-sm font-semibold">{meta.cap ? price(p, slot) : `Tier ${p.tier}`}</span>
@@ -606,11 +608,13 @@ export function PmDkBuilder({
           );
         })}
       </ul>
-      {/* The lineup's total under the spots. */}
-      <div className="mt-2 flex items-baseline justify-between rounded-[10px] border-2 border-accent px-3 py-2.5">
-        <span className="text-xs font-bold tracking-wide uppercase">{started ? "Total points" : "Projected (FPPG)"}</span>
-        <span className="text-xl font-extrabold tabular-nums">{fmt(Math.round((started ? total : projected) * 100) / 100)}</span>
-      </div>
+      {/* The lineup's total under the spots, once its games start. */}
+      {started && (
+        <div className="mt-2 flex items-baseline justify-between rounded-[10px] border-2 border-accent px-3 py-2.5">
+          <span className="text-xs font-bold tracking-wide uppercase">Total points</span>
+          <span className="text-xl font-extrabold tabular-nums">{fmt(Math.round(total * 100) / 100)}</span>
+        </div>
+      )}
     </section>
   );
 
