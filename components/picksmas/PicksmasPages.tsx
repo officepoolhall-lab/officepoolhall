@@ -230,7 +230,7 @@ function SingleTab({ ctx, slug, contestParam, contests, d, l, status, tz, readOn
         <PmTabs base={`/p/${slug}/picks?c=single`} param="k" active={id} tabs={contests.map((c) => ({ id: c, label: contestLabel(c), done: status[c] === true }))} />
       )}
       {/* The contest's rules: above the builder on wide screens, below the lineup on phones. */}
-      <p className="mb-4 hidden text-sm text-muted lg:block">{singleRules(ctx, id)} <PmScoringInfo contest={id} statLabel={st.label} /></p>
+      <p className="mb-4 hidden text-sm text-muted lg:block">{singleRules(ctx, id)} <span className="whitespace-nowrap">Scoring: <PmScoringInfo contest={id} statLabel={st.label} /></span></p>
       <PmSingleStat
         key={id}
         slug={slug}
@@ -247,7 +247,7 @@ function SingleTab({ ctx, slug, contestParam, contests, d, l, status, tz, readOn
         timezone={tz}
         readOnly={readOnly}
       />
-      <p className="mt-4 text-sm text-muted lg:hidden">{singleRules(ctx, id)} <PmScoringInfo contest={id} statLabel={st.label} /></p>
+      <p className="mt-4 text-sm text-muted lg:hidden">{singleRules(ctx, id)} <span className="whitespace-nowrap">Scoring: <PmScoringInfo contest={id} statLabel={st.label} /></span></p>
     </>
   );
 }
@@ -283,13 +283,13 @@ function DkTab({ ctx, slug, tab, contestParam, d, l, status, tz, readOnly }: { c
         />
       )}
       {/* The contest's rules: above the builder on wide screens, below the lineup on phones. */}
-      <p className="mb-4 hidden text-sm text-muted lg:block">{DK_RULES[meta.kind]} Each player locks when his game starts. <PmScoringInfo contest={id} /></p>
+      <p className="mb-4 hidden text-sm text-muted lg:block">{DK_RULES[meta.kind]} Each player locks when his game starts. <span className="whitespace-nowrap">Scoring: <PmScoringInfo contest={id} /></span></p>
       {!players.length ? (
         <Empty>{SOON}</Empty>
       ) : (
         <PmDkBuilder key={id} slug={slug} meta={meta} games={games} players={players} initial={mine} timezone={tz} readOnly={readOnly} owned={l.owned[id] ?? null} lines={lineLines(l, mine)} />
       )}
-      <p className="mt-4 text-sm text-muted lg:hidden">{DK_RULES[meta.kind]} Each player locks when his game starts. <PmScoringInfo contest={id} /></p>
+      <p className="mt-4 text-sm text-muted lg:hidden">{DK_RULES[meta.kind]} Each player locks when his game starts. <span className="whitespace-nowrap">Scoring: <PmScoringInfo contest={id} /></span></p>
     </>
   );
 }
@@ -409,7 +409,7 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
         <>
         {/* How this contest is scored: hover or tap the (i). */}
         <div className="mb-2 flex justify-end text-sm text-muted">
-          <span className="flex items-center gap-1.5">How it&apos;s scored <PmScoringInfo contest={tab} statLabel={st?.label} /></span>
+          <span className="flex items-center gap-1.5">Scoring: <PmScoringInfo contest={tab} statLabel={st?.label} /></span>
         </div>
         <LineupStandings
           earned={allDecided(gamesFor(tab)) ? Object.fromEntries(overall.flatMap((o) => (o.byContest[tab as PmContest] ? [[o.userId, o.byContest[tab as PmContest]!.points]] : []))) : null}
