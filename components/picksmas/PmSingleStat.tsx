@@ -20,7 +20,7 @@ import { useFitScreen } from "./useFitScreen";
 
 type P = PmPlayer & { stat: number };
 
-const injuryShort = (s: string | null) => (!s ? null : /out/i.test(s) ? "Out" : /doubt/i.test(s) ? "D" : /quest/i.test(s) ? "Q" : /day/i.test(s) ? "DTD" : s);
+const injuryShort = (s: string | null) => (!s ? null : /reserve|^ir$/i.test(s) ? "IR" : /out/i.test(s) ? "Out" : /doubt/i.test(s) ? "D" : /quest/i.test(s) ? "Q" : /day/i.test(s) ? "DTD" : s);
 
 export function PmSingleStat({
   slug,

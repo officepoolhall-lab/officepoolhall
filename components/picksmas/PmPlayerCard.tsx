@@ -66,7 +66,7 @@ export function PmPlayerCard({
           )}
           <div className="min-w-0 flex-1">
             <FitText min={12} className="block text-lg font-bold">{player.name}</FitText>
-            <FitText min={10} className="block text-xs text-muted">{sub}{player.status ? ` · ${player.status}` : ""}</FitText>
+            <FitText min={10} className="block text-xs text-muted">{sub}{player.status ? ` · ${/reserve|^ir$/i.test(player.status) ? "IR" : player.status}` : ""}</FitText>
           </div>
           <button type="button" onClick={() => dialog.current?.close()} className="-mt-1 -mr-1.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-xl text-muted hover:text-ink" aria-label="Close">
             ×
