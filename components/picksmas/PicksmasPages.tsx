@@ -7,7 +7,7 @@ import { FillColumn } from "@/components/FillColumn";
 import { FitText } from "@/components/FitText";
 import { FitName } from "@/components/FitName";
 import { PoolPageHeader } from "@/components/PoolPageHeader";
-import { CheckIcon, Empty, LockIcon, Medal, SectionLabel, chipClass } from "@/components/ui";
+import { CheckIcon, Empty, LockIcon, Medal, SectionLabel } from "@/components/ui";
 import { settingInput } from "@/components/SettingsUI";
 import { savePicksmasTiebreak } from "@/app/p/[slug]/picksmas/actions";
 import type { PoolBase } from "@/lib/pool";
@@ -630,10 +630,6 @@ export async function PmHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                     </span>
                   </Link>
                 )}
-                <div className="mt-3 flex gap-1.5 whitespace-nowrap">
-                  {!ctx.isGuest && <Link href={`/p/${slug}/picks`} className={chipClass(true, "", "sm")}>My Picks</Link>}
-                  <Link href={`/p/${slug}/standings`} className={chipClass(Boolean(ctx.isGuest), "", "sm")}>Standings</Link>
-                </div>
               </>
             )}
           </section>
