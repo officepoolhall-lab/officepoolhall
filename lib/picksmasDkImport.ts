@@ -82,13 +82,13 @@ export async function importDkSalaries(poolId: string, contest: string, text: st
   if (lines.length < 2) return { matched: 0, total: 0, unmatched: [], error: "That file has no players in it." };
   const head = splitCsv(lines[0]!).map((h) => h.toLowerCase());
   const col = (name: string) => head.indexOf(name.toLowerCase());
-  const c = { pos: col("Position"), name: col("Name"), id: col("ID"), roster: col("Roster Position"), salary: col("Salary"), team: col("TeamAbbrev"), game: col("Game Info"), status: col("Status") };
+  const c = { pos: col("Position"), name: col("Name"), id: col("ID"), roster: col("Roster Position"), salary: col("Salary"), team: col("TeamAbbrev"), game: col("Game Info"), status: col("Status"), avg: col("AvgPointsPerGame") };
   if (c.name < 0 || c.roster < 0 || c.team < 0) return { matched: 0, total: 0, unmatched: [], error: "That doesn't look like a DraftKings player list (DKSalaries.csv)." };
 
   // Each DraftKings player once: a Showdown lists him twice (Captain, and FLEX or UTIL, each
   // with its own DraftKings ID), with the Captain's 1.5x salary; the site keeps his base salary
   // and works out the Captain's. So rows are joined by name and team, not ID.
-  type DkRow = { name: string; team: string; position: string; spots: Set<string>; salary: number | null; tier: number | null; status: string; game: string };
+  type DkRow = { name: string; team: string; position: string; spots: Set<string>; salary: number | null; tier: number | null; status: string; game: string; avg: number | null };
   const byId = new Map<string, DkRow>();
   for (const line of lines.slice(1)) {
     const f = splitCsv(line);
@@ -97,7 +97,7 @@ export async function importDkSalaries(poolId: string, contest: string, text: st
     const id = `${normalName(name)}|${team(f[c.team] ?? "")}`;
     const roster = (f[c.roster] ?? "").toUpperCase();
     const salary = Number(f[c.salary] ?? "");
-    const row = byId.get(id) ?? { name, team: team(f[c.team] ?? ""), position: (f[c.pos] ?? "").toUpperCase(), spots: new Set<string>(), salary: null, tier: null, status: (f[c.status] ?? "").toUpperCase(), game: f[c.game] ?? "" };
+    const row = byId.get(id) ?? { name, team: team(f[c.team] ?? ""), position: (f[c.pos] ?? "").toUpperCase(), spots: new Set<string>(), salary: null, tier: null, status: (f[c.status] ?? "").toUpperCase(), game: f[c.game] ?? "", avg: c.avg >= 0 && f[c.avg] !== undefined && f[c.avg] !== "" && Number.isFinite(Number(f[c.avg])) ? Number(f[c.avg]) : null };
     for (const spot of roster.split("/").map((x) => x.trim()).filter(Boolean)) {
       const tier = /^T(\d)$/.exec(spot);
       if (tier) row.tier = Number(tier[1]);
@@ -123,7 +123,7 @@ export async function importDkSalaries(poolId: string, contest: string, text: st
 
   // The pool's players of that league, by name and team.
   const db = createAdminClient() as unknown as Db;
-  const { data: playerRows } = await db.from("picksmas_players").select("league, espn_id, name, position, team_id, status").eq("pool_id", poolId).eq("league", meta.league);
+  const { data: playerRows } = await db.from("picksmas_players").select("league, espn_id, name, position, team_id, status, averages").eq("pool_id", poolId).eq("league", meta.league);
   const players = (playerRows ?? []) as Row[];
   const teamIds = [...new Set(players.map((p) => p.team_id).filter(Boolean))];
   const { data: teamRows } = teamIds.length ? await db.from("teams").select("id, abbreviation").in("id", teamIds) : { data: [] };
@@ -146,6 +146,8 @@ export async function importDkSalaries(poolId: string, contest: string, text: st
   const taken = new Set<string>();
   const unmatched: string[] = [];
   const statusUpdates: { key: string; status: string }[] = [];
+  // DraftKings' own points a game, for the player cards and lists (FPPG), in place of the site's.
+  const avgUpdates: { key: string; avg: number; averages: Record<string, number> }[] = [];
   const now = new Date().toISOString();
   for (const r of rows) {
     let p: Row | undefined;
@@ -164,6 +166,7 @@ export async function importDkSalaries(poolId: string, contest: string, text: st
     if (taken.has(key)) continue;
     taken.add(key);
     out.push({ pool_id: poolId, contest, player_key: `${p.league}:${p.espn_id}`, salary: meta.kind === "tiers" ? null : r.salary, tier: meta.kind === "tiers" ? r.tier : null, positions: spots, source: "dk", updated_at: now });
+    if (r.avg !== null) avgUpdates.push({ key: String(p.espn_id), avg: r.avg, averages: { ...((p.averages as Record<string, number> | null) ?? {}), DKFPPG: r.avg } });
     // DraftKings' injury designations that keep a player out.
     if (/^(O|OUT|IR|SUSP|NA)$/.test(r.status)) statusUpdates.push({ key: String(p.espn_id), status: r.status === "O" ? "OUT" : r.status });
   }
@@ -176,6 +179,7 @@ export async function importDkSalaries(poolId: string, contest: string, text: st
     const { error } = await db.from("picksmas_dk").insert(out.slice(i, i + 500));
     if (error) return { matched: 0, total: rows.length, unmatched, error: error.message };
   }
+  for (const u of avgUpdates) await db.from("picksmas_players").update({ fppg: u.avg, averages: u.averages }).eq("pool_id", poolId).eq("league", meta.league).eq("espn_id", u.key);
   for (const u of statusUpdates) await db.from("picksmas_players").update({ status: u.status }).eq("pool_id", poolId).eq("league", meta.league).eq("espn_id", u.key);
   return { matched: out.length, total: rows.length, unmatched };
 }

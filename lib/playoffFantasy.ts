@@ -80,6 +80,8 @@ export type PfScoring = {
   bonus_pass_300: number;
   bonus_rush_100: number;
   bonus_rec_100: number;
+  /** A player's own kick, punt or field-goal return touchdown (DraftKings: 6; Playoff Fantasy: none). */
+  ret_td?: number;
   /** Kicker: a field goal under 40 yards, from 40-49, and from 50 or more; and an extra point. */
   fg: number;
   fg_40: number;
@@ -287,11 +289,13 @@ export type PlayerLine = {
   xp: number;
   /** Two-point conversions thrown, caught or run in. */
   twoPt: number;
+  /** Kick and punt return touchdowns he scored himself. */
+  retTd: number;
 };
 /** One team defense's line in one game. */
 export type DefLine = { sacks: number; ints: number; fumRec: number; td: number; safeties: number; pointsAllowed: number };
 
-export const emptyLine = (): PlayerLine => ({ passYds: 0, passTd: 0, passInt: 0, rushYds: 0, rushTd: 0, rec: 0, recYds: 0, recTd: 0, fumLost: 0, fg: 0, fgYds: [], xp: 0, twoPt: 0 });
+export const emptyLine = (): PlayerLine => ({ passYds: 0, passTd: 0, passInt: 0, rushYds: 0, rushTd: 0, rec: 0, recYds: 0, recTd: 0, fumLost: 0, fg: 0, fgYds: [], xp: 0, twoPt: 0, retTd: 0 });
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -312,6 +316,7 @@ export function playerPoints(l: PlayerLine, sc: PfScoring): number {
       l.fgYds.reduce((t, y) => t + (y >= 50 ? sc.fg_50 : y >= 40 ? sc.fg_40 : sc.fg), 0) +
       Math.max(0, l.fg - l.fgYds.length) * sc.fg +
       l.xp * sc.xp +
+      (l.retTd ?? 0) * (sc.ret_td ?? 0) +
       l.twoPt * sc.two_pt,
   );
 }
@@ -376,6 +381,13 @@ export function playerLines(team: BoxTeam): Map<string, PlayerLine> {
   }
   const fum = table(team, /fumbles/i);
   for (const r of fum?.rows ?? []) line(r.id).fumLost += fum!.get(r, "LOST");
+  // A returner's own touchdowns (the team's defense is credited with them too).
+  for (const t of [table(team, /kick returns/i), table(team, /punt returns/i)]) {
+    for (const r of t?.rows ?? []) {
+      const td = t!.get(r, "TD");
+      if (td) line(r.id).retTd += td;
+    }
+  }
   // "Kicking", not "Kick Returns".
   const kick = table(team, /kicking/i);
   for (const r of kick?.rows ?? []) {
@@ -423,7 +435,7 @@ export type ScoringExtras = {
    * Points a team scored without its offense: return and defensive touchdowns (with the try after)
    * and safeties. They don't count against the other team's defense in points allowed.
    */
-  nonOffense: { teamId: string; points: number }[];
+  nonOffense: { teamId: string; points: number; kind: "defense" | "return" | "safety" }[];
 };
 
 /** A touchdown its defense or special teams scored: interception, fumble, kick or punt returns, blocked kicks. */
@@ -453,9 +465,11 @@ export function scoringExtras(plays: ScoringPlay[]): ScoringExtras {
     }
     if (/safety/i.test(p.type) || /^safety\b/i.test(p.text.trim())) {
       out.safeties.push(p.teamId);
-      out.nonOffense.push({ teamId: p.teamId, points: 2 });
+      out.nonOffense.push({ teamId: p.teamId, points: 2, kind: "safety" });
     } else if (RETURN_TD.test(p.text) || (/touchdown/i.test(p.type) && /return|defensive|blocked/i.test(p.type))) {
-      out.nonOffense.push({ teamId: p.teamId, points: 6 + tryPoints(p.text) });
+      // An interception or fumble return is the defense's; kicks, punts and blocks are special teams.
+      const defense = /interception|fumble/i.test(`${p.type} ${p.text}`) && !/kick|punt|blocked/i.test(p.type);
+      out.nonOffense.push({ teamId: p.teamId, points: 6 + tryPoints(p.text), kind: defense ? "defense" : "return" });
     }
   }
   return out;
@@ -466,8 +480,10 @@ export function scoringExtras(plays: ScoringPlay[]): ScoringExtras {
  * offense (return and defensive touchdowns, safeties), so a pick-six thrown by your offense
  * doesn't count against your defense. Never below 0.
  */
-export function pointsAgainstDefense(opponentScore: number, opponentId: string | undefined, extras: ScoringExtras): number {
-  const off = extras.nonOffense.filter((x) => x.teamId === opponentId).reduce((a, x) => a + x.points, 0);
+export function pointsAgainstDefense(opponentScore: number, opponentId: string | undefined, extras: ScoringExtras, dk = false): number {
+  // DraftKings counts the other team's kick, punt and blocked-kick return touchdowns against a
+  // defense too; only its defensive touchdowns and safeties (scored off your offense) are left out.
+  const off = extras.nonOffense.filter((x) => x.teamId === opponentId && (!dk || x.kind !== "return")).reduce((a, x) => a + x.points, 0);
   return Math.max(0, opponentScore - off);
 }
 
