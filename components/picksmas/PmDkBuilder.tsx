@@ -223,6 +223,18 @@ export function PmDkBuilder({
       </>
     );
   };
+  /** His game's start ("12:00 PM"), or Live / Final once it's under way. */
+  const startOf = (p: DkBuilderPlayer) => {
+    const g = gameOf.get(p.gameId);
+    return !g ? "" : g.status === "scheduled" ? timeOnly(g.startAt, timezone) : g.status === "final" ? "Final" : "Live";
+  };
+  /** The OPP column on wider screens: the matchup, its start time under it. */
+  const oppCell = (p: DkBuilderPlayer) => (
+    <span className="hidden min-w-0 text-[13px] leading-tight text-muted tabular-nums sm:block">
+      <span className="block whitespace-nowrap">{opp(p)}</span>
+      <span className="block text-[11px] whitespace-nowrap">{startOf(p)}</span>
+    </span>
+  );
   /** A player's ownership across the pool, once it locks. */
   const ownTag = (p: DkBuilderPlayer, inline = false) =>
     owned && owned[p.key] !== undefined ? (
@@ -346,9 +358,9 @@ export function PmDkBuilder({
                   <span className="text-xs font-semibold text-muted">{meta.kind === "tiers" ? `T${p.tier}` : p.position}</span>
                   <span className="min-w-0">
                     {nameCell(p)}
-                    <span className="block text-[11px] text-muted sm:hidden">{opp(p)}</span>
+                    <span className="block text-[11px] whitespace-nowrap text-muted sm:hidden">{opp(p)} · {startOf(p)}</span>
                   </span>
-                  <span className="hidden text-[13px] text-muted tabular-nums sm:block">{opp(p)}</span>
+                  {oppCell(p)}
                   <span className="justify-self-end tabular-nums">{p.fppg != null ? fmt(p.fppg) : "–"}</span>
                   <span className="justify-self-end font-semibold tabular-nums">{meta.cap ? money(p.salary ?? 0) : <span className="text-xs text-muted">{p.position}</span>}</span>
                   <span className="flex justify-end">{addButtons(p)}</span>
@@ -422,10 +434,10 @@ export function PmDkBuilder({
                       <span className={`text-xs font-bold ${cpt ? "text-[#a8741a]" : "text-ink"}`}>{meta.kind === "tiers" ? `T${slot.slice(1)}` : slot}</span>
                       <span className="min-w-0">
                         {nameCell(p)}
-                        <span className="block text-[11px] text-muted sm:hidden">{opp(p)}</span>
+                        <span className="block text-[11px] whitespace-nowrap text-muted sm:hidden">{opp(p)} · {startOf(p)}</span>
                         {ownTag(p)}
                       </span>
-                      <span className="hidden text-[13px] text-muted tabular-nums sm:block">{opp(p)}</span>
+                      {oppCell(p)}
                       <span className="justify-self-end font-semibold tabular-nums">{fmt(Math.round(p.pts * (cpt ? 1.5 : 1) * 100) / 100)}</span>
                       <span className="justify-self-end font-semibold tabular-nums">{meta.cap ? price(p, slot) : `T${p.tier}`}</span>
                       <span className="flex justify-end">
@@ -445,10 +457,10 @@ export function PmDkBuilder({
                 <>
                   <span className="min-w-0">
                     {nameCell(p)}
-                    <span className="block text-[11px] text-muted sm:hidden">{opp(p)}</span>
+                    <span className="block text-[11px] whitespace-nowrap text-muted sm:hidden">{opp(p)} · {startOf(p)}</span>
                     {ownTag(p)}
                   </span>
-                  <span className="hidden text-[13px] text-muted tabular-nums sm:block">{opp(p)}</span>
+                  {oppCell(p)}
                   <span className="justify-self-end tabular-nums">{started ? fmt(Math.round(p.pts * (cpt ? 1.5 : 1) * 100) / 100) : p.fppg != null ? fmt(p.fppg) : "–"}</span>
                   <span className="justify-self-end font-semibold tabular-nums">{meta.cap ? price(p, slot) : `T${p.tier}`}</span>
                   <span className="flex justify-end">
@@ -506,10 +518,7 @@ export function PmDkBuilder({
     ) : (
       <TeamLogo abbr={p.teamAbbr} className="size-10" />
     );
-  const when = (p: DkBuilderPlayer) => {
-    const g = gameOf.get(p.gameId);
-    return !g ? "" : g.status === "scheduled" ? timeOnly(g.startAt, timezone) : g.status === "final" ? "Final" : "Live";
-  };
+  const when = startOf;
   const pointsOrAvg = (p: DkBuilderPlayer, slot: string) =>
     started ? `${fmt(Math.round(p.pts * (slot === "CPT" ? 1.5 : 1) * 100) / 100)} pts` : `FPPG ${p.fppg != null ? fmt(p.fppg) : "–"}`;
   const spotLabel = (slot: string) => (meta.kind === "tiers" ? `T${slot.slice(1)}` : slot);
