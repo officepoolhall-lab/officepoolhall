@@ -18,6 +18,7 @@ import { poolFormat } from "@/lib/formats";
 import { survivorStandings } from "@/lib/survivor";
 import { getSurvivor } from "@/lib/survivorData";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { entryName, getEntryNames } from "@/lib/bench";
 
 export const metadata: Metadata = { title: "Slate editor" };
 
@@ -290,10 +291,13 @@ export default async function SlateAdminPage({ params, searchParams }: PageProps
   }
 
   async function PublishedSummary({ slug, slate }: { slug: string; slate: NonNullable<typeof slates>[number] }) {
-    const [games, { data: allProgress }] = await Promise.all([
+    const [games, { data: rawProgress }, names] = await Promise.all([
       getSlateGames(ctx, slate.id),
       ctx.supabase.rpc("slate_progress", { p_slate_id: slate.id }),
+      getEntryNames(ctx.supabase, ctx.pool.id),
     ]);
+    // Each entry by its name in this pool.
+    const allProgress = rawProgress?.map((p) => ({ ...p, display_name: entryName(names, p.user_id, p.display_name) })) ?? null;
     // Survivor: one pick a week (in survivor_picks), from the entries still in this week. Here,
     // on Commissioner → Slate, is where a commissioner makes or fixes someone's pick.
     const survivor = poolFormat(ctx.pool.settings) === "survivor";

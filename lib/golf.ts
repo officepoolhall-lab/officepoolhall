@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getPoolBase, type PoolBase } from "./pool";
 import { fromZonedTime } from "date-fns-tz";
 import { getViewerTimeZone } from "./viewerTime";
-import { getBenchedIds } from "./bench";
+import { entryName, getBenchedIds, getEntryNames } from "./bench";
 
 /** Golf times show in Central unless the viewer's browser reports another zone. */
 export const GOLF_TZ = "America/Chicago";
@@ -235,7 +235,8 @@ export const getGolfStandings = cache(async (ctx: PoolBase): Promise<GolfStandin
       .order("user_id")
       .range(from, to),
   );
-  return rows.map((s) => ({ ...s, season_earnings: Number(s.season_earnings) }));
+  const names = await getEntryNames(ctx.supabase, ctx.pool.id);
+  return rows.map((s) => ({ ...s, display_name: entryName(names, s.user_id, s.display_name), season_earnings: Number(s.season_earnings) }));
 });
 
 /** Every entry in the pool (all pages), for Standings and the Grid. */
@@ -249,10 +250,10 @@ export const getGolfMembers = cache(async (ctx: PoolBase): Promise<{ user_id: st
       .order("user_id")
       .range(from, to),
   );
-  const benched = await getBenchedIds(ctx.supabase, ctx.pool.id);
+  const [benched, names] = await Promise.all([getBenchedIds(ctx.supabase, ctx.pool.id), getEntryNames(ctx.supabase, ctx.pool.id)]);
   return rows.filter((m) => !benched.has(m.user_id)).map((m) => ({
     user_id: m.user_id,
-    display_name: (m.profile as { display_name: string } | null)?.display_name ?? "Player",
+    display_name: entryName(names, m.user_id, (m.profile as { display_name: string } | null)?.display_name ?? "Player"),
   }));
 });
 
