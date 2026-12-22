@@ -1,5 +1,5 @@
 import "server-only";
-import { getBenchedIds } from "./bench";
+import { entryName, getBenchedIds, getEntryNames } from "./bench";
 import { getGameSummary } from "./gameSummary";
 import type { PoolBase, SlateGame } from "./pool";
 import { fresh } from "./microCache";
@@ -72,6 +72,7 @@ async function readPf(ctx: PoolBase) {
     db.from("pool_members").select("user_id, profile:profiles!inner ( display_name )").eq("pool_id", ctx.pool.id),
     getBenchedIds(ctx.supabase, ctx.pool.id),
   ]);
+  const names = await getEntryNames(ctx.supabase, ctx.pool.id);
   const teams: PfTeam[] = ((teamRows ?? []) as Row[])
     .map((r) => ({ id: r.team.id, espnId: r.team.espn_id, name: r.team.short_name ?? r.team.name, abbreviation: r.team.abbreviation, logo_url: r.team.logo_url }))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -95,7 +96,7 @@ async function readPf(ctx: PoolBase) {
     .filter((m) => !benched.has(m.user_id))
     .map((m) => ({
       userId: m.user_id,
-      name: m.profile.display_name,
+      name: entryName(names, m.user_id, m.profile.display_name),
       playerIds: lineupOf.get(m.user_id) ?? [],
       ...(settings.style === "weekly" ? { weekly: weeklyOf.get(m.user_id) ?? Array.from({ length: WEEKLY_ROUNDS }, () => null) } : {}),
     }));

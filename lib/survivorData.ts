@@ -1,5 +1,5 @@
 import "server-only";
-import { getBenchedIds } from "./bench";
+import { entryName, getBenchedIds, getEntryNames } from "./bench";
 import { hasStarted } from "./locks";
 import { espnDate, fetchLiveDetails, orientLive } from "./liveClock";
 import { getTeamRecords } from "./teamRecords";
@@ -79,9 +79,10 @@ export async function getSurvivor(ctx: PoolBase, revealFor?: string) {
   const picks: SvPick[] = ((pickRows ?? []) as Row[])
     .map((p) => ({ slateId: p.slate_id, userId: p.user_id, gameId: p.game_id, teamId: p.team_id }))
     .filter((p) => p.userId === ctx.entryUserId || p.userId === revealFor || started.has(p.gameId));
+  const names = await getEntryNames(ctx.supabase, ctx.pool.id);
   const members: SvMember[] = ((memberRows ?? []) as Row[])
     .filter((m) => !benched.has(m.user_id))
-    .map((m) => ({ userId: m.user_id, name: m.profile.display_name, joinedAt: m.joined_at }));
+    .map((m) => ({ userId: m.user_id, name: entryName(names, m.user_id, m.profile.display_name), joinedAt: m.joined_at }));
   // Who has asked to split, and for which week (requests don't carry over).
   const splitRequests = new Map(((reqRows ?? []) as Row[]).map((r) => [r.user_id as string, r.slate_id as string | null]));
   const s0 = ((splitRows ?? []) as Row[])[0];

@@ -22,6 +22,7 @@ import { getTeamRecords } from "@/lib/teamRecords";
 import { withLiveClocks } from "@/lib/liveClock";
 import { PickBoard } from "./PickBoard";
 import { teamSport } from "@/lib/sports";
+import { entryName, getEntryNames } from "@/lib/bench";
 
 export const metadata: Metadata = { title: "My Picks" };
 
@@ -89,7 +90,9 @@ export default async function PicksPage({ params, searchParams }: PageProps<"/p/
       ? ctx.supabase.rpc("member_picks", { p_slate_id: slate.id, p_user_id: forUserId })
       : ctx.supabase.from("picks").select("*").eq("slate_id", slate.id).eq("user_id", ctx.entryUserId),
     forUserId
-      ? ctx.supabase.from("profiles").select("display_name").eq("id", forUserId).maybeSingle().then(({ data }) => data?.display_name ?? "player")
+      ? Promise.all([ctx.supabase.from("profiles").select("display_name").eq("id", forUserId).maybeSingle(), getEntryNames(ctx.supabase, ctx.pool.id)]).then(
+          ([{ data }, names]) => entryName(names, forUserId, data?.display_name ?? "player"),
+        )
       : null,
     // The week's official total (it includes a missed week's last-place score).
     ctx.supabase.from("slate_scores").select("points, wins, losses, pushes").eq("slate_id", slate.id).eq("user_id", userId).maybeSingle(),

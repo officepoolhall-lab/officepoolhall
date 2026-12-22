@@ -7,6 +7,7 @@ import { getPoolContext } from "@/lib/pool";
 import { BracketBoard } from "./BracketBoard";
 import { isPickX } from "@/lib/pickx";
 import { PickXBracketPage } from "@/components/pickx/PickXPages";
+import { entryName, getEntryNames } from "@/lib/bench";
 
 export const metadata: Metadata = { title: "NCAA Bracket" };
 
@@ -39,11 +40,12 @@ export default async function BracketPage({ params, searchParams }: PageProps<"/
   // eslint-disable-next-line react-hooks/purity -- render-time snapshot; the database enforces the lock
   const locked = new Date(bracket.lockAt).getTime() <= Date.now();
 
-  const [[entry], { data: profile }] = await Promise.all([
+  const [[entry], { data: profile }, names] = await Promise.all([
     getBracketEntries(ctx, bracket.id, viewing),
     mine ? Promise.resolve({ data: null }) : ctx.supabase.from("profiles").select("display_name").eq("id", viewing).maybeSingle(),
+    getEntryNames(ctx.supabase, ctx.pool.id),
   ]);
-  const name = profile?.display_name ?? "Player";
+  const name = entryName(names, viewing, profile?.display_name ?? "Player");
 
   // Someone else's bracket stays private until the lock (RLS returns nothing before then).
   if (!mine && !forUserId && !locked) {

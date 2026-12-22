@@ -9,6 +9,7 @@ import { getBracket, getBracketEntries } from "@/lib/brackets";
 import { PrintableBracket } from "@/components/pickx/PickXBracket";
 import { Wordmark } from "@/components/ui";
 import { PrintNow } from "./PrintNow";
+import { entryName, getEntryNames } from "@/lib/bench";
 
 export const metadata: Metadata = { title: "Bracket" };
 
@@ -35,14 +36,15 @@ export default async function PrintBracketPage({ params, searchParams }: PagePro
   let live = empty;
   let filled: { champion: string | null; name: string } | undefined;
   if (!pickX && typeof user === "string") {
-    const [[entry], { data: profile }] = await Promise.all([
+    const [[entry], { data: profile }, names] = await Promise.all([
       getBracketEntries(ctx, bracket.id, user),
       ctx.supabase.from("profiles").select("display_name").eq("id", user).maybeSingle(),
+      getEntryNames(ctx.supabase, ctx.pool.id),
     ]);
     if (!entry) notFound();
     const p = picksBracket(empty, entry.picks);
     live = p.b;
-    filled = { champion: p.champion, name: profile?.display_name ?? "" };
+    filled = { champion: p.champion, name: entryName(names, user, profile?.display_name ?? "") };
   }
   return (
     // Always the light colors, on screen and on paper.

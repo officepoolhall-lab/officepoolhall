@@ -6,8 +6,9 @@ import type { PoolBase } from "@/lib/pool";
 import { ActionForm, SubmitButton } from "@/components/ActionForm";
 import { RosterNote } from "@/components/RosterNote";
 import { RosterActions } from "@/components/RosterActions";
-import { getBenchedIds } from "@/lib/bench";
-import { assignEntryEmail, assignEntryEmails, disableGuestInvite, removeGuest, removeMember, benchMember, unbenchMember, rotateGuestInvite, rotateInvite, setCoCommissioner, setMemberNote, setPaid } from "@/app/p/[slug]/admin/actions";
+import { entryName, getBenchedIds, getEntryNames } from "@/lib/bench";
+import { assignEntryEmail, assignEntryEmails, disableGuestInvite, removeGuest, removeMember, benchMember, unbenchMember, renameEntry, rotateGuestInvite, rotateInvite, setCoCommissioner, setMemberNote, setPaid } from "@/app/p/[slug]/admin/actions";
+import { EntryRename } from "@/components/EntryRename";
 
 /**
  * The commissioner's roster, the same for every sport: the invite link, every entry with its
@@ -78,11 +79,13 @@ export async function AdminRoster({
   const link = invite ? `${appUrl}/join/${invite.token}` : null;
   const guestLink = guestInvite ? `${appUrl}/join/${guestInvite.token}` : null;
   const fee = Number(ctx.pool.entry_fee);
-  const benched = await getBenchedIds(ctx.supabase, ctx.pool.id);
+  const [benched, entryNames] = await Promise.all([getBenchedIds(ctx.supabase, ctx.pool.id), getEntryNames(ctx.supabase, ctx.pool.id)]);
+  // The name each entry goes by in this pool (the commissioner's, else the account name).
+  const nameOf = (m: { user_id: string; profile: { display_name: string } }) => entryName(entryNames, m.user_id, m.profile.display_name);
   const paidCount = members?.filter((m) => m.paid && !benched.has(m.user_id)).length ?? 0;
   // Alphabetical by name as shown ("First Last"), ignoring case and accents.
   const byName = [...(members ?? [])].sort((a, b) =>
-    a.profile.display_name.localeCompare(b.profile.display_name, "en", { sensitivity: "base" }),
+    nameOf(a).localeCompare(nameOf(b), "en", { sensitivity: "base" }),
   );
 
   const stat = (label: string, value: string) => (
@@ -105,11 +108,14 @@ export async function AdminRoster({
               {/* Name, with who's online, the commissioner tag and any co-managers. */}
               <div className={`${CELL.name} min-w-0`}>
                 <span className="block truncate text-[15px] font-medium">
-                  {m.profile.display_name}
+                  {nameOf(m)}
                   {/* Green when they're on the site right now (components/PoolPresence). */}
                   <OnlineDot userId={m.user_id} className="ml-1.5 align-middle" />
                   {roleTag(m) && <span className="ml-1.5 text-xs font-normal text-muted">{roleTag(m)}</span>}
                 </span>
+                {/* Renamed for this pool: the account's own name, and the rename control. */}
+                {entryNames.has(m.user_id) && <span className="block truncate text-xs text-muted">Account name: {m.profile.display_name}</span>}
+                <EntryRename current={entryNames.get(m.user_id) ?? ""} accountName={m.profile.display_name} action={renameEntry.bind(null, slug, m.user_id)} />
                 {/* People this player invited to help run their entry. */}
                 {(comanagersOf.get(m.user_id) ?? []).map((c) => (
                   <span key={c.manager_id} className="block truncate text-xs text-muted" title={c.email}>
@@ -158,14 +164,14 @@ export async function AdminRoster({
               </form>
 
               <div className={CELL.notes}>
-                <RosterNote initial={noteOf.get(m.user_id) ?? ""} save={setMemberNote.bind(null, slug, m.user_id)} label={`Notes on ${m.profile.display_name}`} />
+                <RosterNote initial={noteOf.get(m.user_id) ?? ""} save={setMemberNote.bind(null, slug, m.user_id)} label={`Notes on ${nameOf(m)}`} />
               </div>
 
               <div className={CELL.remove}>
                 {/* Not on yourself or the main commissioner; another commissioner only for the main one. */}
                 {m.user_id !== ctx.user.id && m.user_id !== owner && (iAmOwner || m.role !== "commissioner") && (
                   <RosterActions
-                    name={m.profile.display_name}
+                    name={nameOf(m)}
                     benched={benched.has(m.user_id)}
                     bench={benchMember.bind(null, slug, m.user_id)}
                     unbench={unbenchMember.bind(null, slug, m.user_id)}

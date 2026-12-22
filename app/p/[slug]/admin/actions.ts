@@ -467,6 +467,25 @@ export async function setCoCommissioner(slug: string, userId: string, on: boolea
   revalidatePath(`/p/${slug}`, "layout");
 }
 
+/**
+ * Rename an entry for this pool only (the person's account name, and their name in other pools,
+ * stay as they are). Empty goes back to the account name. Any commissioner.
+ */
+export async function renameEntry(slug: string, userId: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const ctx = await requirePoolCommissioner(slug);
+  const name = String(form.get("entry_name") ?? "").replace(/\s+/g, " ").trim();
+  if (name.length > 40) return { error: "Keep the name to 40 characters." };
+  const { error } = await ctx.supabase
+    .from("pool_members")
+    .update({ entry_name: name || null } as never)
+    .eq("pool_id", ctx.pool.id)
+    .eq("user_id", userId);
+  if (error) return { error: /entry_name/.test(error.message) ? "Entry names need the latest database update (migration 090)." : "Couldn't rename that entry." };
+  revalidateRoster(slug);
+  revalidatePath(`/p/${slug}`, "layout");
+  return { ok: name ? `Renamed to ${name}.` : "Back to their account name." };
+}
+
 /** Bench an entry: it sits out (no picks, out of the standings) but keeps its spot. */
 export async function benchMember(slug: string, userId: string) {
   const ctx = await requirePoolCommissioner(slug);
