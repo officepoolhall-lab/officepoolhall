@@ -409,7 +409,7 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
         <>
         {/* How this contest is scored: hover or tap the (i). */}
         <div className="mb-2 flex justify-end text-sm text-muted">
-          <span className="flex items-center gap-1.5">Scoring: <PmScoringInfo contest={tab} statLabel={st?.label} /></span>
+          <span className="flex items-center gap-1.5">How it&apos;s scored <PmScoringInfo contest={tab} statLabel={st?.label} /></span>
         </div>
         <LineupStandings
           earned={allDecided(gamesFor(tab)) ? Object.fromEntries(overall.flatMap((o) => (o.byContest[tab as PmContest] ? [[o.userId, o.byContest[tab as PmContest]!.points]] : []))) : null}
