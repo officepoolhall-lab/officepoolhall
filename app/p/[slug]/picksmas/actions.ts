@@ -39,6 +39,17 @@ export async function savePicksmasPick(slug: string, gameId: string, kind: "ats"
   return {};
 }
 
+/** Take back a spread or total pick (clicked again), before its game starts. */
+export async function clearPicksmasPick(slug: string, gameId: string, kind: "ats" | "ou"): Promise<{ error?: string }> {
+  const ctx = await getPoolBase(slug);
+  if (ctx.isGuest) return { error: "Guests can't make picks." };
+  if (ctx.managing) return { error: "Only the entry's owner can make Picksmas picks for now." };
+  const { error } = await dbOf(ctx).rpc("clear_picksmas_pick" as never, { p_pool_id: ctx.pool.id, p_game_id: gameId, p_kind: kind } as never);
+  if (error) return { error: error.code === "P0001" ? error.message : message(error) };
+  refresh(slug);
+  return {};
+}
+
 /** The tiebreaker guess: total points in the tiebreaker game. */
 export async function savePicksmasTiebreak(slug: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getPoolBase(slug);

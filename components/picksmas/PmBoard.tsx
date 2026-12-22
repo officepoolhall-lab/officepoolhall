@@ -5,7 +5,7 @@ import { Cell, LiveDot, LockIcon, TeamLogo } from "@/components/ui";
 import { FitText } from "@/components/FitText";
 import { formatDuration, formatSpread, timeOnly } from "@/lib/format";
 import { pickResult, pmLocked, type PmGame, type PmPick, type PmResult } from "@/lib/picksmas";
-import { savePicksmasPick } from "@/app/p/[slug]/picksmas/actions";
+import { clearPicksmasPick, savePicksmasPick } from "@/app/p/[slug]/picksmas/actions";
 import Link from "next/link";
 import { PmTeamCard } from "./PmTeamCard";
 
@@ -219,11 +219,12 @@ export function PmBoard({
 
   const pick = (g: PmGame, kind: "ats" | "ou", value: string) => {
     const before = choices[g.id] ?? { ats: null, ou: null };
-    if ((kind === "ats" ? before.ats : before.ou) === value) return;
-    setChoices((c) => ({ ...c, [g.id]: { ...before, [kind]: value } }));
+    // Clicking the side already picked takes the pick back.
+    const clearing = (kind === "ats" ? before.ats : before.ou) === value;
+    setChoices((c) => ({ ...c, [g.id]: { ...before, [kind]: clearing ? null : value } }));
     setNotice(null);
     start(async () => {
-      const r = await savePicksmasPick(slug, g.id, kind, value);
+      const r = clearing ? await clearPicksmasPick(slug, g.id, kind) : await savePicksmasPick(slug, g.id, kind, value);
       if (r.error) {
         setChoices((c) => ({ ...c, [g.id]: before }));
         setNotice(r.error);
