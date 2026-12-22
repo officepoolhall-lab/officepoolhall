@@ -85,15 +85,16 @@ export async function importDkSalaries(poolId: string, contest: string, text: st
   const c = { pos: col("Position"), name: col("Name"), id: col("ID"), roster: col("Roster Position"), salary: col("Salary"), team: col("TeamAbbrev"), game: col("Game Info"), status: col("Status") };
   if (c.name < 0 || c.roster < 0 || c.team < 0) return { matched: 0, total: 0, unmatched: [], error: "That doesn't look like a DraftKings player list (DKSalaries.csv)." };
 
-  // Each DraftKings player once: a Showdown lists him twice (Captain, and FLEX or UTIL), with
-  // the Captain's 1.5x salary; the site keeps his base salary and works out the Captain's.
+  // Each DraftKings player once: a Showdown lists him twice (Captain, and FLEX or UTIL, each
+  // with its own DraftKings ID), with the Captain's 1.5x salary; the site keeps his base salary
+  // and works out the Captain's. So rows are joined by name and team, not ID.
   type DkRow = { name: string; team: string; position: string; spots: Set<string>; salary: number | null; tier: number | null; status: string; game: string };
   const byId = new Map<string, DkRow>();
   for (const line of lines.slice(1)) {
     const f = splitCsv(line);
     const name = f[c.name] ?? "";
     if (!name) continue;
-    const id = (c.id >= 0 ? f[c.id] : "") || `${name}|${f[c.team]}`;
+    const id = `${normalName(name)}|${team(f[c.team] ?? "")}`;
     const roster = (f[c.roster] ?? "").toUpperCase();
     const salary = Number(f[c.salary] ?? "");
     const row = byId.get(id) ?? { name, team: team(f[c.team] ?? ""), position: (f[c.pos] ?? "").toUpperCase(), spots: new Set<string>(), salary: null, tier: null, status: (f[c.status] ?? "").toUpperCase(), game: f[c.game] ?? "" };
@@ -142,6 +143,7 @@ export async function importDkSalaries(poolId: string, contest: string, text: st
   }
 
   const out: Row[] = [];
+  const taken = new Set<string>();
   const unmatched: string[] = [];
   const statusUpdates: { key: string; status: string }[] = [];
   const now = new Date().toISOString();
@@ -158,6 +160,9 @@ export async function importDkSalaries(poolId: string, contest: string, text: st
     }
     // The spots he fills: DraftKings' (a Showdown's FLEX/UTIL and CPT; Tiers' tier).
     const spots = [...r.spots];
+    const key = `${p.league}:${p.espn_id}`;
+    if (taken.has(key)) continue;
+    taken.add(key);
     out.push({ pool_id: poolId, contest, player_key: `${p.league}:${p.espn_id}`, salary: meta.kind === "tiers" ? null : r.salary, tier: meta.kind === "tiers" ? r.tier : null, positions: spots, source: "dk", updated_at: now });
     // DraftKings' injury designations that keep a player out.
     if (/^(O|OUT|IR|SUSP|NA)$/.test(r.status)) statusUpdates.push({ key: String(p.espn_id), status: r.status === "O" ? "OUT" : r.status });
