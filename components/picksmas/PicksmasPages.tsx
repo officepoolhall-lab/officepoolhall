@@ -385,6 +385,17 @@ export async function PmStandingsPage({ ctx, slug, tab: tabParam }: { ctx: PoolB
       : tab === "overall"
         ? `Each correct spread or total pick earns ${fmt(perPick)} points (a push ${fmt(pushPoints(perPick))}). Every other contest's finish earns points: 1st of ${n} earns ${n}, down to 1 for last; ties split them.`
         : `Points here are the lineup's total. For the overall standings, 1st of ${n} earns ${n} points, down to 1 for last; ties split them.`;
+  // Nothing to rank until the first game starts (Home still lists who's in the pool).
+  if (!d.games.some((g) => pmLocked(g, now))) {
+    return (
+      <div data-wide>
+        <Snowfall />
+        <ChristmasLights className="-mt-2 mb-2" />
+        <PoolPageHeader title="Standings" now={now} timezone={tz} />
+        <Empty>Standings information will be available when games begin.</Empty>
+      </div>
+    );
+  }
   return (
     <div data-wide>
       <AutoRefresh active={d.games.some(live)} seconds={60} />
