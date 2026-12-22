@@ -7,7 +7,7 @@ import { ActionForm, SubmitButton } from "@/components/ActionForm";
 import { RosterNote } from "@/components/RosterNote";
 import { RosterActions } from "@/components/RosterActions";
 import { getBenchedIds } from "@/lib/bench";
-import { assignEntryEmail, assignEntryEmails, disableGuestInvite, removeGuest, removeMember, benchMember, unbenchMember, rotateGuestInvite, rotateInvite, setMemberNote, setPaid } from "@/app/p/[slug]/admin/actions";
+import { assignEntryEmail, assignEntryEmails, disableGuestInvite, removeGuest, removeMember, benchMember, unbenchMember, rotateGuestInvite, rotateInvite, setCoCommissioner, setMemberNote, setPaid } from "@/app/p/[slug]/admin/actions";
 
 /**
  * The commissioner's roster, the same for every sport: the invite link, every entry with its
@@ -95,6 +95,11 @@ export async function AdminRoster({
 
   const active = byName.filter((m) => !benched.has(m.user_id));
   const benchedRows = byName.filter((m) => benched.has(m.user_id));
+  // The pool's main commissioner (who adds co-commissioners) and whether that's the viewer.
+  const owner = ctx.pool.commissioner_id;
+  const iAmOwner = ctx.user.id === owner;
+  const roleTag = (m: { user_id: string; role: string }) =>
+    m.role !== "commissioner" ? null : m.user_id === owner ? "Commissioner" : "Co-commissioner";
   const renderRow = (m: (typeof byName)[number]) => (
             <li key={m.user_id} className={ROW}>
               {/* Name, with who's online, the commissioner tag and any co-managers. */}
@@ -103,7 +108,7 @@ export async function AdminRoster({
                   {m.profile.display_name}
                   {/* Green when they're on the site right now (components/PoolPresence). */}
                   <OnlineDot userId={m.user_id} className="ml-1.5 align-middle" />
-                  {m.role === "commissioner" && <span className="ml-1.5 text-xs font-normal text-muted">Commissioner</span>}
+                  {roleTag(m) && <span className="ml-1.5 text-xs font-normal text-muted">{roleTag(m)}</span>}
                 </span>
                 {/* People this player invited to help run their entry. */}
                 {(comanagersOf.get(m.user_id) ?? []).map((c) => (
@@ -157,13 +162,15 @@ export async function AdminRoster({
               </div>
 
               <div className={CELL.remove}>
-                {m.user_id !== ctx.user.id && (
+                {/* Not on yourself or the main commissioner; another commissioner only for the main one. */}
+                {m.user_id !== ctx.user.id && m.user_id !== owner && (iAmOwner || m.role !== "commissioner") && (
                   <RosterActions
                     name={m.profile.display_name}
                     benched={benched.has(m.user_id)}
                     bench={benchMember.bind(null, slug, m.user_id)}
                     unbench={unbenchMember.bind(null, slug, m.user_id)}
                     remove={removeMember.bind(null, slug, m.user_id)}
+                    coCommissioner={iAmOwner ? { on: m.role === "commissioner", toggle: setCoCommissioner.bind(null, slug, m.user_id, m.role !== "commissioner") } : undefined}
                   />
                 )}
               </div>
