@@ -15,8 +15,13 @@ function seasonEnd(sport: string, season: number): number {
   return Infinity;
 }
 
-/** No more games count: the season is over and nothing on a published week is still to be played. */
+/**
+ * No more games count: the commissioner finalized the pool (its standings are saved as final, even
+ * before the sport's season ends, as a Supercontest that stops before the bowls does), or the
+ * season is over and nothing on a published week is still to be played.
+ */
 export const weeklySeasonFinal = cache(async (ctx: PoolBase): Promise<boolean> => {
+  if ((ctx.pool as { status?: string }).status === "final") return true;
   if (Date.now() < seasonEnd(ctx.pool.sport, ctx.pool.season)) return false;
   const slates = await getPublishedSlates(ctx);
   if (!slates.length) return false;
