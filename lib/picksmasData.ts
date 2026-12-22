@@ -383,7 +383,7 @@ async function nflBox(poolId: string, espnGameId: string, live: boolean): Promis
     const oppSide = sum.home?.id === box.teamId ? sum.away : sum.home;
     const oppScore = Number(oppSide?.score ?? 0) || 0;
     const safeties = extras.safeties.filter((t) => t === box.teamId).length;
-    const d = defLine(box, opponent, pointsAgainstDefense(oppScore, opponent?.teamId, extras), safeties);
+    const d = defLine(box, opponent, pointsAgainstDefense(oppScore, opponent?.teamId, extras, true), safeties);
     out.set(`dst-${box.teamId}`, { DKFP: defPoints(d, DK_NFL_SCORING), SACK: d.sacks, INT: d.ints, FR: d.fumRec, TD: d.td, PA: d.pointsAllowed });
   }
   return out;
@@ -620,9 +620,11 @@ export async function buildDkEstimates(pool: PoolLike, force = false, estimate =
         const p = queue.shift()!;
         const avg = await seasonAverage(p.league, seasonOf(p.league, date), String(p.espn_id));
         if (avg === null) continue;
-        p.fppg = avg.fppg;
-        p.averages = avg.averages;
-        await db.from("picksmas_players").update({ fppg: avg.fppg, averages: avg.averages }).eq("pool_id", pool.id).eq("league", p.league).eq("espn_id", p.espn_id);
+        // DraftKings' own average (from an imported file) stays the player's FPPG.
+        const dkAvg = (p.averages as Record<string, number> | null)?.DKFPPG;
+        p.fppg = dkAvg ?? avg.fppg;
+        p.averages = dkAvg === undefined ? avg.averages : { ...(avg.averages ?? {}), DKFPPG: dkAvg };
+        await db.from("picksmas_players").update({ fppg: p.fppg, averages: p.averages }).eq("pool_id", pool.id).eq("league", p.league).eq("espn_id", p.espn_id);
       }
     }),
   );

@@ -97,6 +97,7 @@ export const DK_NFL_SCORING: PfScoring = {
   bonus_pass_300: 3,
   bonus_rush_100: 3,
   bonus_rec_100: 3,
+  ret_td: 6,
   fg: 3,
   fg_40: 4,
   fg_50: 5,
@@ -251,14 +252,32 @@ export function expandLog(names: string[], values: string[]): Record<string, num
   names.forEach((name, i) => {
     const raw = String(values[i] ?? "");
     const ks = name.split("-");
-    const vs = raw.split("-");
+    // "5-11" (made-attempted) splits; a single stat keeps its sign ("-4" rushing yards).
+    const vs = ks.length > 1 ? raw.split("-") : [raw];
     ks.forEach((k, j) => {
-      const n = Number(String(vs[ks.length > 1 ? j : 0] ?? "").replace(/[+,]/g, ""));
+      const n = Number(String(vs[j] ?? "").replace(/[+,]/g, ""));
       // The first of a repeated name wins (an NFL log can list "fumbles" twice).
       if (Number.isFinite(n) && !(k in out)) out[k] = n;
     });
   });
   return out;
+}
+
+/**
+ * A kicker's field goals by distance (3 under 40 yards, 4 from 40-49, 5 from 50), from the log's
+ * by-distance columns ("fieldGoalsMade40_49"); without them, 3.5 each.
+ */
+function fieldGoalPoints(s: Record<string, number>): number {
+  let pts = 0;
+  let found = false;
+  for (const [k, n] of Object.entries(s)) {
+    const m = k.match(/^fieldGoalsMade(\d+)(?:_\d+)?(?:Plus)?$/);
+    if (!m || !n) continue;
+    found = true;
+    const from = Number(m[1]);
+    pts += n * (from >= 50 ? 5 : from >= 40 ? 4 : 3);
+  }
+  return found ? pts : (s.fieldGoalsMade ?? 0) * 3.5;
 }
 
 /** DraftKings points for one game-log row (named stats, from expandLog). */
@@ -286,7 +305,10 @@ export function logPoints(league: PicksmasLeague, s: Record<string, number>): nu
     (passYds >= 300 ? 3 : 0) +
     (rushYds >= 100 ? 3 : 0) +
     (recYds >= 100 ? 3 : 0) +
-    v("fieldGoalsMade") * 3.5 +
+    // Two-point conversions and return touchdowns, when the log has them.
+    2 * (v("twoPointPassConvs") + v("twoPointRushConvs") + v("twoPointRecConvs")) +
+    6 * (v("kickReturnTouchdowns") + v("puntReturnTouchdowns")) +
+    fieldGoalPoints(s) +
     v("extraPointsMade");
   return Math.round(pts * 100) / 100;
 }
