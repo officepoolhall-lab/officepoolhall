@@ -20,8 +20,8 @@ import { useFitScreen } from "./useFitScreen";
 // each column sortable; + to add), and the lineup on the left (each roster spot; salary left and
 // per open spot). A + fills the first open spot he fits; with Auto advance on, the position chips
 // then jump to the next open spot. Every change saves at once, and the database checks the cap,
-// the spots and the locks again. In a Showdown a player goes in as Captain (1.5x salary and
-// points) or in a flex spot. A player's name opens his card (season stats and recent games).
+// the spots and the locks again. In a Showdown the Captain (1.5x salary and points) is always
+// picked first, with the list at Captain prices; then the flex spots, at regular prices. A player's name opens his card (season stats and recent games).
 // Each player locks when his game starts. On a desktop or laptop the player list
 // scrolls on its own and ends at the bottom of the window, so the page itself doesn't scroll.
 // On phones it works the way the DraftKings app does: the lineup first, one row per spot
@@ -148,16 +148,15 @@ export function PmDkBuilder({
     if (readOnly || !p || locked(p)) return;
     save(lineup.map((k, j) => (j === i ? "" : k)));
   };
-  /** Add a player: to a given spot ("CPT" or the flex spot in a Showdown), else the first he fits. */
-  const add = (p: DkBuilderPlayer, as?: "CPT" | "FLEX") => {
+  /** A Showdown's Captain comes first: until he's picked, every pick is the Captain. */
+  const needCaptain = meta.kind === "showdown" && !lineup[0];
+  /** Add a player: a Showdown's Captain first, then its flex spots; otherwise the first spot he fits. */
+  const add = (p: DkBuilderPlayer) => {
     if (readOnly || locked(p)) return;
     const at = lineup.indexOf(p.key);
     if (at >= 0) return drop(at);
-    let i: number;
-    if (as === "CPT") i = lineup[0] ? -1 : 0;
-    else if (as === "FLEX") i = meta.slots.findIndex((s, j) => j > 0 && !lineup[j]);
-    else i = slotFor(meta, lineup, p);
-    if (i < 0) return setNotice(as === "CPT" ? "Your Captain spot is taken. Drop him first." : lineup.every(Boolean) ? "Your lineup is full. Drop a player first." : "No open spot fits him. Drop a player first.");
+    const i = meta.kind === "showdown" ? (needCaptain ? 0 : meta.slots.findIndex((s, j) => j > 0 && !lineup[j])) : slotFor(meta, lineup, p);
+    if (i < 0) return setNotice(lineup.every(Boolean) ? "Your lineup is full. Drop a player first." : "No open spot fits him. Drop a player first.");
     save(lineup.map((k, j) => (j === i ? p.key : k)));
   };
   /** Phones: put a player in the spot whose list is open (moving him if he's in another spot). */
@@ -263,19 +262,8 @@ export function PmDkBuilder({
           ✓
         </button>
       );
-    if (meta.kind === "showdown")
-      return (
-        <span className="flex shrink-0 gap-1">
-          <button type="button" onClick={() => (add(p, "CPT"), after?.())} aria-label={`${p.name} as Captain, ${money(capCost("CPT", p.salary))}`} className="grid h-7 w-10 cursor-pointer place-items-center rounded-full bg-surface text-[11px] font-bold text-[#a8741a] transition hover:ring-1 hover:ring-accent">
-            CPT
-          </button>
-          <button type="button" onClick={() => (add(p, "FLEX"), after?.())} aria-label={`Add ${p.name}`} className={`${round} bg-surface text-accent hover:ring-1 hover:ring-accent`}>
-            +
-          </button>
-        </span>
-      );
     return (
-      <button type="button" onClick={() => (add(p), after?.())} aria-label={`Add ${p.name}`} className={`${round} bg-surface text-accent hover:ring-1 hover:ring-accent`}>
+      <button type="button" onClick={() => (add(p), after?.())} aria-label={needCaptain ? `${p.name} as Captain, ${money(capCost("CPT", p.salary))}` : `Add ${p.name}`} className={`${round} bg-surface text-accent hover:ring-1 hover:ring-accent`}>
         +
       </button>
     );
@@ -284,10 +272,7 @@ export function PmDkBuilder({
   const tabLabel = (t: string) => (t === "ALL" ? "All" : meta.kind === "tiers" ? `Tier ${t.slice(1)}` : t);
   const price = (p: DkBuilderPlayer, slot?: string) => (meta.cap ? money(capCost(slot ?? "", p.salary)) : `Tier ${p.tier}`);
   // Players: POS, PLAYER, OPP (from sm up), FPPG, SALARY (Tiers: the position), add.
-  const cols =
-    meta.kind === "showdown"
-      ? "grid grid-cols-[2.25rem_minmax(0,1fr)_3rem_4rem_5.25rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_6rem_3.25rem_4.25rem_5.25rem] items-center gap-2"
-      : "grid grid-cols-[2.25rem_minmax(0,1fr)_3rem_4rem_1.75rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_6rem_3.25rem_4.25rem_1.75rem] items-center gap-2";
+  const cols = "grid grid-cols-[2.25rem_minmax(0,1fr)_3rem_4rem_1.75rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_6rem_3.25rem_4.25rem_1.75rem] items-center gap-2";
   // Lineup: POS, PLAYER, OPP (from sm up), FPPG (points once games start), SALARY or TIER, remove.
   const lcols = "grid grid-cols-[2.5rem_minmax(0,1fr)_3rem_4rem_1.5rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_5.5rem_3rem_4rem_1.5rem] items-center gap-2";
 
@@ -350,6 +335,10 @@ export function PmDkBuilder({
             {meta.cap ? head("salary", "Salary", "justify-self-end") : <span className="justify-self-end">Pos</span>}
             <span />
           </div>
+          {/* Showdown: the Captain first, at his Captain price; then the flex spots at regular prices. */}
+          {meta.kind === "showdown" && !readOnly && (
+            <p className="py-1.5 text-xs font-medium text-muted">{needCaptain ? "Pick your Captain first. Prices shown are Captain prices (1.5x)." : "Captain set. Fill your 5 flex spots."}</p>
+          )}
           {/* The players scroll on their own, so the page stays put beside the lineup. */}
           <ul ref={listRef} className="max-h-[calc(100dvh-15rem)] divide-y divide-line overflow-y-auto overscroll-contain border-b border-line">
             {sorted.map((p) => {
@@ -362,7 +351,7 @@ export function PmDkBuilder({
                   </span>
                   {oppCell(p)}
                   <span className="justify-self-end tabular-nums">{p.fppg != null ? fmt(p.fppg) : "–"}</span>
-                  <span className="justify-self-end font-semibold tabular-nums">{meta.cap ? money(p.salary ?? 0) : <span className="text-xs text-muted">{p.position}</span>}</span>
+                  <span className="justify-self-end font-semibold tabular-nums">{meta.cap ? money(capCost(needCaptain ? "CPT" : "", p.salary)) : <span className="text-xs text-muted">{p.position}</span>}</span>
                   <span className="flex justify-end">{addButtons(p)}</span>
                 </li>
               );
@@ -603,7 +592,7 @@ export function PmDkBuilder({
               ) : readOnly ? (
                 <span className="text-[13px] text-faint">Empty</span>
               ) : (
-                <button type="button" onClick={() => setPick(i)} className="row-link flex min-h-12 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 text-left">
+                <button type="button" onClick={() => setPick(needCaptain ? 0 : i)} className="row-link flex min-h-12 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 text-left">
                   <span className="row-name text-[13px] font-medium tracking-wide text-muted uppercase transition">
                     Select {slotName(slot)}
                     {cpt && <span className="block text-[11px] tracking-normal normal-case">1.5x salary and points</span>}
