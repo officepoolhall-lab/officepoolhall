@@ -47,29 +47,20 @@ function sameKey(a: string, b: string): boolean {
 }
 
 /**
- * Whether the caller holds one of the project's server keys, in the apikey header (the new
- * secret keys) or as the bearer token, or a legacy service_role token. The gateway's JWT check
- * stays on for now, so a token's role can be trusted; it comes off (and the role test with it)
- * once the scheduler sends the new secret key.
+ * Whether the caller holds one of the project's secret keys, in the apikey header (as the
+ * scheduler sends it) or as the bearer token. The functions run with the gateway's JWT check off
+ * (it only understands Supabase's legacy keys), so this is what keeps everyone else out.
  */
-export function isServiceCaller(req: Request, trustJwtRole = true): boolean {
+export function isServiceCaller(req: Request): boolean {
   const keys = secretKeys();
   const bearer = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   const sent = [req.headers.get("apikey") ?? "", bearer].filter(Boolean);
-  if (sent.some((s) => keys.some((k) => sameKey(s, k)))) return true;
-  // The legacy service_role token, only where the gateway (JWT verification on) has checked its
-  // signature. A function deployed with verification off passes false.
-  if (!trustJwtRole) return false;
-  try {
-    return JSON.parse(atob(bearer.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "service_role";
-  } catch {
-    return false;
-  }
+  return sent.some((s) => keys.some((k) => sameKey(s, k)));
 }
 
 /** These jobs spend API quota, so only the server (pg_cron and the app's server actions) may run them. */
-export function requireServiceRole(req: Request, trustJwtRole = true): Response | null {
-  return isServiceCaller(req, trustJwtRole) ? null : json({ error: "service role required" }, 403);
+export function requireServiceRole(req: Request): Response | null {
+  return isServiceCaller(req) ? null : json({ error: "service role required" }, 403);
 }
 
 export function json(body: unknown, status = 200) {
