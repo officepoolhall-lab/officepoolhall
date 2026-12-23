@@ -4,8 +4,8 @@
 #     (all of them when _shared changed).
 #   - Run it by hand (Actions → Deploy edge functions → Run workflow) to deploy every function.
 # Needs one repository secret: SUPABASE_ACCESS_TOKEN (Supabase → Account → Access Tokens).
-# The gateway's JWT check is off (--no-verify-jwt): it only understands Supabase's legacy keys.
-# Each function admits only callers holding one of the project's secret keys (isServiceCaller).
+# JWT verification stays on (the CLI default) until the scheduler sends the new secret key: the
+# gateway checks the legacy service_role token's signature, and isServiceCaller its role.
 name: Deploy edge functions
 
 on:
@@ -48,6 +48,6 @@ jobs:
         run: |
           for f in ${{ steps.pick.outputs.list }}; do
             echo "::group::$f"
-            supabase functions deploy "$f" --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+            supabase functions deploy "$f" --project-ref "$PROJECT_REF" --yes
             echo "::endgroup::"
           done

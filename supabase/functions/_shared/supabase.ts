@@ -44,14 +44,21 @@ function sameKey(a: string, b: string): boolean {
 
 /**
  * Whether the caller holds one of the project's server keys, in the apikey header (the new
- * secret keys) or as the bearer token (the legacy service_role key, and the app's calls). These
- * functions run with the gateway's JWT check off (it only understands the legacy keys), so this
- * check is what keeps everyone else out.
+ * secret keys) or as the bearer token, or a legacy service_role token. The gateway's JWT check
+ * stays on for now, so a token's role can be trusted; it comes off (and the role test with it)
+ * once the scheduler sends the new secret key.
  */
 export function isServiceCaller(req: Request): boolean {
   const keys = secretKeys();
-  const sent = [req.headers.get("apikey") ?? "", req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? ""].filter(Boolean);
-  return sent.some((s) => keys.some((k) => sameKey(s, k)));
+  const bearer = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  const sent = [req.headers.get("apikey") ?? "", bearer].filter(Boolean);
+  if (sent.some((s) => keys.some((k) => sameKey(s, k)))) return true;
+  // The legacy service_role token: the gateway (JWT verification on) has checked its signature.
+  try {
+    return JSON.parse(atob(bearer.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "service_role";
+  } catch {
+    return false;
+  }
 }
 
 /** These jobs spend API quota, so only the server (pg_cron and the app's server actions) may run them. */
