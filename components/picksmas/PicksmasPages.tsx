@@ -6,6 +6,7 @@ import { Countdown } from "@/components/Countdown";
 import { FillColumn } from "@/components/FillColumn";
 import { FitText } from "@/components/FitText";
 import { FitName } from "@/components/FitName";
+import { PmOverallPhoneHead, PmOverallPhoneRow } from "./PmOverallPhone";
 import { PoolPageHeader } from "@/components/PoolPageHeader";
 import { CheckIcon, Empty, LockIcon, Medal, SectionLabel } from "@/components/ui";
 import { settingInput } from "@/components/SettingsUI";
@@ -310,10 +311,11 @@ function Place({ place, final }: { place: number; final: boolean }) {
  */
 function OverallTable({ rows, me, final, limit, compact = false, groups }: { rows: PmOverallRow[]; me: string; final: boolean; limit?: number; compact?: boolean; groups: ReturnType<typeof pmGroups> }) {
   // Compact (Home): tighter rows and the short group names at every width.
+  // Phones: #, Entry and Total, tap a row for the groups (PmOverallPhone). Wider: a column a group.
   const grid = compact
     ? // Tabbed (below 2xl) it fills the panel's width; side by side (2xl) it stays tight.
-      "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(var(--n),2.6rem)] items-center gap-1 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(var(--n),minmax(2.75rem,5.5rem))] 2xl:grid-cols-[1.25rem_minmax(0,1fr)_repeat(var(--n),2.4rem)]"
-    : "grid grid-cols-[1.5rem_minmax(0,1fr)_repeat(var(--n),2.6rem)] items-center gap-1 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(var(--n),3.75rem)] sm:gap-2";
+      "hidden sm:grid items-center gap-1 sm:grid-cols-[1.75rem_minmax(0,1fr)_repeat(var(--n),minmax(2.75rem,5.5rem))] 2xl:grid-cols-[1.25rem_minmax(0,1fr)_repeat(var(--n),2.4rem)]"
+    : "hidden sm:grid items-center sm:grid-cols-[2rem_minmax(0,1fr)_repeat(var(--n),3.75rem)] sm:gap-2";
   // Compact on a wide screen: rows share the column's height (up to 3rem each), so the
   // standings end level with the scoreboard and rules beside them.
   const rowPad = compact ? "py-1.5 2xl:max-h-12 2xl:flex-1 2xl:py-1 2xl:text-[13px]" : "py-2";
@@ -347,10 +349,18 @@ function OverallTable({ rows, me, final, limit, compact = false, groups }: { row
         ))}
         <span className="text-center">Total</span>
       </div>
+      <PmOverallPhoneHead />
+      {shown.map((r) => <PmOverallPhoneRow key={`p-${r.userId}`} r={r} me={me} final={final} groups={groups} />)}
+      {mine && (
+        <>
+          <div aria-hidden className="py-0.5 text-center text-xs leading-none text-faint sm:hidden">···</div>
+          <PmOverallPhoneRow r={mine} me={me} final={final} groups={groups} />
+        </>
+      )}
       {shown.map(line)}
       {mine && (
         <>
-          <div aria-hidden className="py-0.5 text-center text-xs leading-none text-faint">···</div>
+          <div aria-hidden className="hidden py-0.5 text-center text-xs leading-none text-faint sm:block">···</div>
           {line(mine)}
         </>
       )}

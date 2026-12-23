@@ -18,7 +18,7 @@ export const PLAYOFF_ROUNDS = [
 ] as const;
 
 export type PlayoffTeam = { espnId: string; name: string; fullName: string; abbreviation: string | null; logo: string | null; homeAway: "home" | "away"; score: number; lost: boolean };
-export type PlayoffGame = { id: string; /** 0-3: Wild Card to Super Bowl. */ round: number; date: string | null; state: "pre" | "in" | "post"; teams: PlayoffTeam[] };
+export type PlayoffGame = { id: string; /** 0-3: Wild Card to Super Bowl. */ round: number; date: string | null; /** ESPN has the date but no kickoff time yet (its date is a midnight-Eastern placeholder). */ tbd?: boolean; state: "pre" | "in" | "post"; teams: PlayoffTeam[] };
 
 /** A real team (the bracket's set), not a "TBD" placeholder. */
 const real = (t: PlayoffTeam) => /^\d+$/.test(t.espnId) && Number(t.espnId) > 0 && !/^(tbd|afc|nfc)$/i.test(t.name) && !/^(tbd|afc|nfc)$/i.test(t.abbreviation ?? "");
@@ -39,6 +39,7 @@ export async function getPlayoffGames(season: number): Promise<PlayoffGame[]> {
             id: String(e.id),
             round: i,
             date: typeof e?.date === "string" ? e.date : null,
+            tbd: comp?.timeValid === false || e?.timeValid === false,
             state: state === "in" || state === "post" ? state : "pre",
             teams: ((comp.competitors ?? []) as Row[]).map((c) => ({
               espnId: String(c?.team?.id ?? ""),

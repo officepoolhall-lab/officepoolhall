@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Medal } from "@/components/ui";
+import { FitText } from "@/components/FitText";
 import { points } from "@/lib/format";
 import { winPct } from "@/lib/record";
 import type { StandingRow } from "@/lib/standings";
@@ -64,7 +65,9 @@ export function SeasonStandings({
         return (
           <li key={r.userId} className={`flex items-center gap-3 ${compact ? "min-h-9 py-1.5 text-sm" : "min-h-12 py-2.5"}`}>
             <span className="flex w-6 shrink-0 justify-end text-sm tabular-nums text-muted">{medals ? <Medal place={r.rank} className="size-6" /> : r.rank}</span>
-            <span className="min-w-0 flex-1 truncate font-medium">
+            {/* One line: the name shrinks to fit rather than end in "…" (phones). */}
+            <span className="min-w-0 flex-1">
+            <FitText min={11} className="font-medium">
               {playerHref ? (
                 <Link href={playerHref(r.userId)} className={`transition hover:text-accent ${mine ? "text-accent" : ""}`}>{r.name}</Link>
               ) : (
@@ -73,6 +76,7 @@ export function SeasonStandings({
               {mine && <span className="ml-1.5 text-xs font-normal text-muted">You</span>}
               {/* Their score comes from settings.missed_week (0 or the week's last place). */}
               {r.missed > 0 && <span className="ml-1.5 text-xs font-normal text-muted">{weekly ? "No picks" : `${r.missed} missed`}</span>}
+            </FitText>
             </span>
             {pointsLead ? (
               <>

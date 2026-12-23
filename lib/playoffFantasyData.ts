@@ -673,7 +673,7 @@ export function playoffTicker(games: PlayoffGame[]): { label: string | null; gam
       const home = g.teams.find((t) => t.homeAway === "home") ?? g.teams[1];
       const away = g.teams.find((t) => t.homeAway === "away") ?? g.teams[0];
       return {
-        id: g.id, startAt: g.date ?? new Date().toISOString(), timeTbd: !g.date, manualTime: false, lockAt: null, effectiveLockAt: g.date,
+        id: g.id, startAt: g.date ?? new Date().toISOString(), timeTbd: !g.date || Boolean(g.tbd), manualTime: false, lockAt: null, effectiveLockAt: g.date,
         status: g.state === "post" ? "final" : g.state === "in" ? "in_progress" : "scheduled",
         homeScore: g.state === "pre" ? null : (home?.score ?? null), awayScore: g.state === "pre" ? null : (away?.score ?? null),
         overridden: false, neutral: round === 3, venue: null, tv: null, homeRank: null, awayRank: null, spread: null, voided: false,

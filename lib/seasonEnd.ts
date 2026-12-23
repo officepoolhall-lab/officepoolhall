@@ -157,13 +157,15 @@ export async function poolResult(pool: PoolRow): Promise<{ complete: boolean; sn
 
   // Weekly pick pools: Pick 'Em, Confidence and the Supercontest.
   const [complete, standings] = await Promise.all([weeklySeasonFinal(c as PoolBase), getStandings(c)]);
+  // Pools ranked by record (the Supercontest's usual way) save the record, as their standings show it.
+  const byRecord = !c.settings?.confidence && c.settings?.standings_by !== "points";
   const rows = standings.map((r) => ({
     userId: r.userId,
     name: r.name,
     place: r.rank,
-    score: `${Math.round(r.points * 100) / 100}`,
+    score: byRecord ? `${r.wins}–${r.losses}${r.pushes ? `–${r.pushes}` : ""}` : `${Math.round(r.points * 100) / 100}`,
   }));
-  return { complete, snapshot: snapshot("weekly", "Points", rows) };
+  return { complete, snapshot: snapshot("weekly", byRecord ? "Record" : "Points", rows) };
 }
 
 /** "Jordan Davis" / "Jordan Davis and Sam Lee" / "Jordan Davis, Sam Lee and Pat Kim". */
