@@ -22,7 +22,7 @@ export default async function PoolLayout({ children, modal, params }: LayoutProp
     getGridWeek(ctx),
     // The player's other pools, for the switcher in the header, plus entries they co-manage
     // and pools they view as a guest.
-    ctx.supabase.from("pool_members").select("pool:pools!inner ( name, slug )").eq("user_id", ctx.user.id).order("joined_at", { ascending: false }),
+    ctx.supabase.from("pool_members").select("pool:pools!inner ( name, slug )").eq("user_id", ctx.user.id).eq("pool.hidden", false).order("joined_at", { ascending: false }),
     ctx.supabase.rpc("my_comanaged_entries"),
     ctx.supabase.rpc("my_guest_pools"),
     getBenchedIds(ctx.supabase, ctx.pool.id),
