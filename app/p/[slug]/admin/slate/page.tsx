@@ -15,6 +15,7 @@ import { Matchup } from "@/components/Matchup";
 import { teamSport } from "@/lib/sports";
 import { NFL_WEEKS, currentNflWeek, nflWeekLabel, nflWeekWindow } from "@/lib/nflWeeks";
 import { poolFormat } from "@/lib/formats";
+import { lastNflWeek, lastWeekStartDay, seasonEndLabel } from "@/lib/poolSeasonEnd";
 import { survivorStandings } from "@/lib/survivor";
 import { getSurvivor } from "@/lib/survivorData";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -50,7 +51,12 @@ export default async function SlateAdminPage({ params, searchParams }: PageProps
 
   // NFL pools: weeks are the league's (dates and games set automatically); the next one to add.
   const nfl = ctx.pool.sport === "nfl";
-  const nextNfl = nfl ? (NFL_WEEKS.find((w) => w >= Math.max((slates?.[0]?.week ?? 0) + 1, currentNflWeek(ctx.pool.season))) ?? null) : null;
+  // A weekly pool that ends after the regular season stops at Week 18 (lib/poolSeasonEnd.ts).
+  const weekly = !poolFormat(ctx.pool.settings);
+  const lastWeek = weekly ? lastNflWeek(ctx.settings.season_end) : 23;
+  const nextNfl = nfl ? (NFL_WEEKS.find((w) => w >= Math.max((slates?.[0]?.week ?? 0) + 1, currentNflWeek(ctx.pool.season)) && w <= lastWeek) ?? null) : null;
+  // College football pools that end before the bowls: the last day a week may start.
+  const lastStart = weekly ? lastWeekStartDay(ctx.pool.sport, ctx.pool.season, ctx.settings.season_end) : null;
   // Suggest the window after the latest slate, or the next one from today.
   const after = slates?.[0] ? new Date(slates[0].window_end) : new Date();
   const suggestedStart = nextWindowStartDate(new Date(after.getTime() - 1), ctx.settings);
@@ -78,7 +84,13 @@ export default async function SlateAdminPage({ params, searchParams }: PageProps
       {(wantNew || !slate) && nfl ? (
         <Panel className="p-4 sm:p-5">
           {nextNfl === null ? (
-            <p className="text-sm text-muted">The NFL season is over.</p>
+            <p className="text-sm text-muted">
+              {weekly && lastWeek === 18 ? (
+                <>This pool ends after Week 18. To add the playoffs, change when the pool ends in <Link href={`/p/${slug}/admin/settings`} className="font-semibold text-accent">Settings</Link>.</>
+              ) : (
+                "The NFL season is over."
+              )}
+            </p>
           ) : (
             <>
               <h2 className="text-base font-bold tracking-[-0.01em] text-ink">{nflWeekLabel(nextNfl)}</h2>
@@ -101,7 +113,10 @@ export default async function SlateAdminPage({ params, searchParams }: PageProps
       ) : wantNew || !slate ? (
         <Panel className="p-4 sm:p-5">
           <h2 className="text-base font-bold tracking-[-0.01em] text-ink">New week</h2>
-          <p className="mb-4 mt-0.5 text-sm text-muted">Pick the week&apos;s dates, then add games to the draft. Players don&apos;t see it until you publish.</p>
+          <p className="mb-4 mt-0.5 text-sm text-muted">
+            Pick the week&apos;s dates, then add games to the draft. Players don&apos;t see it until you publish.
+            {lastStart && <> This pool ends {seasonEndLabel(ctx.pool.sport, ctx.settings.season_end)}, so weeks can start through {formatInTimeZone(`${lastStart}T12:00:00Z`, "UTC", "EEE MMM d")}.</>}
+          </p>
           <ActionForm action={createSlate.bind(null, slug)} className="space-y-4">
             <WeekDates
               defaultStart={suggestedStart}

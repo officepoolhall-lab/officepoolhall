@@ -1,19 +1,12 @@
 import "server-only";
 import { cache } from "react";
 import { getPublishedSlates, type PoolBase } from "./pool";
-import { nflWeekWindow } from "./nflWeeks";
+import { poolSeasonEndsAt, type SeasonEnd } from "./poolSeasonEnd";
 
-// When a weekly pick pool's season is over (Pick 'Em, Confidence, Supercontest): its sport's
-// season has ended and every game on every published week is decided. Then the standings are
-// final and the top three get medals.
-
-/** When each sport's season is over (season = the year it starts). */
-function seasonEnd(sport: string, season: number): number {
-  if (sport === "nfl") return nflWeekWindow(season, 23).end.getTime(); // after Super Bowl week
-  if (sport === "ncaaf") return Date.UTC(season + 1, 0, 25); // after the CFP championship
-  if (sport === "ncaab") return Date.UTC(season + 1, 3, 10); // after the national championship
-  return Infinity;
-}
+// When a weekly pick pool's season is over (Pick 'Em, Confidence, Supercontest): the point the
+// pool ends (its sport's season, or for football the commissioner's choice: lib/poolSeasonEnd.ts)
+// has passed and every game on every published week is decided. Then the standings are final and
+// the top three get medals.
 
 /**
  * No more games count: the commissioner finalized the pool (its standings are saved as final, even
@@ -22,7 +15,8 @@ function seasonEnd(sport: string, season: number): number {
  */
 export const weeklySeasonFinal = cache(async (ctx: PoolBase): Promise<boolean> => {
   if ((ctx.pool as { status?: string }).status === "final") return true;
-  if (Date.now() < seasonEnd(ctx.pool.sport, ctx.pool.season)) return false;
+  const seasonEnd = ((ctx.pool.settings ?? {}) as { season_end?: SeasonEnd }).season_end;
+  if (Date.now() < poolSeasonEndsAt(ctx.pool.sport, ctx.pool.season, seasonEnd)) return false;
   const slates = await getPublishedSlates(ctx);
   if (!slates.length) return false;
   const { data } = await ctx.supabase
