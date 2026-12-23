@@ -14,6 +14,8 @@ import { survivorSettings, survivorSettingsError } from "@/lib/survivor";
 import { NFL_SINGLE_STATS, isSingleContest, picksmasSettings } from "@/lib/picksmas";
 import { getPicksmas } from "@/lib/picksmasData";
 import { isDkContest } from "@/lib/picksmasDk";
+import { clearPfTestEntries, seedPfTestEntries } from "@/lib/pfTest";
+import { isSiteOwner } from "@/lib/siteOwner";
 
 // Server actions for the Survivor, Squares and Playoff Fantasy pools. Every commissioner
 // action re-checks the caller; the database checks again (RLS / security definer functions).
@@ -324,4 +326,23 @@ export async function loadPfPlayers(slug: string, byHand: boolean): Promise<Acti
   const r = await setupFromEspn(ctx.pool, byHand);
   refresh(slug);
   return r.ok ? { ok: r.message } : { error: r.message };
+}
+
+/** Site owner: made-up entries with full rosters, for rehearsing a Playoff Fantasy pool (lib/pfTest.ts). */
+export async function addPfTestEntries(slug: string): Promise<ActionState> {
+  const ctx = await requirePoolCommissioner(slug);
+  if (!isSiteOwner(ctx.user.email)) return { error: "Only the site owner can add test entries." };
+  if (poolFormat(ctx.pool.settings) !== "playoff_fantasy") return { error: "This isn't a Playoff Fantasy pool." };
+  const r = await seedPfTestEntries(ctx.pool);
+  refresh(slug);
+  return r.error ? { error: r.error } : { ok: `Added ${r.members} test entries, each with a full roster.` };
+}
+
+/** Site owner: removes every test entry (test-domain accounts) and their rosters. */
+export async function removePfTestEntries(slug: string): Promise<ActionState> {
+  const ctx = await requirePoolCommissioner(slug);
+  if (!isSiteOwner(ctx.user.email)) return { error: "Only the site owner can remove test entries." };
+  const r = await clearPfTestEntries();
+  refresh(slug);
+  return { ok: `Removed ${r.removed} test entries.` };
 }

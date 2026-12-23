@@ -10,7 +10,8 @@ import { poolFormat } from "@/lib/formats";
 import { POSITIONS, rosterSize } from "@/lib/playoffFantasy";
 import { getPf } from "@/lib/playoffFantasyData";
 import { requireCommissioner } from "@/lib/pool";
-import { loadPfPlayers, savePfTeams } from "../../formats/actions";
+import { addPfTestEntries, loadPfPlayers, removePfTestEntries, savePfTeams } from "../../formats/actions";
+import { isSiteOwner } from "@/lib/siteOwner";
 
 export const metadata: Metadata = { title: "Players" };
 
@@ -81,6 +82,16 @@ export default async function PfPlayersAdminPage({ params }: PageProps<"/p/[slug
               </li>
             ))}
           </ul>
+        </SettingsSection>
+      )}
+
+      {/* Site owner only: made-up entries with full rosters, to rehearse the pool before real players join. */}
+      {isSiteOwner(ctx.user.email) && players.length > 0 && settings.style === "roster" && (
+        <SettingsSection title="Test entries" description="Site owner only. Adds 12 made-up entries, each with a full, legal roster, so standings and scoring can be checked. Remove them before real players join.">
+          <div className="flex flex-wrap gap-3 py-3">
+            <ActionButton action={addPfTestEntries.bind(null, slug)} kind="secondary" pendingLabel="Adding…">Add test entries</ActionButton>
+            <ActionButton action={removePfTestEntries.bind(null, slug)} kind="secondary" pendingLabel="Removing…">Remove test entries</ActionButton>
+          </div>
         </SettingsSection>
       )}
 
