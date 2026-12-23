@@ -17,7 +17,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
   const [profile, { data: hasPassword }, { data: memberships }, comanagers, managed, { data: auth }] = await Promise.all([
     getProfile(user.id),
     supabase.rpc("has_password"),
-    supabase.from("pool_members").select("pool:pools!inner ( id, name )").eq("user_id", user.id).order("joined_at", { ascending: false }),
+    supabase.from("pool_members").select("pool:pools!inner ( id, name )").eq("user_id", user.id).eq("pool.hidden", false).order("joined_at", { ascending: false }),
     // Co-managers of the player's entries, and entries they co-manage (null until the
     // co-manager migration is in the database; the section is hidden then).
     supabase.rpc("my_entry_comanagers"),
