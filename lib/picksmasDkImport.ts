@@ -47,8 +47,8 @@ export function normalName(name: string): string {
     .replace(/[.'’`-]/g, "")
     .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "")
     .replace(/[^a-z ]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+    // Spaces last, so "Jones-Garcia" and "Jones Garcia" (or "DeAndre" and "De Andre") match.
+    .replace(/\s+/g, "");
 }
 
 /** DraftKings' team abbreviations where they differ from ESPN's. */
