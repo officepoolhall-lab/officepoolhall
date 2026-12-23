@@ -449,7 +449,17 @@ max_client_conn = 200
 [remotes.production.storage.vector]
 enabled = false
 
-# Moving to Supabase's new API keys, one function at a time: these run with the gateway's JWT check
-# off (it only understands the legacy keys) and admit only a real secret key (isServiceCaller).
+# Edge Functions: the gateway's JWT check only understands Supabase's legacy keys, so it's off and
+# each function admits only a caller holding one of the project's secret keys (isServiceCaller).
+[functions.golf-odds]
+verify_jwt = false
+[functions.poll-golf]
+verify_jwt = false
 [functions.poll-scores]
+verify_jwt = false
+[functions.sync-lines]
+verify_jwt = false
+[functions.sync-ranks]
+verify_jwt = false
+[functions.sync-schedule]
 verify_jwt = false

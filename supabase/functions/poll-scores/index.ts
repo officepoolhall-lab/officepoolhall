@@ -6,8 +6,7 @@ import { adminClient, handler, json, requireServiceRole } from "../_shared/supab
 import { espnDate, fetchScoreboard, type Sport } from "../_shared/espn.ts";
 
 Deno.serve(handler(async (req) => {
-  // Deployed with JWT verification off (config.toml): only a real secret key gets in.
-  const denied = requireServiceRole(req, false);
+  const denied = requireServiceRole(req);
   if (denied) return denied;
 
   const db = adminClient();
