@@ -24,6 +24,8 @@ export default async function PoolsPage() {
       .from("pool_members")
       .select("role, paid, pool:pools!inner ( name, slug, sport, season, entry_fee, status, finalized_at, champions:final_standings->champions )")
       .eq("user_id", user.id)
+      // Hidden pools (pools.hidden: kept for the homepage previews, say) stay off the list.
+      .eq("pool.hidden", false)
       .order("joined_at", { ascending: false }),
     // Only approved commissioners can start pools (enforced in create_pool too).
     supabase.rpc("can_create_pools"),
