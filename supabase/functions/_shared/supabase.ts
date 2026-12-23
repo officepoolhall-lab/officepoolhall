@@ -17,11 +17,15 @@ function secretKeys(): string[] {
   return keys;
 }
 
-/** The key these functions use for the database: the default secret key, else the legacy one. */
+/**
+ * The key these functions use for the database: a new secret key ("default" if there is one,
+ * else whichever the project has, as when "default" was replaced), else the legacy one.
+ */
 export function serviceKey(): string {
   try {
     const all = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}") as Record<string, string>;
-    if (all.default) return all.default;
+    const key = all.default ?? Object.values(all).find((k) => typeof k === "string" && k);
+    if (key) return key;
   } catch {
     // fall through
   }
