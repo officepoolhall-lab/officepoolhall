@@ -6,6 +6,7 @@ import { GridPanelDrawer } from "@/components/GridPanelDrawer";
 import { PlayerDialog, TeamHistoryDialog } from "@/components/ProfileDialogs";
 import { FitText } from "@/components/FitText";
 import { FLEX_POS, POSITIONS, canAdd, type Position } from "@/lib/playoffFantasy";
+import type { PfScoring } from "@/lib/playoffFantasy";
 
 type Player = { id: string; name: string; pos: Position; teamId: string; depth?: number | null };
 type Team = { id: string; espnId?: string | null; name: string; abbreviation: string | null; logo_url: string | null };
@@ -32,6 +33,7 @@ export function PfLineupBuilder({
   forName,
   lockText,
   scoringInfo,
+  scoring,
   timezone = "America/Chicago",
   stats = {},
   injuries = {},
@@ -53,6 +55,8 @@ export function PfLineupBuilder({
   lockText?: string | null;
   /** The scoring rules' "i", beside the lock time. */
   scoringInfo?: ReactNode;
+  /** The pool's scoring, for the player cards' FPTS column. */
+  scoring?: PfScoring;
   timezone?: string;
   /** Regular-season line ("812 yds · 7 TD", a kicker's "23/25 FG · 13 XP", a defense's "37 sacks · 17 takeaways"), shown on desktop, and yards (for ranking). */
   stats?: Record<string, { line: string; vol: number }>;
@@ -426,7 +430,7 @@ export function PfLineupBuilder({
             />
           ) : null
         ) : (
-          <PlayerDialog sport="nfl" id={info.id} name={info.name} onClose={() => setInfo(null)} />
+          <PlayerDialog sport="nfl" id={info.id} name={info.name} scoring={scoring} onClose={() => setInfo(null)} />
         ))}
     </div>
   );
