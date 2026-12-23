@@ -449,3 +449,7 @@ max_client_conn = 200
 [remotes.production.storage.vector]
 enabled = false
 
+# Moving to Supabase's new API keys, one function at a time: these run with the gateway's JWT check
+# off (it only understands the legacy keys) and admit only a real secret key (isServiceCaller).
+[functions.poll-scores]
+verify_jwt = false

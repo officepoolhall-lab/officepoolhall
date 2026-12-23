@@ -52,12 +52,14 @@ function sameKey(a: string, b: string): boolean {
  * stays on for now, so a token's role can be trusted; it comes off (and the role test with it)
  * once the scheduler sends the new secret key.
  */
-export function isServiceCaller(req: Request): boolean {
+export function isServiceCaller(req: Request, trustJwtRole = true): boolean {
   const keys = secretKeys();
   const bearer = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   const sent = [req.headers.get("apikey") ?? "", bearer].filter(Boolean);
   if (sent.some((s) => keys.some((k) => sameKey(s, k)))) return true;
-  // The legacy service_role token: the gateway (JWT verification on) has checked its signature.
+  // The legacy service_role token, only where the gateway (JWT verification on) has checked its
+  // signature. A function deployed with verification off passes false.
+  if (!trustJwtRole) return false;
   try {
     return JSON.parse(atob(bearer.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "service_role";
   } catch {
@@ -66,8 +68,8 @@ export function isServiceCaller(req: Request): boolean {
 }
 
 /** These jobs spend API quota, so only the server (pg_cron and the app's server actions) may run them. */
-export function requireServiceRole(req: Request): Response | null {
-  return isServiceCaller(req) ? null : json({ error: "service role required" }, 403);
+export function requireServiceRole(req: Request, trustJwtRole = true): Response | null {
+  return isServiceCaller(req, trustJwtRole) ? null : json({ error: "service role required" }, 403);
 }
 
 export function json(body: unknown, status = 200) {
