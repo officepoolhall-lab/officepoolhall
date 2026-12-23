@@ -49,12 +49,13 @@ export function PmOverallPhoneRow({
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </summary>
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-x-2 gap-y-1 px-1 pb-2.5 pl-9 text-xs">
+      {/* One row: a column per group, under its short name (Picks, AD, Tiers, SD, Single). */}
+      <dl className="grid gap-x-1 px-1 pb-2.5 pl-9 text-xs" style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))` }}>
         {groups.map((g) => {
           const v = groupPoints(r as unknown as { byContest: Partial<Record<string, { points: number }>> }, g.contests);
           return (
             <div key={g.id} className="min-w-0">
-              <dt className="whitespace-nowrap text-[10px] font-semibold tracking-wide text-muted uppercase">{g.label}</dt>
+              <dt className="whitespace-nowrap text-[10px] font-semibold tracking-wide text-muted uppercase" title={g.label}>{g.short}</dt>
               <dd className={`tabular-nums ${v === null ? "text-faint" : "font-semibold text-ink"}`}>{v === null ? "–" : fmt(v)}</dd>
             </div>
           );
