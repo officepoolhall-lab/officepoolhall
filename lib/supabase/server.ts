@@ -15,7 +15,7 @@ export async function createClient(opts: { remember?: boolean } = {}) {
   const forget = opts.remember === undefined ? forgetsSession(cookieStore.get(REMEMBER_COOKIE)?.value) : !opts.remember;
   return createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!,
     {
       cookies: {
         getAll: () => cookieStore.getAll(),

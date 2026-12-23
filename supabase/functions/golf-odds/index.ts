@@ -11,6 +11,7 @@
 // The Odds API v4: GET /v4/sports/{sport}/odds?regions=us&markets=outrights&bookmakers=draftkings
 // &oddsFormat=american → [{ bookmakers: [{ key, markets: [{ key: "outrights", outcomes: [{ name, price }] }] }] }].
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isServiceCaller, serviceKey } from "../_shared/supabase.ts";
 
 const MARKETS: Record<string, string> = {
   masters: "golf_masters_tournament_winner",
@@ -21,20 +22,12 @@ const MARKETS: Record<string, string> = {
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function isServiceRole(req: Request) {
-  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  try {
-    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "service_role";
-  } catch {
-    return false;
-  }
-}
 
 Deno.serve(async (req) => {
-  if (!isServiceRole(req)) return json({ error: "service role required" }, 403);
+  if (!isServiceCaller(req)) return json({ error: "service role required" }, 403);
   const key = Deno.env.get("ODDS_API_KEY");
   if (!key) return json({ error: "ODDS_API_KEY isn't set" }, 500);
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 

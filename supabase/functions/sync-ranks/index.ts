@@ -10,6 +10,7 @@
 // Self-contained (copies of _shared/espn.ts and _shared/supabase.ts inlined) so it can be
 // pasted into the Supabase dashboard editor. Service role only.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { requireServiceRole, serviceKey } from "../_shared/supabase.ts";
 
 // ---- ESPN (copy of _shared/espn.ts) ----
 
@@ -175,25 +176,9 @@ function espnDate(at: Date) {
 
 // ---- Supabase helpers (copy of _shared/supabase.ts) ----
 function adminClient() {
-  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  return createClient(Deno.env.get("SUPABASE_URL")!, serviceKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-}
-
-/**
- * These jobs spend API quota, so only the service role may run them (pg_cron and
- * the app's server actions). The gateway has already verified the JWT signature;
- * here we just check its role.
- */
-function requireServiceRole(req: Request): Response | null {
-  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    if (payload.role === "service_role") return null;
-  } catch {
-    // fall through
-  }
-  return json({ error: "service role required" }, 403);
 }
 
 function json(body: unknown, status = 200) {

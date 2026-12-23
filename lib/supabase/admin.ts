@@ -14,12 +14,13 @@ export function createAdminClient() {
 }
 
 /**
- * Preview deployments talk to the staging database (NEXT_PUBLIC_SUPABASE_URL is set to staging
- * for Preview in Vercel), so they use staging's secret key, STAGING_SERVICE_ROLE_KEY (Preview
- * only). Production, and anything without that variable, uses SUPABASE_SERVICE_ROLE_KEY.
+ * The server's key: Supabase's secret key (SUPABASE_SECRET_KEY), else the legacy service_role
+ * key while it's still set. Preview deployments talk to the staging database
+ * (NEXT_PUBLIC_SUPABASE_URL is set to staging for Preview in Vercel), so they use staging's
+ * (STAGING_SECRET_KEY, else STAGING_SERVICE_ROLE_KEY; Preview only).
  */
 function serviceRoleKey(): string {
-  const staging = process.env.STAGING_SERVICE_ROLE_KEY;
+  const staging = process.env.STAGING_SECRET_KEY || process.env.STAGING_SERVICE_ROLE_KEY;
   if (process.env.VERCEL_ENV !== "production" && staging) return staging;
-  return process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  return (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)!;
 }
