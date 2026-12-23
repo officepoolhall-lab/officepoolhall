@@ -29,6 +29,8 @@ export async function GET(req: Request) {
     .select("id, name, slug, sport, season, commissioner_id, entry_fee, settings, created_at, complete_since")
     .eq("status", "active")
     .eq("auto_finalize", true)
+    // Hidden pools (the homepage previews' pool) are left as they are.
+    .eq("hidden", false)
     .order("created_at");
   if (error) {
     await notifyCreator("Office Pool Hall: finalize job failed to run", `Reading the pools failed:\n\n${error.message}`);
