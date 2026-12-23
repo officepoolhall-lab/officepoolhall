@@ -97,6 +97,7 @@ export function survivorRules(s: SurvivorSettings): string[] {
     s.lives === 1 ? "One loss and you're out." : `You're out after ${s.lives} losses.`,
     s.tie === "loss" ? "A tie counts as a loss." : "A tie counts as a win.",
     "A week with no pick counts as a loss. Your pick locks when its game kicks off.",
+    "If everyone still in goes out in the same week, nobody is out: they're all back in the next week.",
     ...(s.start_week > 1 ? [`The pool starts in Week ${s.start_week}.`] : []),
   ];
 }
@@ -153,6 +154,8 @@ export type SvCell = {
    * this week and this entry shares it.
    */
   state: SvResult | "missed" | "open" | "out" | "before" | "split";
+  /** Everyone still alive went out this week, so this loss didn't count: they all stayed in. */
+  revived?: boolean;
 };
 export type SvRow = {
   userId: string;
@@ -168,44 +171,81 @@ export type SvRow = {
   rank: number;
 };
 
+/**
+ * The week entries are no longer brought back in when everyone left goes out together: the
+ * NFL's last, the Super Bowl (week 23), where they share the pool instead.
+ */
+export const NO_REVIVAL_WEEK = 23;
+
 /** Every entry's season: a cell per counted week, lives left, and who's still alive. */
 export function survivorStandings(weeks: SvWeek[], picks: SvPick[], members: SvMember[], s: SurvivorSettings, split?: SvSplit | null): SvRow[] {
   // A split pool ends in the week it was split.
   const cut = split?.week ?? null;
   const counted = weeks.filter((w) => w.week >= s.start_week && (cut === null || w.week <= cut)).sort((a, b) => a.week - b.week);
   const pickOf = new Map(picks.map((p) => [`${p.slateId}:${p.userId}`, p]));
-  const rows = members.map((m): SvRow => {
+
+  /** An entry's week on its own: the cell, and whether it cost a life. */
+  const weekOf = (m: SvMember, w: SvWeek): { cell: SvCell; loss: boolean } => {
+    const base = { week: w.week, slateId: w.slateId };
+    const p = pickOf.get(`${w.slateId}:${m.userId}`);
+    const live = w.games.filter((g) => !g.voided);
+    const lastStart = live.map((g) => g.startAt).sort().pop() ?? null;
+    if (!p) {
+      if (!weekClosed(w)) return { cell: { ...base, team: null, state: "open" }, loss: false };
+      if (lastStart && m.joinedAt > lastStart) return { cell: { ...base, team: null, state: "before" }, loss: false };
+      return { cell: { ...base, team: null, state: "missed" }, loss: true };
+    }
+    const g = w.games.find((x) => x.id === p.gameId);
+    const team = g ? (p.teamId === g.home.id ? g.home : g.away) : null;
+    const state = pickResult(g, p.teamId, s.tie);
+    return { cell: { ...base, team, gameId: p.gameId, state }, loss: state === "loss" };
+  };
+
+  type Track = { m: SvMember; inSplit: boolean; losses: number; outWeek: number | null; used: Map<string, number>; cells: SvCell[] };
+  const tracks: Track[] = members.map((m) => ({ m, inSplit: split?.userIds.includes(m.userId) ?? false, losses: 0, outWeek: null, used: new Map(), cells: [] }));
+
+  // Week by week, for everyone at once: when every entry still alive goes out in the same week
+  // (two or more of them), that week doesn't cost them a life and they're all still in the next
+  // week. The database keeps the same count (survivor_losses, migration 093).
+  for (const w of counted) {
+    const base = { week: w.week, slateId: w.slateId };
+    if (cut !== null && w.week >= cut) {
+      for (const t of tracks) t.cells.push({ ...base, team: null, state: t.inSplit ? "split" : "out" });
+      continue;
+    }
+    const alive = tracks.filter((t) => t.outWeek === null);
+    const results = new Map(alive.map((t) => [t, weekOf(t.m, w)]));
+    const revive =
+      alive.length >= 2 && w.week < NO_REVIVAL_WEEK && alive.every((t) => results.get(t)!.loss && t.losses + 1 >= s.lives);
+    for (const t of tracks) {
+      const r = results.get(t);
+      if (!r) {
+        t.cells.push({ ...base, team: null, state: "out" });
+        continue;
+      }
+      const { cell, loss } = r;
+      if (cell.team && cell.state !== "void") t.used.set(cell.team.id, w.week);
+      if (loss && revive) cell.revived = true;
+      else if (loss) {
+        t.losses++;
+        if (t.losses >= s.lives) t.outWeek = w.week;
+      }
+      t.cells.push(cell);
+    }
+  }
+
+  const rows = tracks.map((t): SvRow => ({
+    userId: t.m.userId,
+    name: t.m.name,
+    cells: t.cells,
+    losses: t.losses,
+    livesLeft: Math.max(0, s.lives - t.losses),
     // An entry in the split shares the pot even if it went out before (added to the split later).
-    const inSplit = split?.userIds.includes(m.userId) ?? false;
-    let losses = 0;
-    let outWeek: number | null = null;
-    const used = new Map<string, number>();
-    const cells = counted.map((w): SvCell => {
-      const base = { week: w.week, slateId: w.slateId };
-      if (cut !== null && w.week >= cut) return { ...base, team: null, state: inSplit ? "split" : "out" };
-      if (outWeek !== null) return { ...base, team: null, state: "out" };
-      const p = pickOf.get(`${w.slateId}:${m.userId}`);
-      const live = w.games.filter((g) => !g.voided);
-      const lastStart = live.map((g) => g.startAt).sort().pop() ?? null;
-      if (!p) {
-        if (!weekClosed(w)) return { ...base, team: null, state: "open" };
-        if (lastStart && m.joinedAt > lastStart) return { ...base, team: null, state: "before" };
-        losses++;
-        if (losses >= s.lives) outWeek = w.week;
-        return { ...base, team: null, state: "missed" };
-      }
-      const g = w.games.find((x) => x.id === p.gameId);
-      const team = g ? (p.teamId === g.home.id ? g.home : g.away) : null;
-      const state = pickResult(g, p.teamId, s.tie);
-      if (state !== "void") used.set(p.teamId, w.week);
-      if (state === "loss") {
-        losses++;
-        if (losses >= s.lives) outWeek = w.week;
-      }
-      return { ...base, team, gameId: p.gameId, state };
-    });
-    return { userId: m.userId, name: m.name, cells, losses, livesLeft: Math.max(0, s.lives - losses), alive: inSplit || outWeek === null, outWeek: inSplit ? null : outWeek, used, rank: 0 };
-  });
+    alive: t.inSplit || t.outWeek === null,
+    outWeek: t.inSplit ? null : t.outWeek,
+    used: t.used,
+    rank: 0,
+  }));
   // Alive first (most lives left), then whoever lasted longest.
   rows.sort((a, b) => Number(b.alive) - Number(a.alive) || b.livesLeft - a.livesLeft || (b.outWeek ?? 0) - (a.outWeek ?? 0) || a.name.localeCompare(b.name));
   const key = (r: SvRow) => `${r.alive}:${r.livesLeft}:${r.outWeek}`;
@@ -246,9 +286,10 @@ export function demoLive(weeks: SvWeek[], liveWeek: number): SvWeek[] {
 }
 
 /**
- * Who has won the pool, once it's decided: the last entry standing; or, when everyone left
- * goes out in the same week, all of them (they share it). Decided means the week that left
- * one (or none) standing is over: every game in it final. Undecided: null.
+ * Who has won the pool, once it's decided: the last entry standing. When everyone left goes
+ * out in the same week they're all back in (survivorStandings), except in the Super Bowl, the
+ * last week, where they share it. Decided means the week that left one (or none) standing is
+ * over: every game in it final. Undecided: null.
  */
 /** An agreed split: every entry still alive asked to end the pool and share the pot (migration 067). */
 export type SvSplit = { userIds: string[]; week: number | null };

@@ -51,11 +51,11 @@ function Cell({ c }: { c: SvCell }) {
     c.state === "win" ? "bg-[var(--win-fill)] text-win" : c.state === "loss" || c.state === "missed" ? "bg-[var(--loss-fill)] text-loss" : "bg-bg text-ink";
   if (c.state === "out" || c.state === "before") return <span className="block h-9" />;
   if (c.state === "open") return <span className="flex h-9 items-center justify-center rounded-lg bg-bg text-faint" title="No pick showing yet">·</span>;
-  if (c.state === "missed") return <span className={`flex h-9 items-center justify-center rounded-lg text-[11px] font-semibold ${tone}`} title="No pick: a loss">None</span>;
+  if (c.state === "missed") return <span className={`flex h-9 items-center justify-center rounded-lg text-[11px] font-semibold ${tone}`} title={c.revived ? "No pick: everyone still in went out, so all are back in" : "No pick: a loss"}>None</span>;
   return (
     <span
       className={`flex h-9 items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-bold ${tone} ${c.state === "void" ? "opacity-50" : ""}`}
-      title={`${c.team ? teamName(c.team) : ""}${c.state === "win" ? " won" : c.state === "loss" ? " lost" : c.state === "void" ? " (game didn't count)" : ""}`}
+      title={`${c.team ? teamName(c.team) : ""}${c.state === "win" ? " won" : c.state === "loss" ? (c.revived ? " lost; everyone still in went out, so all are back in" : " lost") : c.state === "void" ? " (game didn't count)" : ""}`}
     >
       <TeamLogo src={c.team?.logo_url} abbr={c.team?.abbreviation} className="size-4" />
       <span className="hidden sm:inline">{c.team?.abbreviation}</span>
@@ -67,7 +67,7 @@ function Cell({ c }: { c: SvCell }) {
 function rulesSummary(s: SurvivorSettings): string {
   const out = s.lives === 1 ? "One loss and you're out" : `You're out after ${s.lives} losses`;
   const tie = s.tie === "loss" ? "a tie or a missed week counts as a loss" : "a tie counts as a win and a missed week as a loss";
-  return `Pick one team to win each week${s.reuse ? "" : ", and use each team only once"}${s.start_week > 1 ? `, starting in Week ${s.start_week}` : ""}. ${out}; ${tie}, and picks lock at kickoff.`;
+  return `Pick one team to win each week${s.reuse ? "" : ", and use each team only once"}${s.start_week > 1 ? `, starting in Week ${s.start_week}` : ""}. ${out}; ${tie}, and picks lock at kickoff. If everyone still in goes out the same week, they're all back in.`;
 }
 
 /**

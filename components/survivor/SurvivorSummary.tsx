@@ -67,11 +67,14 @@ export function SurvivorSummary({
   const teams = new Map<string, TeamRow>();
   let inThisWeek = 0;
   let noPick = 0;
+  // Everyone still in went out this week, so they're all back in (lib/survivor.ts).
+  let revivedWeek = false;
   if (shown) {
     for (const r of rows) {
       const c = r.cells.find((x) => x.slateId === shown.slateId);
       if (!c || c.state === "out" || c.state === "before") continue;
       inThisWeek++;
+      if (c.revived) revivedWeek = true;
       if (c.state === "missed") noPick++;
       if (!c.team) continue;
       const t = teams.get(c.team.id) ?? { team: c.team, game: c.gameId ? games.get(c.gameId) : undefined, n: 0, state: c.state };
@@ -182,7 +185,7 @@ export function SurvivorSummary({
                     >
                       {t.state === "win" ? "Won" : t.state === "loss" ? "Lost" : live ? "Live" : "Not started"}
                       {score && ` ${score}`}
-                      {t.state === "loss" && <span className="text-muted"> · {t.n} out</span>}
+                      {t.state === "loss" && <span className="text-muted"> · {revivedWeek ? "back in" : `${t.n} out`}</span>}
                     </span>
                   </span>
                   <span className="text-right tabular-nums">
@@ -211,6 +214,9 @@ export function SurvivorSummary({
               </li>
             )}
           </ul>
+          {revivedWeek && (
+            <p className="mt-2 text-sm text-muted">Everyone still in lost this week, so nobody is out: all {inThisWeek} entries are back in next week.</p>
+          )}
         </section>
       )}
 
