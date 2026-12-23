@@ -23,6 +23,7 @@ import {
 import type { PicksmasData, PicksmasLineups } from "@/lib/picksmasData";
 import { dkMeta, isDkContest, type DkContest } from "@/lib/picksmasDk";
 import { PmPlayerGamePanel, PmToggle, ToggleArrow } from "./PmGameLogLine";
+import { PmOverallPhoneHead, PmOverallPhoneRow } from "./PmOverallPhone";
 
 // Picksmas Standings, below the tabs (wide screens) or the contest drop-down (phones):
 // - a podium for the top 3 (medals once the contest is over; Overall once the pool is), and the viewer's own spot (place, points, behind 1st, games final);
@@ -155,7 +156,8 @@ function Leaders({ rows, me, unit, games, final }: { rows: Ranked[]; me: string;
 
 export function OverallStandings({ rows, me, final, games, groups }: { rows: PmOverallRow[]; me: string; final: boolean; games: PmGame[]; groups: ReturnType<typeof pmGroups> }) {
   // --n (set below): the pool's contest groups and the total.
-  const grid = "grid grid-cols-[1.75rem_minmax(0,1fr)_repeat(var(--n),2.6rem)] items-center gap-1 sm:grid-cols-[2rem_minmax(0,1fr)_repeat(var(--n),3.75rem)] sm:gap-2";
+  // Phones: #, Entry and Total, tap a row for the groups (PmOverallPhone). Wider: a column a group.
+  const grid = "hidden sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_repeat(var(--n),3.75rem)] items-center sm:gap-2";
   return (
     <div style={{ "--n": groups.length + 1 } as React.CSSProperties}>
       <Leaders rows={rows.map((r) => ({ userId: r.userId, name: r.name, place: r.place, points: r.total }))} me={me} unit="points" games={games} final={final} />
@@ -170,6 +172,10 @@ export function OverallStandings({ rows, me, final, games, groups }: { rows: PmO
         ))}
         <span className="text-center">Total</span>
       </div>
+      <PmOverallPhoneHead />
+      {rows.map((r) => (
+        <PmOverallPhoneRow key={`p-${r.userId}`} r={r} me={me} final={final} groups={groups} medals="top3" />
+      ))}
       {rows.map((r) => (
         <div key={r.userId} className={`${grid} border-b border-line px-1 py-2 text-sm sm:px-2 ${r.userId === me ? mineBg : ""}`}>
           <Place place={r.place} final={final} />

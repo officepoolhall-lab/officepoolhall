@@ -72,7 +72,8 @@ function TeamLine({ side, out, tone, short = false, flip = false }: { side: Side
   if (!side.team) {
     return (
       <div className={`flex h-7 items-center px-2 text-[11px] italic text-faint ${flip ? "justify-end text-right" : ""}`}>
-        <span className="truncate">{(short && side.label ? (SHORT_LABEL[side.label] ?? side.label) : side.label) ?? "TBD"}</span>
+        {/* A little padding inside the clip, so the italic's last letter isn't cut ("Low seea"). */}
+        <span className="truncate px-0.5">{(short && side.label ? (SHORT_LABEL[side.label] ?? side.label) : side.label) ?? "TBD"}</span>
       </div>
     );
   }

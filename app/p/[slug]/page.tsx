@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { FitText } from "@/components/FitText";
 import { isPickX } from "@/lib/pickx";
 import { PickXHome } from "@/components/pickx/PickXPages";
@@ -27,13 +28,20 @@ import { getApPoll } from "@/lib/apPoll";
 import { points } from "@/lib/format";
 import { getNews } from "@/lib/news";
 import { hasStarted, isGameLocked } from "@/lib/locks";
-import { getCurrentSlate, getPoolContext, getSlateGames, getUpcomingSlate } from "@/lib/pool";
+import { getCurrentSlate, getPoolBase, getPoolContext, getSlateGames, getUpcomingSlate } from "@/lib/pool";
 import { possiblePoints, slotValuesFor } from "@/lib/possible";
 import { getTournamentPicks, getTournaments, tournamentUpside } from "@/lib/tournaments";
 import { getStandingsBook, standingsByPoints } from "@/lib/standings";
 import { weeklySeasonFinal } from "@/lib/seasonFinal";
 import { NEWS_TITLE, teamSport, type TeamSport } from "@/lib/sports";
 import { FinalPodium } from "@/components/FinalPodium";
+
+/** The browser tab shows the pool's name on its Home page. */
+export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const { pool } = await getPoolBase(slug);
+  return { title: pool.name };
+}
 
 export default async function PoolHome({ params }: PageProps<"/p/[slug]">) {
   const { slug } = await params;

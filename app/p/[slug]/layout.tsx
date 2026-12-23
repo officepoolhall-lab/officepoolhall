@@ -12,7 +12,6 @@ import { poolFormat } from "@/lib/formats";
 import { getBenchedIds } from "@/lib/bench";
 import { championLine, type FinalSnapshot } from "@/lib/seasonEnd";
 import { formatInTimeZone } from "date-fns-tz";
-import { FitText } from "@/components/FitText";
 
 export default async function PoolLayout({ children, modal, params }: LayoutProps<"/p/[slug]">) {
   const { slug } = await params;
@@ -61,14 +60,12 @@ export default async function PoolLayout({ children, modal, params }: LayoutProp
           </p>
         )}
         {ctx.pool.status === "final" && (
-          <p className="mb-4 rounded-lg bg-surface px-3 py-2">
-            <FitText min={10} className="block text-sm whitespace-nowrap text-muted">
+          <p className="mb-4 rounded-lg bg-surface px-3 py-2 text-sm text-muted">
             <span className="font-semibold text-ink">Final.</span>
             {championLine(ctx.pool.final_standings as FinalSnapshot | null) && (
               <> Champion: <span className="font-semibold text-ink">{championLine(ctx.pool.final_standings as FinalSnapshot | null)}</span>.</>
             )}{" "}
             This pool is read-only{ctx.pool.finalized_at ? ` since ${formatInTimeZone(ctx.pool.finalized_at, "America/Chicago", "MMM d, yyyy")}` : ""}.
-            </FitText>
           </p>
         )}
         {isBenched && !(ctx.pool.status === "final") && (
