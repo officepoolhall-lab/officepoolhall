@@ -448,3 +448,18 @@ max_client_conn = 200
 
 [remotes.production.storage.vector]
 enabled = false
+
+# Edge Functions: the gateway's JWT check only understands the legacy anon / service_role keys,
+# so it's off and each function checks the caller's key itself (isServiceCaller in _shared).
+[functions.golf-odds]
+verify_jwt = false
+[functions.poll-golf]
+verify_jwt = false
+[functions.poll-scores]
+verify_jwt = false
+[functions.sync-lines]
+verify_jwt = false
+[functions.sync-ranks]
+verify_jwt = false
+[functions.sync-schedule]
+verify_jwt = false

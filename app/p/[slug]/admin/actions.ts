@@ -724,7 +724,7 @@ const isPlaceholder = (email: string | null | undefined) => Boolean(email && /\.
  */
 async function sendSignInEmail(email: string, slug: string): Promise<"sent" | "limited" | "failed"> {
   const { createClient } = await import("@supabase/supabase-js");
-  const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!, {
     auth: { persistSession: false, autoRefreshToken: false, flowType: "implicit" },
   });
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";

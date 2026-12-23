@@ -62,8 +62,8 @@ custom SMTP.
    | Name | Value |
    |---|---|
    | `NEXT_PUBLIC_SUPABASE_URL` | `https://<ref>.supabase.co` |
-   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key |
-   | `SUPABASE_SERVICE_ROLE_KEY` | service_role key (server only — never prefix with `NEXT_PUBLIC_`) |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | publishable key, `sb_publishable_…` (the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` is still read if this isn't set) |
+   | `SUPABASE_SECRET_KEY` | secret key, `sb_secret_…` (server only — never prefix with `NEXT_PUBLIC_`; the legacy `SUPABASE_SERVICE_ROLE_KEY` is still read if this isn't set) |
    | `NEXT_PUBLIC_APP_URL` | `https://<your domain>` |
    | `SENTRY_DSN` | optional |
 3. Domain: Vercel → Project → Settings → Domains → add it, then in Namecheap Advanced DNS

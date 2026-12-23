@@ -18,6 +18,7 @@
 // also get hole-by-hole scorecards for every rostered golfer (ESPN core API linescores), for
 // the fantasy points.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isServiceCaller, serviceKey } from "../_shared/supabase.ts";
 
 type Golfer = {
   id: string;
@@ -38,15 +39,6 @@ type State = { status: "scheduled" | "in_progress" | "final"; firstTee: string |
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-/** Only the service role may run this (pg_cron); the gateway has already checked the signature. */
-function isServiceRole(req: Request) {
-  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  try {
-    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "service_role";
-  } catch {
-    return false;
-  }
-}
 
 async function fetchLeaderboard(espnId: string): Promise<string> {
   const res = await fetch(`https://www.espn.com/golf/leaderboard/_/tournamentId/${espnId}`, {
@@ -186,9 +178,9 @@ async function amateurFromProfile(golferId: string): Promise<boolean | null> {
 }
 
 Deno.serve(async (req) => {
-  if (!isServiceRole(req)) return json({ error: "service role required" }, 403);
+  if (!isServiceCaller(req)) return json({ error: "service role required" }, 403);
   try {
-    const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    const db = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey(), {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: all, error } = await db
