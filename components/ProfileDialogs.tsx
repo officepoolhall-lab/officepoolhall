@@ -7,6 +7,7 @@ import type { PlayerProfile, TeamHistory } from "@/lib/espnProfiles";
 import { useScrollLock } from "@/lib/useScrollLock";
 import { CheckIcon, TeamLogo } from "./ui";
 import { FitText } from "./FitText";
+import type { PfScoring } from "@/lib/playoffFantasy";
 
 type Sport = "ncaaf" | "ncaab" | "nfl" | "nba";
 
@@ -87,6 +88,7 @@ export function PlayerDialog({
   name,
   onClose,
   fantasy = false,
+  scoring,
   sub,
   actions,
 }: {
@@ -96,12 +98,16 @@ export function PlayerDialog({
   onClose: () => void;
   /** Fantasy contests: add each game's fantasy points as the last column. */
   fantasy?: boolean;
+  /** Playoff Fantasy: the pool's own scoring for that column, in place of DraftKings'. */
+  scoring?: PfScoring;
   /** A line of your own under the bio (a fantasy contest's salary or tier). */
   sub?: string;
   /** Buttons at the foot (a fantasy contest's Add / Captain). */
   actions?: ReactNode;
 }) {
-  const data = useJson<PlayerProfile>(`/api/espn/player?sport=${sport}&id=${id}${fantasy ? "&fantasy=1" : ""}`);
+  const data = useJson<PlayerProfile>(
+    `/api/espn/player?sport=${sport}&id=${id}${fantasy || scoring ? "&fantasy=1" : ""}${scoring ? `&scoring=${encodeURIComponent(JSON.stringify(scoring))}` : ""}`,
+  );
   const p = typeof data === "object" ? data : null;
   const fpts = p?.tables.find((t) => t.fpts)?.fpts;
   return (

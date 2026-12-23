@@ -425,6 +425,7 @@ export async function PfPicksPage({ ctx, slug, forUserId, round }: { ctx: PoolBa
           forName={behalf ? entry.name : undefined}
           lockText={settings.lock_at ? `Locks ${lockLabel(settings.lock_at, tz)}` : "Locks at the first Wild Card kickoff"}
           scoringInfo={<ScoringInfo settings={settings} />}
+          scoring={settings.scoring}
           timezone={tz}
           opponents={opponents}
         />
@@ -535,6 +536,7 @@ async function PfWeeklyPicks({
           title={`${ROUNDS[r].name} Lineup`}
           lockText={lockText}
           scoringInfo={<ScoringInfo settings={settings} />}
+          scoring={settings.scoring}
           timezone={tz}
           oneTeam={false}
           lockedIds={lockedIds}
