@@ -15,6 +15,8 @@ import { getBracket } from "@/lib/brackets";
 import { espnBracketResults, saveTitleTotal } from "@/lib/bracketSync";
 import { NFL_WEEKS, currentNflWeek, nflWeekLabel, nflWeekWindow } from "@/lib/nflWeeks";
 import { syncNflSeason } from "@/lib/nflSchedule";
+import { poolFormat } from "@/lib/formats";
+import { lastNflWeek, lastWeekStartDay, seasonEndLabel } from "@/lib/poolSeasonEnd";
 
 // Every action re-checks that the caller is this pool's commissioner; the database
 // checks again (RLS / security definer functions).
@@ -36,7 +38,9 @@ async function nextNflWeek(ctx: Awaited<ReturnType<typeof requireCommissioner>>)
   const { data: last } = await ctx.supabase
     .from("slates").select("week").eq("pool_id", ctx.pool.id).order("week", { ascending: false }).limit(1).maybeSingle();
   const from = Math.max((last?.week ?? 0) + 1, currentNflWeek(ctx.pool.season));
-  return NFL_WEEKS.find((w) => w >= from) ?? null;
+  // A weekly pool that ends after the regular season stops at Week 18.
+  const lastWeek = poolFormat(ctx.pool.settings) ? 23 : lastNflWeek(ctx.settings.season_end);
+  return NFL_WEEKS.find((w) => w >= from && w <= lastWeek) ?? null;
 }
 
 /** Puts every NFL game in the slate's NFL week on it (only what's missing; lines as addGames). */
@@ -60,7 +64,7 @@ export async function createSlate(slug: string, _: ActionState, form: FormData):
   const ctx = await requireCommissioner(slug);
   if (ctx.pool.sport === "nfl") {
     const week = await nextNflWeek(ctx);
-    if (week === null) return { error: "The NFL season is over." };
+    if (week === null) return { error: poolFormat(ctx.pool.settings) ? "The NFL season is over." : `This pool's season is over: it ends ${seasonEndLabel("nfl", ctx.settings.season_end)}.` };
     const { start, end } = nflWeekWindow(ctx.pool.season, week);
     const { data: first } = await ctx.supabase
       .from("games").select("start_at").eq("sport", "nfl")
@@ -91,6 +95,11 @@ export async function createSlate(slug: string, _: ActionState, form: FormData):
   // Blank last day = the pool's usual window length.
   const endDate = String(form.get("end_date") ?? "") || undefined;
   if (endDate && !ISO_DATE.test(endDate)) return { error: "Pick the last day of the week." };
+  // College football pools that end before the bowls: no weeks after the chosen end.
+  const lastStart = poolFormat(ctx.pool.settings) ? null : lastWeekStartDay(ctx.pool.sport, ctx.pool.season, ctx.settings.season_end);
+  if (lastStart && startDate > lastStart) {
+    return { error: `This pool ends ${seasonEndLabel(ctx.pool.sport, ctx.settings.season_end)}, so a week can't start after ${lastStart}. To add more weeks, change when the pool ends in Settings.` };
+  }
   let w: ReturnType<typeof slateWindow>;
   try {
     w = slateWindow(startDate, ctx.settings, endDate);
@@ -561,6 +570,18 @@ export async function saveSettings(slug: string, _: ActionState, form: FormData)
           error: "Pick type, pick count, confidence tiers and scoring for wrong picks, upsets and missed weeks can't change after the first week opens.",
         };
       }
+    }
+  }
+
+  // Ending the pool sooner: not before a week that's already on it.
+  if (!poolFormat(ctx.pool.settings) && parsed.data.season_end !== ctx.settings.season_end) {
+    const { data: weeks } = await ctx.supabase.from("slates").select("week, label, window_start, status").eq("pool_id", ctx.pool.id);
+    const lastStart = lastWeekStartDay(ctx.pool.sport, ctx.pool.season, parsed.data.season_end);
+    const past = (weeks ?? []).find((w) =>
+      ctx.pool.sport === "nfl" ? w.week > lastNflWeek(parsed.data.season_end) : lastStart !== null && String(w.window_start).slice(0, 10) > lastStart,
+    );
+    if (past) {
+      return { error: `${past.label ?? `Week ${past.week}`} is already on this pool, so it can't end ${seasonEndLabel(ctx.pool.sport, parsed.data.season_end)}.${past.status === "draft" ? " Delete that draft week first." : ""}` };
     }
   }
 

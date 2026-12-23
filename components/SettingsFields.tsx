@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MAX_POINT_TIERS, PRESETS, defaultTierCount, evenTiers, parseSegmentWeeks, tierValues, type PoolSettings } from "@/lib/poolSettings";
+import { seasonEndChoices, seasonEndLabel, type SeasonEnd } from "@/lib/poolSeasonEnd";
 import { OptionCards, Segmented, SettingRow, SettingsSection, Toggle, settingInput } from "./SettingsUI";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -31,7 +32,7 @@ const time12 = (hhmm: string) => {
 };
 
 /** The rules in a sentence or two, so a commissioner can check them at a glance. */
-function summary(s: PoolSettings): string[] {
+function summary(s: PoolSettings, sport?: string | null): string[] {
   const what = s.pick_type === "ats" ? "against the spread" : "straight up (pick the winner)";
   const count = `${s.picks_mode === "exact" ? "exactly" : "up to"} ${s.picks_per_slate}`;
   const lines = [`Players make ${count} picks ${what} each week${s.full_card ? ", saved as a full card" : ""}.`];
@@ -48,6 +49,7 @@ function summary(s: PoolSettings): string[] {
       ? "Each game locks when it starts."
       : `Picks are due ${WEEKDAYS[s.lock.weekly?.weekday ?? 0]} at ${time12(s.lock.weekly?.time ?? "12:00")}${s.lock.weekly?.first_day_time ? `, ${WEEKDAYS[s.window.start_weekday]} games by ${time12(s.lock.weekly.first_day_time)}` : ""}.`,
   );
+  if (sport && seasonEndChoices(sport)) lines.push(`The pool ends ${seasonEndLabel(sport, s.season_end)}.`);
   return lines;
 }
 
@@ -64,6 +66,9 @@ export function SettingsFields({ initial, lockedCore = false, sport }: { initial
   const tierTotal = s.confidence?.tiers.reduce((n, t) => n + t.count, 0) ?? 0;
   const value: PoolSettings = { ...s, visibility: { show_picks_after: s.lock.mode === "weekly" ? "lock" : "game_start" } };
   const locked = lockedCore;
+  // Football pools: when the pool ends (lib/poolSeasonEnd.ts). A choice another sport doesn't offer shows as the last one.
+  const endChoices = seasonEndChoices(sport);
+  const endValue: SeasonEnd = endChoices?.some((c) => c.value === s.season_end) ? s.season_end : (endChoices?.[endChoices.length - 1].value ?? "postseason");
 
   return (
     <div className="space-y-4">
@@ -73,7 +78,7 @@ export function SettingsFields({ initial, lockedCore = false, sport }: { initial
       <div className="rounded-2xl bg-accent/10 p-4 ring-1 ring-accent/30">
         <div className="text-xs font-semibold uppercase tracking-wide text-accent">The rules at a glance</div>
         <ul className="mt-1.5 space-y-0.5 text-[15px] text-ink">
-          {summary(value).map((l) => (
+          {summary(value, sport).map((l) => (
             <li key={l}>{l}</li>
           ))}
         </ul>
@@ -346,7 +351,17 @@ export function SettingsFields({ initial, lockedCore = false, sport }: { initial
         </SettingRow>
       </SettingsSection>
 
-      <SettingsSection title="Season" description="Optional extras across the season.">
+      <SettingsSection title="Season" description={endChoices ? "When the pool ends, and optional extras." : "Optional extras across the season."}>
+        {endChoices && (
+          <SettingRow label="The pool ends" stack>
+            <OptionCards
+              ariaLabel="The pool ends"
+              value={endValue}
+              onChange={(v) => set({ season_end: v })}
+              options={endChoices.map((c) => ({ value: c.value, label: c.label, text: c.text }))}
+            />
+          </SettingRow>
+        )}
         <SettingRow
           label="Bonus segments"
           hint={

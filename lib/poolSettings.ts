@@ -82,6 +82,11 @@ export const poolSettingsSchema = z
     // 11–end). Each runs from its first_week to the week before the next one's; the last is open-ended.
     // null = no segments. Not locked after open: commissioners may move the boundaries.
     segments: z.array(segment).min(1).nullable().default(null),
+    // When the pool ends (football only; lib/seasonFinal.ts). "regular": after the regular season
+    // (NFL Week 18; college football's conference championship weekend). "army_navy": college
+    // football through the Army–Navy game. "postseason": through the playoffs and bowls. Pools
+    // saved before this setting existed keep running through the postseason, as they always did.
+    season_end: z.enum(["regular", "army_navy", "postseason"]).default("postseason"),
   })
   .superRefine((s, ctx) => {
     if (s.confidence) {
@@ -191,6 +196,7 @@ function pickemSettings(picks: number): PoolSettings {
     lines: { bookmaker: "draftkings", freeze_at: "publish", force_half_point: false },
     visibility: { show_picks_after: "game_start" },
     segments: null,
+    season_end: "postseason",
   } as PoolSettings;
 }
 
@@ -227,6 +233,7 @@ export const PRESETS = {
       missed_week: "last_place",
       full_card: false,
       segments: null,
+      season_end: "postseason",
       // Brooks: every pick is due Wednesday at noon Central; games before then lock at tip-off.
       // (first_day_time can add an earlier deadline for the week's first day if that changes.)
       lock: { mode: "weekly", weekly: { weekday: 3, time: "12:00" } },
@@ -254,6 +261,7 @@ export const PRESETS = {
       missed_week: "zero",
       full_card: true,
       segments: null,
+      season_end: "regular",
       lock: { mode: "per_game" },
       timezone: "America/Chicago",
       window: { start_weekday: 1, length_days: 7 },
@@ -277,6 +285,7 @@ export const PRESETS = {
       missed_week: "zero",
       full_card: true,
       segments: null,
+      season_end: "regular",
       lock: { mode: "per_game" },
       timezone: "America/Chicago",
       window: { start_weekday: 1, length_days: 7 },
@@ -289,13 +298,13 @@ export const PRESETS = {
     label: "NFL Pick'em",
     short: "Pick'em",
     sport: "nfl",
-    settings: pickemSettings(16),
+    settings: { ...pickemSettings(16), season_end: "regular" },
   },
   ncaaf_pickem: {
     label: "NCAAF Pick'em",
     short: "Pick'em",
     sport: "ncaaf",
-    settings: pickemSettings(25),
+    settings: { ...pickemSettings(25), season_end: "regular" },
   },
   ncaab_pickem: {
     label: "NCAAB Pick'em",
@@ -308,13 +317,13 @@ export const PRESETS = {
     label: "NFL Confidence Pool",
     short: "Confidence",
     sport: "nfl",
-    settings: confidenceSettings(15, true),
+    settings: { ...confidenceSettings(15, true), season_end: "regular" },
   },
   ncaaf_confidence: {
     label: "NCAAF Confidence Pool",
     short: "Confidence",
     sport: "ncaaf",
-    settings: confidenceSettings(20),
+    settings: { ...confidenceSettings(20), season_end: "regular" },
   },
 } as const satisfies Record<string, { label: string; short: string; sport: "ncaab" | "ncaaf" | "nfl"; settings: PoolSettings }>;
 
