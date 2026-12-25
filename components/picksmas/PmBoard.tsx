@@ -18,9 +18,10 @@ type Choice = { ats: string | null; ou: "over" | "under" | null };
 const RESULT: Record<PmResult, string> = { win: "Win", loss: "Loss", push: "Push", void: "No action", pending: "" };
 
 function ResultText({ label, r, provisional }: { label: string; r: PmResult; provisional: boolean }) {
-  if (r === "pending") return null;
+  // Nothing while the game is on: a pick is right or wrong only once the game is final.
+  if (r === "pending" || provisional) return null;
   const color = r === "win" ? "text-win" : r === "loss" ? "text-loss" : "text-muted";
-  const text = provisional ? (r === "win" ? "Winning" : r === "loss" ? "Losing" : "Even") : RESULT[r];
+  const text = RESULT[r];
   return (
     <span className="whitespace-nowrap">
       <span className="text-muted">{label} </span>
@@ -134,7 +135,7 @@ export function PmGameCard({
               compact
               value={formatSpread(spread)}
               selected={atsOn}
-              grade={atsOn && (ats.result === "win" || ats.result === "loss" || ats.result === "push") ? { result: ats.result, live: ats.provisional } : null}
+              grade={atsOn && !ats.provisional && (ats.result === "win" || ats.result === "loss" || ats.result === "push") ? { result: ats.result, live: false } : null}
               disabled={!atsReady}
               onClick={atsReady ? () => onPick?.("ats", team.id) : undefined}
               label={`${team.short} ${formatSpread(spread)}`}
@@ -144,7 +145,7 @@ export function PmGameCard({
               compact
               value={g.total === null ? "—" : `${side === "away" ? "O" : "U"}\u00a0${g.total}`}
               selected={ouOn}
-              grade={ouOn && (ou.result === "win" || ou.result === "loss" || ou.result === "push") ? { result: ou.result, live: ou.provisional } : null}
+              grade={ouOn && !ou.provisional && (ou.result === "win" || ou.result === "loss" || ou.result === "push") ? { result: ou.result, live: false } : null}
               disabled={!ouReady}
               onClick={ouReady ? () => onPick?.("ou", ouSide) : undefined}
               label={`${ouSide === "over" ? "Over" : "Under"} ${g.total ?? ""}`}
