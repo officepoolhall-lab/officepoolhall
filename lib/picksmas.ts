@@ -29,6 +29,8 @@ export type PicksmasSettings = {
   contests: string[] | null;
   /** NFL Single Stat counts this stat. */
   nfl_single_stat: NflSingleStat;
+  /** Prize money for 1st, 2nd, 3rd…, shown on Home (empty: none shown). */
+  payouts: number[];
 };
 
 export type NflSingleStat = "rushing" | "receiving" | "receptions" | "passing";
@@ -37,7 +39,7 @@ export const NFL_SINGLE_STATS: NflSingleStat[] = ["rushing", "receiving", "recep
 /** A new pool's contests until the commissioner chooses: both All Days, both Tiers, NBA Single Stat. */
 export const DEFAULT_CONTESTS = ["nfl_classic", "nba_classic", "nfl_tiers", "nba_tiers", "nba_single"];
 
-export const PICKSMAS_DEFAULT: PicksmasSettings = { date: "2026-12-25", single_stat: "points", tiebreak_game_id: null, place_points: "entries", removed: [], contests: null, nfl_single_stat: "rushing" };
+export const PICKSMAS_DEFAULT: PicksmasSettings = { date: "2026-12-25", single_stat: "points", tiebreak_game_id: null, place_points: "entries", removed: [], contests: null, nfl_single_stat: "rushing", payouts: [] };
 
 export function picksmasSettings(settings: unknown): PicksmasSettings {
   const b = block(settings, "picksmas");
@@ -49,6 +51,7 @@ export function picksmasSettings(settings: unknown): PicksmasSettings {
     removed: Array.isArray(b.removed) ? b.removed.filter((x: unknown): x is string => typeof x === "string") : [],
     contests: Array.isArray(b.contests) ? b.contests.filter((x: unknown): x is string => typeof x === "string") : null,
     nfl_single_stat: NFL_SINGLE_STATS.includes(b.nfl_single_stat as NflSingleStat) ? (b.nfl_single_stat as NflSingleStat) : "rushing",
+    payouts: Array.isArray(b.payouts) ? b.payouts.filter((x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x > 0).slice(0, 10) : [],
   };
 }
 
