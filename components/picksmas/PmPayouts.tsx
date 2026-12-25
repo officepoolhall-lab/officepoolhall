@@ -47,12 +47,13 @@ export function PmPayouts({ payouts, overall, final }: { payouts: number[]; over
           ))}
         </ul>
       ) : (
-        <ul className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
+        // One line on every screen: spread across a phone, left-aligned on wider ones.
+        <ul className="mt-2 flex flex-nowrap items-center justify-between gap-2 sm:justify-start sm:gap-6">
           {payouts.map((p, i) => (
-            <li key={i} className="flex items-center gap-2">
-              <Medal place={i + 1} className="size-7 shrink-0" />
-              <span className="text-sm text-muted">{ordinal(i + 1)}</span>
-              <span className="text-lg font-extrabold tabular-nums text-ink">{money(p)}</span>
+            <li key={i} className="flex min-w-0 items-center gap-1 whitespace-nowrap sm:gap-2">
+              <Medal place={i + 1} className="size-6 shrink-0 sm:size-7" />
+              <span className="text-xs text-muted sm:text-sm">{ordinal(i + 1)}</span>
+              <span className="text-base font-extrabold tabular-nums text-ink sm:text-lg">{money(p)}</span>
             </li>
           ))}
         </ul>
