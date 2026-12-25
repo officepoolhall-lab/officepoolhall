@@ -141,6 +141,17 @@ async function FormatSettingsPage({ slug, ctx, format }: { slug: string; ctx: Aw
     );
     fields = (
       <>
+        <input type="hidden" name="payouts_form" value="1" />
+        <SettingsSection title="Payouts" description="Prize money shown on Home. Once the pool is over, Home shows who won each one. Leave a place blank to pay fewer places.">
+          {[1, 2, 3].map((i) => (
+            <SettingRow key={i} label={["1st place", "2nd place", "3rd place"][i - 1]!}>
+              <div className="flex items-center gap-1.5">
+                <span className="text-muted">$</span>
+                <input name={`payout_${i}`} inputMode="decimal" aria-label={`${["1st", "2nd", "3rd"][i - 1]} place payout`} defaultValue={ps.payouts[i - 1] ?? ""} className={`${settingInput} w-28`} />
+              </div>
+            </SettingRow>
+          ))}
+        </SettingsSection>
         <input type="hidden" name="contests_form" value="1" />
         <SettingsSection
           title="Contests"

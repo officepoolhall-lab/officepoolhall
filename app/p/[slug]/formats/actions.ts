@@ -53,6 +53,18 @@ export async function saveFormatSettings(slug: string, _: ActionState, form: For
       const nfl = String(form.get("nfl_single_stat") ?? "");
       picksmas.nfl_single_stat = (NFL_SINGLE_STATS as string[]).includes(nfl) ? nfl : prev.nfl_single_stat;
     }
+    // Payouts for 1st, 2nd, 3rd (any time): blanks end the list.
+    if (form.get("payouts_form")) {
+      const payouts: number[] = [];
+      for (let i = 1; i <= 3; i++) {
+        const raw = String(form.get(`payout_${i}`) ?? "").replace(/[$,\s]/g, "");
+        if (!raw) break;
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n <= 0) return { error: `The ${["1st", "2nd", "3rd"][i - 1]} place payout must be a positive amount.` };
+        payouts.push(Math.round(n * 100) / 100);
+      }
+      picksmas.payouts = payouts;
+    }
     const settings = { ...current, picksmas };
     const { error } = await ctx.supabase.from("pools").update({ name, entry_fee: fee, settings: settings as never }).eq("id", ctx.pool.id);
     if (error) return { error: error.message };
