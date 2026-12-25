@@ -82,11 +82,14 @@ function standings(d: PicksmasData, l: PicksmasLineups, settings: unknown) {
     if (isSingleContest(c)) contests[c] = singleStatStandings(c, l.lineups, l.players, l.stats, singleStat(c, s).key, d.entries, d.games, d.tiebreakGameId);
     else if (l.dk.get(c)?.size) contests[c] = dkStandings(c, l.lineups, l.players, l.stats, d.entries, d.games, d.tiebreakGameId);
   }
-  // A contest earns place points once one of its games is under way; before that everyone is
-  // tied, and a tie would hand every entry the same average points in every contest.
+  // What counts toward the overall standings. Spread and total picks: once a game is under way
+  // (each pick itself counts only once its game is final). A daily lineup contest: only once
+  // all its games are over, so its place points don't swing while it's being played. Before
+  // that everyone would be tied, handing every entry the same average points.
   const begun = (g: PmGame) => g.status === "in_progress" || g.status === "final";
+  const counts = (c: PmContest) => (c === "ats" || c === "ou" ? contestGames(c, d.games).some(begun) : allDecided(contestGames(c, d.games)));
   const scoring = Object.fromEntries(
-    (Object.keys(contests) as PmContest[]).filter((c) => contestGames(c, d.games).some(begun)).map((c) => [c, contests[c]]),
+    (Object.keys(contests) as PmContest[]).filter(counts).map((c) => [c, contests[c]]),
   ) as Partial<Record<PmContest, PmContestRow[]>>;
   // Spread and total picks: points per correct pick, so all the picks offer as many points as
   // all the other contests together.
