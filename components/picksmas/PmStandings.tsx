@@ -257,7 +257,8 @@ function PickPill({ g, p, kind, wide = false }: { g: PmGame; p: PmPick | undefin
     text = `${p.side === "over" ? "O" : "U"}\u00a0${g.total ?? ""}`;
   }
   return (
-    <span className={`flex h-6 min-w-0 items-center justify-center rounded-md px-1.5 text-[11px] font-semibold tabular-nums ${tone(result, provisional)} ${wide ? "w-24" : "w-full"}`}>
+    // No green or red until the game is final: a pick on a game still being played stays plain.
+    <span className={`flex h-6 min-w-0 items-center justify-center rounded-md px-1.5 text-[11px] font-semibold tabular-nums ${provisional ? tone("pending", false) : tone(result, false)} ${wide ? "w-24" : "w-full"}`}>
       <FitText min={8} className="text-center">{text}</FitText>
     </span>
   );
