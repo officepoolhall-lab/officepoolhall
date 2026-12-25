@@ -316,7 +316,8 @@ export function tiebreakTotal(games: PmGame[], tiebreakGameId: string | null): n
 const tieDistance = (e: PmEntry, total: number | null) => (total === null ? 0 : e.tiebreak === null ? Infinity : Math.abs(e.tiebreak - total));
 
 /**
- * One contest's standings: points (live games count as they stand), then the tiebreaker once its
+ * One contest's standings: points from finished games only (a pick on a game still being played
+ * shows how it stands, but doesn't count until the game is final), then the tiebreaker once its
  * game is final. Entries level on both share a place.
  */
 export function contestStandings(contest: "ats" | "ou", games: PmGame[], picks: PmPick[], entries: PmEntry[], tiebreakGameId: string | null): PmContestRow[] {
@@ -330,7 +331,8 @@ export function contestStandings(contest: "ats" | "ou", games: PmGame[], picks: 
   const rows = entries.map((e) => {
     let points = 0, wins = 0, losses = 0, pushes = 0;
     for (const g of games) {
-      const { result } = pickResult(g, byUser.get(e.userId)?.get(g.id));
+      const { result, provisional } = pickResult(g, byUser.get(e.userId)?.get(g.id));
+      if (provisional) continue;
       points += resultPoints(result);
       if (result === "win") wins++;
       else if (result === "loss") losses++;
