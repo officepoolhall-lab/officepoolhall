@@ -11,6 +11,7 @@ import {
   dkPoints,
   groupPoints,
   pickResult,
+  pmLocked,
   playerStat,
   pushPoints,
   type PmContestRow,
@@ -214,6 +215,34 @@ export function picksRows(ats: PmContestRow[], ou: PmContestRow[], perPick: numb
 
 const rec = (r: [number, number, number]) => `${r[0]}–${r[1]}${r[2] ? `–${r[2]}` : ""}`;
 
+/**
+ * How the pool picked a game: entries on each side of the spread and on the over and under.
+ * Null until the game locks: before kickoff others' picks stay hidden, so the counts would too.
+ */
+function pickSplit(g: PmGame, picks: PmPick[]): { away: number; home: number; over: number; under: number } | null {
+  if (!pmLocked(g)) return null;
+  const on = picks.filter((p) => p.gameId === g.id);
+  return {
+    away: on.filter((p) => p.kind === "ats" && p.teamId === g.away.id).length,
+    home: on.filter((p) => p.kind === "ats" && p.teamId === g.home.id).length,
+    over: on.filter((p) => p.kind === "ou" && p.side === "over").length,
+    under: on.filter((p) => p.kind === "ou" && p.side === "under").length,
+  };
+}
+
+/** The split as two short lines: "BUF 7 · CHI 5" and "O 6 · U 6". */
+function SplitLines({ g, picks, align = "center" }: { g: PmGame; picks: PmPick[]; align?: "center" | "right" }) {
+  const s = pickSplit(g, picks);
+  const cls = `block whitespace-nowrap text-[11px] tabular-nums ${align === "right" ? "text-right" : "text-center"}`;
+  if (!s) return <span className={`${cls} text-faint`}>At kickoff</span>;
+  return (
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <FitText min={8} className={`${cls} font-semibold text-ink`}>{`${g.away.abbr} ${s.away} · ${g.home.abbr} ${s.home}`}</FitText>
+      <FitText min={8} className={`${cls} text-muted`}>{`O ${s.over} · U ${s.under}`}</FitText>
+    </span>
+  );
+}
+
 /** One pick as a small pill: the team and its spread, or Over/Under and the total. */
 function PickPill({ g, p, kind, wide = false }: { g: PmGame; p: PmPick | undefined; kind: "ats" | "ou"; wide?: boolean }) {
   if (!p) return <span className={`grid h-6 place-items-center rounded-md text-[11px] text-faint ${wide ? "" : "w-full"}`}>—</span>;
@@ -296,6 +325,16 @@ export function PicksStandings({ rows, d, me, final, tz }: { rows: PickRow[]; d:
               <span className="text-right text-base font-extrabold tabular-nums">{fmt(r.points)}</span>
             </div>
           ))}
+          {/* How the pool picked each game: each side of the spread, and over/under. */}
+          <div className="grid items-center gap-1.5 border-t-2 border-line bg-surface px-2 py-2 text-sm" style={wideCols}>
+            <span />
+            <span className="text-xs font-bold tracking-wide text-muted uppercase">Picked</span>
+            {games.map((g) => (
+              <SplitLines key={g.id} g={g} picks={d.picks} />
+            ))}
+            <span />
+            <span />
+          </div>
         </div>
       </div>
 
@@ -341,6 +380,20 @@ export function PicksStandings({ rows, d, me, final, tz }: { rows: PickRow[]; d:
             </ul>
           </PmToggle>
         ))}
+        {/* How the pool picked each game: each side of the spread, and over/under. */}
+        <h3 className="mt-5 px-2 text-xs font-bold tracking-wide text-accent uppercase">How the pool picked</h3>
+        <ul className="divide-y divide-line px-2">
+          {games.map((g) => (
+            <li key={g.id} className="flex items-center gap-3 py-2">
+              <span className="min-w-0 flex-1">
+                <GameHeadInline g={g} tz={tz} />
+              </span>
+              <span className="w-32 shrink-0">
+                <SplitLines g={g} picks={d.picks} align="right" />
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
     </>
   );
