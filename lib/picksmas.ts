@@ -255,7 +255,7 @@ export function dkPoints(stats: PmStats, p: PmPlayer): number {
   return p.league === "nfl" ? (line.DKFP ?? 0) : dkNbaPoints(line);
 }
 
-/** A DraftKings contest's standings: lineup points (a Captain's count 1.5x), then the tiebreaker. */
+/** A DraftKings contest's standings: lineup points (a Captain's count 1.5x); level entries share a place. */
 export function dkStandings(contest: DkContest, lineups: PmLineup[], players: Map<string, PmPlayer>, stats: PmStats, entries: PmEntry[], games: PmGame[], tiebreakGameId: string | null): PmContestRow[] {
   const total = tiebreakTotal(games, tiebreakGameId);
   const meta = dkMeta(contest)!;
@@ -268,16 +268,16 @@ export function dkStandings(contest: DkContest, lineups: PmLineup[], players: Ma
     });
     return { userId: e.userId, name: e.name, points, wins: 0, losses: 0, pushes: 0, place: 0, tie: tieDistance(e, total) };
   });
-  rows.sort((a, b) => b.points - a.points || a.tie - b.tie || a.name.localeCompare(b.name));
+  rows.sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   rows.forEach((r, i) => {
     const prev = rows[i - 1];
-    r.place = prev && prev.points === r.points && prev.tie === r.tie ? prev.place : i + 1;
+    r.place = prev && prev.points === r.points ? prev.place : i + 1;
   });
   return rows.map(({ tie: _tie, ...r }) => r); // eslint-disable-line @typescript-eslint/no-unused-vars
 }
 export { isDkContest };
 
-/** Single Stat standings: the lineup's total of the stat, then the tiebreaker; level entries share a place. */
+/** Single Stat standings: the lineup's total of the stat; level entries share a place. */
 export function singleStatStandings(contest: string, lineups: PmLineup[], players: Map<string, PmPlayer>, stats: PmStats, statKey: string, entries: PmEntry[], games: PmGame[], tiebreakGameId: string | null): PmContestRow[] {
   const total = tiebreakTotal(games, tiebreakGameId);
   const byUser = new Map(lineups.filter((l) => l.contest === contest).map((l) => [l.userId, l]));
@@ -290,10 +290,10 @@ export function singleStatStandings(contest: string, lineups: PmLineup[], player
     }
     return { userId: e.userId, name: e.name, points, wins: 0, losses: 0, pushes: 0, place: 0, tie: tieDistance(e, total) };
   });
-  rows.sort((a, b) => b.points - a.points || a.tie - b.tie || a.name.localeCompare(b.name));
+  rows.sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   rows.forEach((r, i) => {
     const prev = rows[i - 1];
-    r.place = prev && prev.points === r.points && prev.tie === r.tie ? prev.place : i + 1;
+    r.place = prev && prev.points === r.points ? prev.place : i + 1;
   });
   return rows.map(({ tie: _tie, ...r }) => r); // eslint-disable-line @typescript-eslint/no-unused-vars
 }
@@ -320,8 +320,9 @@ const tieDistance = (e: PmEntry, total: number | null) => (total === null ? 0 : 
 
 /**
  * One contest's standings: points from finished games only (a pick on a game still being played
- * shows how it stands, but doesn't count until the game is final), then the tiebreaker once its
- * game is final. Entries level on both share a place.
+ * shows how it stands, but doesn't count until the game is final). Entries level on points share
+ * a place, and so split its place points ("Ties will split"); the tiebreaker only settles the
+ * Overall standings.
  */
 export function contestStandings(contest: "ats" | "ou", games: PmGame[], picks: PmPick[], entries: PmEntry[], tiebreakGameId: string | null): PmContestRow[] {
   const total = tiebreakTotal(games, tiebreakGameId);
@@ -343,10 +344,10 @@ export function contestStandings(contest: "ats" | "ou", games: PmGame[], picks: 
     }
     return { userId: e.userId, name: e.name, points, wins, losses, pushes, place: 0, tie: tieDistance(e, total) };
   });
-  rows.sort((a, b) => b.points - a.points || a.tie - b.tie || a.name.localeCompare(b.name));
+  rows.sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   rows.forEach((r, i) => {
     const prev = rows[i - 1];
-    r.place = prev && prev.points === r.points && prev.tie === r.tie ? prev.place : i + 1;
+    r.place = prev && prev.points === r.points ? prev.place : i + 1;
   });
   return rows.map(({ tie: _tie, ...r }) => r); // eslint-disable-line @typescript-eslint/no-unused-vars
 }
