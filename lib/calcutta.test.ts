@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gameKey, gamesIn } from "./bracket";
-import { calcuttaResults, calcuttaSettings, calcuttaSettingsError, defaultLots, ownersError, payoutTotal, slotResult, type CalcuttaBracket, type Lot } from "./calcutta";
+import { ownersFromForm, calcuttaResults, calcuttaSettings, calcuttaSettingsError, defaultLots, ownersError, payoutTotal, slotResult, type CalcuttaBracket, type Lot } from "./calcutta";
 
 // A full bracket where the lower spot always wins: spot 0 is the champion, spot 32 the runner-up,
 // spots 16 and 48 lose in the Final Four, spots 8, 24, 40, 56 in the Elite 8.
@@ -61,5 +61,22 @@ describe("Calcutta payouts", () => {
     expect(byRegion).toHaveLength(64);
     expect(byRegion.slice(0, 3).map((l) => l.slots[0])).toEqual([0, 14, 10]);
     expect(defaultLots("seed").slice(0, 4).map((l) => l.slots[0])).toEqual([0, 16, 32, 48]);
+  });
+});
+
+describe("ownersFromForm", () => {
+  const row = (userId: string, share: string) => ({ userId, share });
+  it("gives a lone buyer 100%", () => {
+    expect(ownersFromForm([row("a", ""), row("", "")])).toEqual({ owners: [{ userId: "a", share: 100 }] });
+    expect(ownersFromForm([row("a", "100"), row("", "")])).toEqual({ owners: [{ userId: "a", share: 100 }] });
+  });
+  it("refuses shares that would be dropped", () => {
+    expect("error" in ownersFromForm([row("a", "60"), row("", "30")])).toBe(true);
+    expect("error" in ownersFromForm([row("a", "60"), row("", "")])).toBe(true);
+    expect("error" in ownersFromForm([row("a", "60"), row("b", "")])).toBe(true);
+    expect("error" in ownersFromForm([row("a", "60"), row("b", "30")])).toBe(true);
+  });
+  it("takes a shared sale", () => {
+    expect(ownersFromForm([row("a", "60"), row("b", "40%"), row("", ""), row("", "")])).toEqual({ owners: [{ userId: "a", share: 60 }, { userId: "b", share: 40 }] });
   });
 });

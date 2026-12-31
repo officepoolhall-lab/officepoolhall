@@ -208,7 +208,7 @@ export async function CalcuttaAuctionPage({ ctx, slug }: { ctx: PoolBase; slug: 
                       </ul>
                     )}
                     {commish && (
-                      <ActionForm action={sellLot.bind(null, slug, l.id)} className="space-y-2">
+                      <ActionForm key={`${l.price}|${l.owners.map((o) => `${o.userId}:${o.share}`).join(",")}`} action={sellLot.bind(null, slug, l.id)} className="space-y-2">
                         {[0, 1].map((k) => (
                           <OwnerRow key={k} k={k} lot={l} members={members} />
                         ))}

@@ -6,7 +6,7 @@ import { requirePoolCommissioner } from "@/lib/pool";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSiteOwner } from "@/lib/siteOwner";
 import { poolFormat } from "@/lib/formats";
-import { calcuttaBlock, calcuttaSettings, calcuttaSettingsError, defaultLots, ownersError, PER_WIN_DEFAULT, type CalcuttaSettings } from "@/lib/calcutta";
+import { calcuttaBlock, calcuttaSettings, calcuttaSettingsError, defaultLots, ownersFromForm, PER_WIN_DEFAULT, type CalcuttaSettings } from "@/lib/calcutta";
 import { seedOf } from "@/lib/bracket";
 
 // Calcutta commissioner actions: recording the auction (sell, change, unsell), bundles, the
@@ -41,12 +41,9 @@ export async function sellLot(slug: string, lotId: string, _: ActionState, form:
   if (!lot) return { error: "That lot isn't in this pool." };
   const price = Number(String(form.get("price") ?? "").replace(/[$,\s]/g, ""));
   if (!Number.isFinite(price) || price < 0 || price > 1e9) return { error: "Enter the price it sold for." };
-  const picked = [0, 1, 2, 3]
-    .map((i) => ({ userId: String(form.get(`owner_${i}`) ?? ""), share: Number(form.get(`share_${i}`) ?? "") }))
-    .filter((o) => o.userId);
-  const owners = picked.length === 1 ? [{ userId: picked[0].userId, share: 100 }] : picked;
-  const problem = ownersError(owners);
-  if (problem) return { error: problem };
+  const parsed = ownersFromForm([0, 1, 2, 3].map((i) => ({ userId: String(form.get(`owner_${i}`) ?? ""), share: String(form.get(`share_${i}`) ?? "") })));
+  if ("error" in parsed) return { error: parsed.error };
+  const owners = parsed.owners;
   // Owners have to be in the pool.
   const { data: members } = await ctx.supabase.from("pool_members").select("user_id").eq("pool_id", ctx.pool.id).in("user_id", owners.map((o) => o.userId));
   if ((members ?? []).length !== owners.length) return { error: "Every owner has to join the pool first (Commissioner → Roster has the invite link)." };

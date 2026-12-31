@@ -165,6 +165,25 @@ export function defaultLots(order: CalcuttaOrder): { slots: number[]; sort_order
 }
 
 /** Owners as entered: one at 100%, or shares that add to 100. Null if they don't. */
+/**
+ * The sale form's owner lines as owners. A lone buyer owns 100%. A share typed with no owner
+ * beside it, or a lone buyer given less than 100%, is an error rather than quietly dropped.
+ */
+export function ownersFromForm(rows: { userId: string; share: string }[]): { owners: { userId: string; share: number }[] } | { error: string } {
+  const lines = rows.map((r) => ({ userId: r.userId.trim(), share: r.share.replace(/[%\s]/g, "") }));
+  if (lines.some((l) => !l.userId && l.share)) return { error: "A share needs an owner next to it." };
+  const picked = lines.filter((l) => l.userId);
+  if (picked.length === 1) {
+    const only = picked[0].share;
+    if (only && Number(only) !== 100) return { error: "With one owner they own 100%. Add a co-owner or clear the share." };
+    return { owners: [{ userId: picked[0].userId, share: 100 }] };
+  }
+  if (picked.some((l) => !l.share)) return { error: "Give each owner a share." };
+  const owners = picked.map((l) => ({ userId: l.userId, share: Number(l.share) }));
+  const problem = ownersError(owners);
+  return problem ? { error: problem } : { owners };
+}
+
 export function ownersError(owners: { userId: string; share: number }[]): string | null {
   if (!owners.length) return "Choose who bought it.";
   if (new Set(owners.map((o) => o.userId)).size !== owners.length) return "Each owner once.";
