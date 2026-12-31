@@ -72,15 +72,20 @@ export default async function PfPlayersAdminPage({ params }: PageProps<"/p/[slug
       {entries.length > 0 && players.length > 0 && (
         <SettingsSection title="Set a roster for a player" description="Opens the roster builder acting as that player. You can also fix a roster after the lock.">
           <ul className="divide-y divide-line">
-            {entries.map((e) => (
+            {[...entries].sort((a, b) => a.name.localeCompare(b.name)).map((e) => {
+              // Weekly style: the latest round's lineup; roster style: the one roster.
+              const picked = settings.style === "weekly" ? ([...(e.weekly ?? [])].reverse().find((l) => l !== null) ?? []).length : e.playerIds.length;
+              return (
               <li key={e.userId} className="flex items-center gap-3 py-2.5 text-sm">
                 <span className="min-w-0 flex-1 truncate font-medium">{e.name}</span>
-                <span className={`tabular-nums ${e.playerIds.length >= size ? "text-win" : "text-muted"}`}>{e.playerIds.length}/{size}</span>
+                <span className={`tabular-nums ${picked >= size ? "text-win" : "text-muted"}`}>{picked}/{size}</span>
                 <Link href={`/p/${slug}/picks?for=${e.userId}`} className="rounded-full px-3 py-1.5 font-semibold text-accent hover:underline">
                   Open roster
                 </Link>
               </li>
-            ))}
+              );
+            })}
+
           </ul>
         </SettingsSection>
       )}

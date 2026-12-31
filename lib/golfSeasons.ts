@@ -1,6 +1,7 @@
 // The events a season-long (One-and-Done) golf pool counts, by season: regular PGA Tour events
 // only, one tournament a week (an opposite-field event sharing the week is left out), no team
-// events, through the TOUR Championship. ESPN tournament ids from ESPN's schedule; each date is
+// events (so not the Zurich Classic, played in two-man teams: ESPN's leaderboard for it lists
+// teams, so there'd be no golfer to pick), through the TOUR Championship. ESPN tournament ids from ESPN's schedule; each date is
 // the Thursday it starts. Decided Nov 8 and 11, 2026 (project docs golf-2027-season-scope and
 // golf-season-event-scope). A new pool's events are copied from here; the daily golf job then
 // sets each event's lock from ESPN's first tee time and loads the results.
@@ -23,7 +24,6 @@ export const SEASON_EVENTS: Record<number, SeasonEvent[]> = {
     { espnId: "401811940", name: "Valero Texas Open", date: "2026-04-02" },
     { espnId: "401811941", name: "Masters Tournament", date: "2026-04-09" },
     { espnId: "401811942", name: "RBC Heritage", date: "2026-04-16" },
-    { espnId: "401811943", name: "Zurich Classic of New Orleans", date: "2026-04-23" },
     { espnId: "401811944", name: "Cadillac Championship", date: "2026-04-30" },
     { espnId: "401811945", name: "Truist Championship", date: "2026-05-07" },
     { espnId: "401811947", name: "PGA Championship", date: "2026-05-14" },
@@ -57,7 +57,6 @@ export const SEASON_EVENTS: Record<number, SeasonEvent[]> = {
     { espnId: "401916382", name: "Valero Texas Open", date: "2027-04-01" },
     { espnId: "401916383", name: "Masters Tournament", date: "2027-04-08" },
     { espnId: "401916384", name: "RBC Heritage", date: "2027-04-15" },
-    { espnId: "401916385", name: "Zurich Classic of New Orleans", date: "2027-04-22" },
     { espnId: "401916386", name: "THE CJ CUP Byron Nelson", date: "2027-04-29" },
     { espnId: "401916387", name: "Valspar Championship", date: "2027-05-06" },
     { espnId: "401916388", name: "Truist Championship", date: "2027-05-13" },
