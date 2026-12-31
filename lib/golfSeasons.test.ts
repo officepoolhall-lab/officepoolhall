@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import { SEASON_EVENTS, seasonEventRows } from "./golfSeasons";
 
 describe("golf season events", () => {
-  it("counts the decided events: 33 in 2026, 32 in 2027, ending with the TOUR Championship", () => {
-    expect(SEASON_EVENTS[2026].length).toBe(33);
-    expect(SEASON_EVENTS[2027].length).toBe(32);
+  it("counts the decided events: 32 in 2026, 31 in 2027, ending with the TOUR Championship", () => {
+    expect(SEASON_EVENTS[2026].length).toBe(32);
+    expect(SEASON_EVENTS[2027].length).toBe(31);
     for (const s of [2026, 2027]) expect(SEASON_EVENTS[s].at(-1)!.name).toBe("TOUR Championship");
+  });
+
+  it("leaves out team events (the Zurich Classic)", () => {
+    for (const list of Object.values(SEASON_EVENTS)) expect(list.some((e) => /zurich/i.test(e.name))).toBe(false);
   });
 
   it("keeps one tournament a week, in calendar order, with no repeats", () => {
