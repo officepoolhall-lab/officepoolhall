@@ -21,7 +21,7 @@ export default async function PoolLayout({ children, modal, params }: LayoutProp
     getGridWeek(ctx),
     // The player's other pools, for the switcher in the header, plus entries they co-manage
     // and pools they view as a guest.
-    ctx.supabase.from("pool_members").select("pool:pools!inner ( name, slug )").eq("user_id", ctx.user.id).eq("pool.hidden", false).order("joined_at", { ascending: false }),
+    ctx.supabase.from("pool_members").select("pool:pools!inner ( name, slug, status )").eq("user_id", ctx.user.id).eq("pool.hidden", false).order("joined_at", { ascending: false }),
     ctx.supabase.rpc("my_comanaged_entries"),
     ctx.supabase.rpc("my_guest_pools"),
     getBenchedIds(ctx.supabase, ctx.pool.id),
@@ -29,7 +29,7 @@ export default async function PoolLayout({ children, modal, params }: LayoutProp
   // The viewer's own entry (or the one they co-manage) is sitting out.
   const isBenched = benched.has(ctx.entryUserId ?? ctx.user.id);
   const pools = [
-    ...(memberships ?? []).map((m) => ({ name: m.pool.name, slug: m.pool.slug })),
+    ...(memberships ?? []).map((m) => ({ name: m.pool.name, slug: m.pool.slug, past: m.pool.status === "final" })),
     ...(managed ?? []).map((m: { pool_name: string; slug: string }) => ({ name: m.pool_name, slug: m.slug })),
     ...((guestOf ?? []) as { name: string; slug: string }[]).map((g) => ({ name: g.name, slug: g.slug })),
   ];
