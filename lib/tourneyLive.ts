@@ -212,7 +212,7 @@ export async function getLiveBracket(bracket: Bracket, tz: string, now = Date.no
   }
   const knownSlots = new Set(firstFourGames.map((g) => g.slot));
   for (const g of games) {
-    if (usedEspn.has(g.id) || !(/first four/i.test(g.headline) || (!g.headline && Date.parse(g.startAt) < start - 60 * 60 * 1000))) continue;
+    if (usedEspn.has(g.id) || !(/first four|opening round/i.test(g.headline) || (!g.headline && Date.parse(g.startAt) < start - 60 * 60 * 1000))) continue;
     const inField = g.teams.map((x) => idOfEspn.get(x.espnId)).find(Boolean);
     const seed = g.teams[0].seed ?? g.teams[1].seed;
     const region = regionOf(g.headline);

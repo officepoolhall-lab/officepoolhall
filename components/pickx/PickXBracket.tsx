@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FitText } from "@/components/FitText";
 import { chipClass } from "@/components/ui";
+import { playInName } from "@/lib/bracket";
 import type { LiveBracket, LiveGame, LiveTeam } from "@/lib/tourneyLive";
 
 // The live NCAA Tournament bracket for a Pick X pool. Wide screens: the whole bracket, the left
@@ -187,7 +188,7 @@ function FinalFour({ b, mine, row = false, writeIn = false, filled }: {
 }
 
 function FirstFour({ b, mine, row = false }: { b: LiveBracket; mine: Set<string>; /** All four side by side. */ row?: boolean }) {
-  if (!b.firstFour.length) return <p className="text-sm text-muted">{b.fromEspn ? "No First Four games." : "The First Four games show here when ESPN's scoreboard can be read."}</p>;
+  if (!b.firstFour.length) return <p className="text-sm text-muted">{b.fromEspn ? "No play-in games." : "The play-in games show here when ESPN's scoreboard can be read."}</p>;
   return (
     <div className={row ? "grid flex-1 grid-cols-4 gap-x-4" : "grid grid-cols-2 gap-x-3 gap-y-2"}>
       {b.firstFour.map((g) => (
@@ -242,9 +243,10 @@ function FullBracket({ b, mine, writeIn = false, filled }: { b: LiveBracket; min
       {/* The printout's First Four (the bracket tab shows both play-in teams on their First Round
           lines instead), all four games across the top: under the round headers, in the open space
           between the two Second Round columns (above each half's first Sweet 16 game). */}
-      {writeIn && b.firstFour.length > 0 && (
+      {/* The 12-game Opening Round (from 2027) doesn't fit there: its teams print on their First Round lines. */}
+      {writeIn && b.firstFour.length > 0 && b.firstFour.length <= 4 && (
         <section className="absolute top-[48px] z-10 flex items-center gap-x-3" style={{ left: "calc((100% - 28rem) / 4 + 1rem)", right: "calc((100% - 28rem) / 4 + 1rem)" }}>
-          <div className="shrink-0 text-center text-xs leading-tight font-extrabold tracking-widest text-muted uppercase">First<br />Four</div>
+          <div className="shrink-0 text-center text-xs leading-tight font-extrabold tracking-widest text-muted uppercase">{playInName(b.firstFour.length).split(" ").map((w, i) => (i ? [<br key={i} />, w] : w))}</div>
           <FirstFour b={b} mine={mine} row />
         </section>
       )}

@@ -22,6 +22,7 @@ const nameOf = (t: Team) => t.short_name ?? t.name;
 export function PickXPicker({
   field,
   playIn = [],
+  playInLabel = "First Four",
   regions,
   initial,
   settings,
@@ -33,6 +34,8 @@ export function PickXPicker({
 }: {
   /** 64 slots (region * 16 + bracket position); null where the commissioner hasn't set a team. */
   field: (Team | null)[];
+  /** What the play-in games are called ("First Four", or "Opening Round" from 2027). */
+  playInLabel?: string;
   /** First Four games not played yet: the game is one pick (whoever wins it), saved as its first team. */
   playIn?: { slot: number; teams: Team[] }[];
   regions: string[];
@@ -262,7 +265,7 @@ export function PickXPicker({
                           <span className={`w-6 shrink-0 text-center text-xs font-bold tabular-nums ${on ? "text-accent" : "text-muted"}`}>{seedAt(slot)}</span>
                           {team.logo_url || team.abbreviation ? <TeamLogo src={team.logo_url} abbr={team.abbreviation} className="size-6 shrink-0 dark:rounded-full dark:bg-white/90 dark:p-0.5" /> : <span className="size-6 shrink-0" aria-hidden />}
                           <FitText min={10} className={`min-w-0 flex-1 text-sm font-semibold ${on ? "text-accent" : "text-ink"}`}>{nameOf(team)}</FitText>
-                          {isPlayIn && <span className="shrink-0 rounded bg-hover px-1 text-[10px] font-semibold text-muted">First Four</span>}
+                          {isPlayIn && <span className="shrink-0 rounded bg-hover px-1 text-[10px] font-semibold text-muted">{playInLabel}</span>}
                           {view === "seeds" && <span className="shrink-0 text-[11px] text-muted">{regions[Math.floor(slot / 16)]}</span>}
                         </button>
                         {/* Add or drop it. */}
