@@ -17,6 +17,7 @@ import {
   playerPoints,
   scoringExtras,
   type BoxTeam,
+  wholeBox,
   type DefLine,
   type PfScoring,
   type PfDemoSeeds,
@@ -227,8 +228,8 @@ export async function getPfPoints(season: number, sc: PfScoring, players: PfPlay
       let sum = await getGameSummary("nfl", g.id, g.state === "in").catch(() => null);
       // A finished game's box score needs both teams' main tables. ESPN now and then answers with
       // part of it; that answer is cached, so ask once more, uncached, before counting the game.
-      if (g.state === "post" && !wholeBox(sum)) sum = await getGameSummary("nfl", g.id, true).catch(() => null);
-      if (g.state === "post" && !wholeBox(sum)) unread.push(g.id);
+      if (g.state === "post" && !wholeBox(sum?.players as BoxTeam[] | undefined)) sum = await getGameSummary("nfl", g.id, true).catch(() => null);
+      if (g.state === "post" && !wholeBox(sum?.players as BoxTeam[] | undefined)) unread.push(g.id);
       if (!sum) return;
       const boxes = sum.players as BoxTeam[];
       const extras = scoringExtras(sum.scoring ?? []);
@@ -260,12 +261,6 @@ export async function getPfPoints(season: number, sc: PfScoring, players: PfPlay
     games: teamGames(games),
     unread,
   };
-}
-
-/** Both teams' passing, rushing, receiving and defense tables are there. */
-function wholeBox(sum: Awaited<ReturnType<typeof getGameSummary>>): boolean {
-  const boxes = (sum?.players ?? []) as BoxTeam[];
-  return boxes.length === 2 && boxes.every((b) => ["passing", "rushing", "receiving", "defensive"].every((k) => b.groups.some((g) => g.key === k && g.rows.length)));
 }
 
 export type PfRow = PfEntry & { points: number; rounds: number[]; alive: number; rank: number };

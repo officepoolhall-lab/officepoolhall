@@ -420,6 +420,15 @@ export function defLine(team: BoxTeam, opponent: BoxTeam | undefined, opponentSc
   };
 }
 
+/**
+ * Both teams' passing, rushing, receiving and defense tables are there, found by ESPN's names.
+ * A finished game without them is a partial answer from ESPN (or ESPN renamed a table): it must
+ * not be scored as if those stats were zero.
+ */
+export function wholeBox(boxes: BoxTeam[] | null | undefined): boolean {
+  return (boxes ?? []).length === 2 && boxes!.every((b) => ["passing", "rushing", "receiving", "defensive"].every((k) => b.groups.some((g) => g.key === k && g.rows.length)));
+}
+
 // ---------------------------------------------------------------------------------------------
 // What the box score leaves out, from ESPN's scoring summary
 // ---------------------------------------------------------------------------------------------
