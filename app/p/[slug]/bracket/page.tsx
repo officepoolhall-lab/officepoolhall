@@ -7,6 +7,8 @@ import { getPoolContext } from "@/lib/pool";
 import { BracketBoard } from "./BracketBoard";
 import { isPickX } from "@/lib/pickx";
 import { PickXBracketPage } from "@/components/pickx/PickXPages";
+import { CalcuttaBracketPage } from "@/components/calcutta/CalcuttaPages";
+import { poolFormat } from "@/lib/formats";
 import { entryName, getEntryNames } from "@/lib/bench";
 
 export const metadata: Metadata = { title: "NCAA Bracket" };
@@ -22,6 +24,7 @@ export default async function BracketPage({ params, searchParams }: PageProps<"/
   const ctx = await getPoolContext(slug);
   // A Pick X pool's bracket is the tournament itself, live (no bracket to fill out).
   if (isPickX(ctx.pool.settings)) return <PickXBracketPage ctx={ctx} slug={slug} />;
+  if (poolFormat(ctx.pool.settings) === "calcutta") return <CalcuttaBracketPage ctx={ctx} slug={slug} />;
   // Guests have no bracket of their own; they see others' from Standings once brackets lock.
   if (ctx.isGuest && typeof userParam !== "string") redirect(`/p/${slug}/standings`);
   const bracket = await getBracket(ctx);

@@ -9,12 +9,12 @@ import type { PresetKey } from "./poolSettings";
 
 export type GolfTemplate = "golf_tiers" | "golf_salary" | "golf_season";
 /** NFL pools with their own format (settings.format): Survivor, Super Bowl Squares, Playoff Fantasy. */
-export type FormatTemplate = "nfl_survivor" | "nfl_squares" | "nfl_playoff_fantasy" | "ncaaf_squares" | "nfl_picksmas";
+export type FormatTemplate = "nfl_survivor" | "nfl_squares" | "nfl_playoff_fantasy" | "ncaaf_squares" | "nfl_picksmas" | "ncaab_calcutta";
 /** NCAA Pick X (settings.format = "pick_x"). */
 export type PickXTemplate = "ncaab_pickx";
 export type Template = PresetKey | GolfTemplate | PickXTemplate | FormatTemplate;
 
-export type CatalogType = { id: string; name: string; text: string; live: boolean; template?: Template; /** Only the site owner can start it, and it isn't listed anywhere public. */ ownerOnly?: boolean };
+export type CatalogType = { id: string; name: string; text: string; live: boolean; template?: Template; /** Only the site owner can start it, and it isn't listed anywhere public. */ ownerOnly?: boolean; /** Owner-only, but listed publicly as "Coming soon". */ soonForOthers?: boolean };
 export type CatalogLeague = { id: "nfl" | "ncaaf" | "ncaab" | "pga"; label: string; full: string; kind: PoolKind; types: CatalogType[] };
 
 /** Every league and type, including the owner-only ones (Start a Pool for the site owner). */
@@ -54,7 +54,8 @@ export const ALL_LEAGUES: CatalogLeague[] = [
     kind: "basketball",
     types: [
       { live: true, id: "pick-x", name: "Pick X", template: "ncaab_pickx", text: "Pick a set number of NCAA Tournament teams. Every game they win earns points, and long shots earn more." },
-      { live: false, id: "calcutta", name: "Calcutta", text: "Bid on NCAA Tournament teams in an auction. Each round your teams win pays a share of the pot." },
+      // Site owner only until it has run one tournament.
+      { live: true, id: "calcutta", name: "Calcutta", template: "ncaab_calcutta", ownerOnly: true, soonForOthers: true, text: "Bid on NCAA Tournament teams in an auction. Each round your teams win pays a share of the pot." },
       { live: false, id: "bracket", name: "Bracket", text: "Fill out the whole bracket before tip-off. Each round is worth more than the last." },
       { live: false, id: "takeover", name: "Takeover Bracket", text: "Everyone starts with teams in the bracket. When your team wins, you take over the team it beat." },
       { live: true, id: "pickem", name: "Pick 'Em", template: "ncaab_pickem", text: "Pick the winner of each week's college basketball games straight up, no spreads." },
@@ -76,18 +77,22 @@ export const ALL_LEAGUES: CatalogLeague[] = [
 ];
 
 /** What everyone sees: the landing page, the format guides and Start a Pool. Owner-only types are left out. */
-export const LEAGUES: CatalogLeague[] = ALL_LEAGUES.map((l) => ({ ...l, types: l.types.filter((t) => !t.ownerOnly) }));
+export const LEAGUES: CatalogLeague[] = ALL_LEAGUES.map((l) => ({
+  ...l,
+  types: l.types.flatMap((t) => (!t.ownerOnly ? [t] : t.soonForOthers ? [{ id: t.id, name: t.name, text: t.text, live: false }] : [])),
+}));
 
 /** Each format template's settings.format (and the name of its rules block). */
-export const TEMPLATE_FORMAT: Record<FormatTemplate, "survivor" | "squares" | "playoff_fantasy" | "picksmas"> = {
+export const TEMPLATE_FORMAT: Record<FormatTemplate, "survivor" | "squares" | "playoff_fantasy" | "picksmas" | "calcutta"> = {
   nfl_survivor: "survivor",
   nfl_squares: "squares",
   nfl_playoff_fantasy: "playoff_fantasy",
   ncaaf_squares: "squares",
   nfl_picksmas: "picksmas",
+  ncaab_calcutta: "calcutta",
 };
 /** The sport each format template's pool is. */
-export const TEMPLATE_SPORT: Record<FormatTemplate, "nfl" | "ncaaf"> = { nfl_survivor: "nfl", nfl_squares: "nfl", nfl_playoff_fantasy: "nfl", ncaaf_squares: "ncaaf", nfl_picksmas: "nfl" };
+export const TEMPLATE_SPORT: Record<FormatTemplate, "nfl" | "ncaaf" | "ncaab"> = { nfl_survivor: "nfl", nfl_squares: "nfl", nfl_playoff_fantasy: "nfl", ncaaf_squares: "ncaaf", nfl_picksmas: "nfl", ncaab_calcutta: "ncaab" };
 export const isFormatTemplate = (t: string | null | undefined): t is FormatTemplate => Boolean(t && t in TEMPLATE_FORMAT);
 
 /** The league and type a template belongs to (for opening Start a Pool on it). */

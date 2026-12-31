@@ -68,7 +68,7 @@ export async function autoBrackets(admin: unknown, now = Date.now()): Promise<{ 
 
     if (!b) {
       // A new bracket, straight from ESPN.
-      const week = pool.settings?.format === "pick_x" ? 1 : await weekFor(db, pool.id, field.firstTip);
+      const week = pool.settings?.format === "pick_x" || pool.settings?.format === "calcutta" ? 1 : await weekFor(db, pool.id, field.firstTip);
       const { data: made, error } = await db
         .from("brackets")
         .insert({ pool_id: pool.id, name: `${year} NCAA Tournament`, week, lock_at: field.firstTip, regions: field.regions })
@@ -136,4 +136,36 @@ async function repair(db: Db, bracketId: string, regions: string[], field: Map<n
     await db.from("bracket_entries").update({ picks: pruned ?? remapPicks(order, e.picks ?? {}), updated_at: new Date().toISOString() }).eq("bracket_id", bracketId).eq("user_id", e.user_id);
   }
   await db.rpc("grade_bracket", { p_bracket_id: bracketId });
+}
+
+/**
+ * A pool's bracket for a past (or this) year's tournament, straight from ESPN, for rehearsals
+ * and demos (site owner): the field, the play-in games and the lock, then every result ESPN has.
+ * Replaces nothing: the pool must have no bracket yet.
+ */
+export async function bracketFromEspn(admin: unknown, poolId: string, year: number): Promise<{ ok: boolean; message: string }> {
+  const db = admin as Db;
+  const { count } = await db.from("brackets").select("id", { count: "exact", head: true }).eq("pool_id", poolId);
+  if (count) return { ok: false, message: "This pool already has a bracket." };
+  const field = await getEspnField(year);
+  if (!field) return { ok: false, message: `ESPN doesn't list the ${year} field (yet).` };
+  const ids = await teamIds(db, [...field.slots.filter((t): t is EspnTeam => !!t), ...field.firstFour.flatMap((f) => f.teams)]);
+  const { data: made, error } = await db
+    .from("brackets")
+    .insert({ pool_id: poolId, name: `${year} NCAA Tournament`, week: 1, lock_at: field.firstTip, regions: field.regions })
+    .select("id")
+    .single();
+  if (error || !made) return { ok: false, message: error?.message ?? "Couldn't make the bracket." };
+  await db.from("bracket_results").insert({ bracket_id: made.id });
+  await db.from("bracket_teams").insert(field.slots.flatMap((t, slot) => (t && ids.get(t.espnId) ? [{ bracket_id: made.id, slot, team_id: ids.get(t.espnId) }] : [])));
+  await db.from("brackets").update({ first_four: field.firstFour.map((g) => ({ slot: g.slot, teams: g.teams.map((t) => ids.get(t.espnId) ?? null), winner: g.winner ? (ids.get(g.winner) ?? null) : null })) }).eq("id", made.id);
+  // Every result ESPN has.
+  const { getBracket } = await import("./brackets");
+  const { espnBracketResults } = await import("./bracketSync");
+  const bracket = await getBracket({ supabase: admin, pool: { id: poolId } } as never);
+  if (bracket) {
+    const sync = await espnBracketResults(bracket, Date.now());
+    if (sync.added) await db.from("bracket_results").upsert({ bracket_id: made.id, results: sync.results, updated_at: new Date().toISOString() });
+  }
+  return { ok: true, message: `Loaded the ${year} tournament: ${field.slots.filter(Boolean).length} teams, ${field.firstFour.length} play-in games.` };
 }

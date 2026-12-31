@@ -183,7 +183,7 @@ export function NewPoolForm({ defaultSeason, initial, owner = false }: { default
             ) : format ? (
               <>
                 {/* The weekly rules don't apply, but every football pool carries them (Survivor's weeks use them for its slates). */}
-                <input type="hidden" name="settings" value={JSON.stringify((template === "ncaaf_squares" ? PRESETS.ncaaf_pickem : PRESETS.nfl_pickem).settings)} />
+                <input type="hidden" name="settings" value={JSON.stringify((template === "ncaaf_squares" ? PRESETS.ncaaf_pickem : template === "ncaab_calcutta" ? PRESETS.ncaab_pickem : PRESETS.nfl_pickem).settings)} />
                 <input type="hidden" name="format" value={format} />
                 {format === "survivor" ? (
                   <SurvivorRulesFields initial={SURVIVOR_DEFAULT} />
@@ -191,6 +191,8 @@ export function NewPoolForm({ defaultSeason, initial, owner = false }: { default
                   <SquaresRulesFields initial={SQUARES_DEFAULT} />
                 ) : format === "picksmas" ? (
                   <input type="hidden" name="rules" value={JSON.stringify({ date: "2026-12-25" })} />
+                ) : format === "calcutta" ? (
+                  <input type="hidden" name="rules" value="{}" />
                 ) : (
                   <PfRulesFields initial={PF_DEFAULT} />
                 )}
@@ -201,6 +203,8 @@ export function NewPoolForm({ defaultSeason, initial, owner = false }: { default
                       ? (template === "ncaaf_squares"
                         ? "After creating the pool, choose the game and fill in the board from Commissioner → Board."
                         : "After creating the pool, fill in the board and set the numbers from Commissioner → Board. The Super Bowl is found by itself.")
+                      : format === "calcutta"
+                        ? "The teams load from ESPN on Selection Sunday. Record the auction on the pool's Auction page; the payouts (per win or by finish) are on Commissioner → Settings."
                       : format === "picksmas"
                         ? "Nothing else to set up: Christmas Day's NFL and NBA games and their lines load from ESPN by themselves, and each game's picks lock at its start."
                         : "Nothing else to set up: the playoff teams and their players load by themselves when the regular season ends, and rosters lock at the first Wild Card kickoff."}

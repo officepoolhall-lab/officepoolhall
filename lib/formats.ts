@@ -2,9 +2,9 @@
 // keeps its rules in a settings block of the same name and has its own pages; everything else
 // (the weekly Supercontest, Pick 'Em and Confidence pools) has no format set.
 
-export type PoolFormat = "pick_x" | "survivor" | "squares" | "playoff_fantasy" | "picksmas";
+export type PoolFormat = "pick_x" | "survivor" | "squares" | "playoff_fantasy" | "picksmas" | "calcutta";
 
-const FORMATS: PoolFormat[] = ["pick_x", "survivor", "squares", "playoff_fantasy", "picksmas"];
+const FORMATS: PoolFormat[] = ["pick_x", "survivor", "squares", "playoff_fantasy", "picksmas", "calcutta"];
 
 export function poolFormat(settings: unknown): PoolFormat | null {
   const f = (settings as Record<string, unknown> | null)?.format;

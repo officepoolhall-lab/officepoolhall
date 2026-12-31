@@ -7,6 +7,7 @@ import { SurvivorHome } from "@/components/survivor/SurvivorPages";
 import { SquaresHome } from "@/components/squares/SquaresPages";
 import { PfHome } from "@/components/playoff/PfPages";
 import { PmHome } from "@/components/picksmas/PicksmasPages";
+import { CalcuttaHome } from "@/components/calcutta/CalcuttaPages";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ApPollList } from "@/components/ApPollList";
@@ -56,6 +57,7 @@ export default async function PoolHome({ params }: PageProps<"/p/[slug]">) {
   if (format === "squares") return <>{podium}<SquaresHome ctx={ctx} slug={slug} /></>;
   if (format === "playoff_fantasy") return <>{podium}<PfHome ctx={ctx} slug={slug} /></>;
   if (format === "picksmas") return <>{podium}<PmHome ctx={ctx} slug={slug} /></>;
+  if (format === "calcutta") return <>{podium}<CalcuttaHome ctx={ctx} slug={slug} /></>;
   const [slate, upcoming] = await Promise.all([getCurrentSlate(ctx), getUpcomingSlate(ctx)]);
   const sport = teamSport(ctx.pool.sport);
   // Everything the pool's own data needs, in one round: the standings (one load of the
