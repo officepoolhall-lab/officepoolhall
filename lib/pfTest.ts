@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
-import { pfSettings, type Position } from "./playoffFantasy";
+import { pfSettings, WEEKLY_ROSTER, type Position } from "./playoffFantasy";
 
 // Site owner only (Commissioner → Players): made-up entries with full, legal rosters, for
 // rehearsing a Playoff Fantasy pool (staging, or a test pool) before real players join. Their
@@ -62,17 +62,15 @@ function randomRoster(players: P[], roster: Record<Position, number>, flex: numb
   return null;
 }
 
-/** Adds up to 12 test entries to the pool, each with a full roster. Existing test entries get a new roster. */
-export async function seedPfTestEntries(pool: { id: string; settings: unknown }): Promise<{ members: number; error?: string }> {
+/**
+ * The test accounts (made once, then reused), each added to the pool as a player: [userId, name].
+ * `prefix` keeps each sport's names apart (player1@…, golfer1@…).
+ */
+export async function testMembers(poolId: string, names: string[], prefix: string): Promise<[string, string][]> {
   const db = admin();
-  const s = pfSettings(pool.settings);
-  if (s.style !== "roster") return { members: 0, error: "Test entries are for the roster style (one roster for the whole playoffs)." };
-  const { data: rows } = await db.from("pf_players").select("espn_id, pos, team_id, depth").eq("pool_id", pool.id).limit(3000);
-  const players = (rows ?? []) as P[];
-  if (!players.length) return { members: 0, error: "No players are loaded yet: load the playoff teams and players first." };
-  let members = 0;
-  for (const [i, name] of NAMES.entries()) {
-    const email = `player${i + 1}@${PF_TEST_DOMAIN}`;
+  const out: [string, string][] = [];
+  for (const [i, name] of names.entries()) {
+    const email = `${prefix}${i + 1}@${PF_TEST_DOMAIN}`;
     let userId: string | null = null;
     const created = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { display_name: name } });
     if (created.error) {
@@ -82,9 +80,54 @@ export async function seedPfTestEntries(pool: { id: string; settings: unknown })
       userId = created.data.user?.id ?? null;
     }
     if (!userId) continue;
+    await db.from("pool_members").upsert({ pool_id: poolId, user_id: userId, role: "player" }, { onConflict: "pool_id,user_id" });
+    out.push([userId, name]);
+  }
+  return out;
+}
+
+/** A weekly-style lineup (QB, 2 RB, 2 WR, TE, K, DEF) from the given teams, starters first; part of the last one kept. */
+function randomWeekly(players: P[], teams: Set<string>, keep: string[]): string[] {
+  const out: string[] = [];
+  for (const [pos, n] of Object.entries(WEEKLY_ROSTER) as [Position, number][]) {
+    const choices = players.filter((p) => p.pos === pos && teams.has(p.team_id) && (p.depth === null || p.depth <= 2));
+    const kept = keep.filter((id) => choices.some((p) => p.espn_id === id) && Math.random() < 0.6).slice(0, n);
+    out.push(...kept);
+    for (const p of shuffle(choices.filter((c) => !kept.includes(c.espn_id))).slice(0, n - kept.length)) out.push(p.espn_id);
+  }
+  return out;
+}
+
+/**
+ * Adds up to 12 test entries to the pool. Roster style: each gets a full roster (existing test
+ * entries get a new one). Weekly style: a lineup for each round whose teams are known
+ * (`roundTeams`: the pool's team ids playing each round), as for a pool replayed after the fact.
+ */
+export async function seedPfTestEntries(pool: { id: string; settings: unknown }, roundTeams: Set<string>[] = []): Promise<{ members: number; error?: string }> {
+  const db = admin();
+  const s = pfSettings(pool.settings);
+  const { data: rows } = await db.from("pf_players").select("espn_id, pos, team_id, depth").eq("pool_id", pool.id).limit(3000);
+  const players = (rows ?? []) as P[];
+  if (!players.length) return { members: 0, error: "No players are loaded yet: load the playoff teams and players first." };
+  if (s.style === "weekly") {
+    if (!roundTeams.some((t) => t.size > 0)) return { members: 0, error: "No playoff games are set yet, so there are no weekly lineups to make." };
+    let members = 0;
+    for (const [userId] of await testMembers(pool.id, NAMES, "player")) {
+      let last: string[] = [];
+      for (const [round, teams] of roundTeams.entries()) {
+        if (!teams.size) continue;
+        last = randomWeekly(players, teams, last);
+        const { error } = await db.from("pf_weekly_lineups").upsert({ pool_id: pool.id, user_id: userId, round, player_ids: last, updated_at: new Date().toISOString() }, { onConflict: "pool_id,user_id,round" });
+        if (error) return { members, error: error.message };
+      }
+      members++;
+    }
+    return { members };
+  }
+  let members = 0;
+  for (const [userId] of await testMembers(pool.id, NAMES, "player")) {
     const roster = randomRoster(players, s.roster, s.flex);
     if (!roster) return { members, error: "Couldn't build a legal roster from the loaded players." };
-    await db.from("pool_members").upsert({ pool_id: pool.id, user_id: userId, role: "player" }, { onConflict: "pool_id,user_id" });
     const { error } = await db.from("pf_lineups").upsert({ pool_id: pool.id, user_id: userId, player_ids: roster, updated_at: new Date().toISOString() }, { onConflict: "pool_id,user_id" });
     if (error) return { members, error: error.message };
     members++;
@@ -103,6 +146,8 @@ export async function clearPfTestEntries(): Promise<{ removed: number }> {
       if (!u.email?.endsWith(`@${PF_TEST_DOMAIN}`)) continue;
       await db.from("pf_lineups").delete().eq("user_id", u.id);
       await db.from("pf_weekly_lineups").delete().eq("user_id", u.id);
+      await db.from("golf_picks").delete().eq("user_id", u.id);
+      await db.from("golf_lineups").delete().eq("user_id", u.id);
       await db.from("pool_members").delete().eq("user_id", u.id);
       const r = await db.auth.admin.deleteUser(u.id);
       if (!r.error) removed++;

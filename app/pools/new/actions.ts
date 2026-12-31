@@ -29,6 +29,7 @@ export async function createPool(_: ActionState, form: FormData): Promise<Action
 
   if (!name) return { error: "Give the pool a name." };
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return { error: "The URL name can only use lowercase letters, numbers, and dashes." };
+  if (sport === "pga" && form.get("golf_format") === "season") return createSeasonPool({ name, slug, season, entryFee });
   if (sport === "pga") return createMajorsPool({ name, slug, season, entryFee, form });
   if (sport !== "ncaab" && sport !== "ncaaf" && sport !== "nfl") return { error: "Pick a sport." };
   if (!Number.isInteger(season) || season < 2020) return { error: "Enter the season's starting year." };
@@ -106,6 +107,29 @@ export async function createPool(_: ActionState, form: FormData): Promise<Action
   // A new NFL pool: make sure the whole season's schedule is loaded (after the page answers).
   if (sport === "nfl") after(() => syncNflSeason(season).then(() => undefined));
   redirect(`/p/${slug}/admin/roster`);
+}
+
+/** A season-long golf (One-and-Done) pool, with the season's events from lib/golfSeasons. */
+async function createSeasonPool({ name, slug, season, entryFee }: { name: string; slug: string; season: number; entryFee: number }): Promise<ActionState> {
+  const { SEASON_EVENTS, seasonEventRows } = await import("@/lib/golfSeasons");
+  if (!SEASON_EVENTS[season]) return { error: `The ${season} schedule isn't on the site yet. Seasons available: ${Object.keys(SEASON_EVENTS).join(", ")}.` };
+  const supabase = await createClient();
+  const { data: poolId, error } = await supabase.rpc("create_pool", {
+    p_name: name,
+    p_slug: slug,
+    p_sport: "pga",
+    p_season: season,
+    p_entry_fee: entryFee,
+    p_settings: { golf_format: "season", missed_pick: "zero" },
+  });
+  if (error) return { error: error.code === "23505" ? "That URL name is taken; try another." : error.message };
+  if (poolId) {
+    // The events are written with the server's key (ingest_golf_events is the golf job's), for the pool just made.
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const { error: evError } = await createAdminClient().rpc("ingest_golf_events", { p_pool_id: poolId, p_events: seasonEventRows(season) as unknown as Json });
+    if (evError) return { error: `The pool was made, but its tournaments didn't load: ${evError.message}` };
+  }
+  redirect(`/p/${slug}/golf/admin`);
 }
 
 /**

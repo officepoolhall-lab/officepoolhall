@@ -51,6 +51,8 @@ export function NewPoolForm({ defaultSeason, initial, owner = false }: { default
   const league = leagues.find((l) => l.id === leagueId) ?? null;
   const type = league?.types.find((t) => t.template === template) ?? null;
   const golf = template === "golf_tiers" || template === "golf_salary";
+  // The season-long One-and-Done: the season's events load by themselves.
+  const golfSeason = template === "golf_season";
   const pickX = template === "ncaab_pickx";
   // Survivor, Squares and Playoff Fantasy: NFL pools with their own rules.
   const format = isFormatTemplate(template) ? TEMPLATE_FORMAT[template] : null;
@@ -127,7 +129,7 @@ export function NewPoolForm({ defaultSeason, initial, owner = false }: { default
       {type && (
         <>
           <Step n={3} title="Name your pool">
-            <input type="hidden" name="sport" value={golf ? "pga" : pickX ? "ncaab" : format && isFormatTemplate(template) ? TEMPLATE_SPORT[template] : isPreset(template) ? PRESETS[template].sport : ""} />
+            <input type="hidden" name="sport" value={golf || golfSeason ? "pga" : pickX ? "ncaab" : format && isFormatTemplate(template) ? TEMPLATE_SPORT[template] : isPreset(template) ? PRESETS[template].sport : ""} />
             <SettingsSection title="Pool details" description="You can rename the pool and change the entry fee any time.">
               <SettingRow label="Pool name">
                 <input
@@ -138,10 +140,10 @@ export function NewPoolForm({ defaultSeason, initial, owner = false }: { default
               <SettingRow label="Web address" hint={`Your pool's link: officepoolhall…/p/${slug || "your-pool"}`}>
                 <input name="slug" required aria-label="Web address" className={`${settingInput} w-full sm:w-72`} value={slug} onChange={(e) => { setSlugTouched(true); setSlug(slugify(e.target.value)); }} />
               </SettingRow>
-              <SettingRow label={golf ? "Year" : "Season"} hint={golf ? undefined : "The year the season starts."}>
+              <SettingRow label={golf || golfSeason ? "Year" : "Season"} hint={golf || golfSeason ? undefined : "The year the season starts."}>
                 <input
-                  key={golf ? `golf-${majorsScope === "event"}` : "team"} name="season" type="number" required aria-label="Season" className={`${settingInput} w-28 text-center tabular-nums`}
-                  defaultValue={golf ? (majorsScope === "event" ? year : year + 1) : defaultSeason}
+                  key={golfSeason ? "golf-season" : golf ? `golf-${majorsScope === "event"}` : "team"} name="season" type="number" required aria-label="Season" className={`${settingInput} w-28 text-center tabular-nums`}
+                  defaultValue={golfSeason ? year + 1 : golf ? (majorsScope === "event" ? year : year + 1) : defaultSeason}
                 />
               </SettingRow>
               <SettingRow label="Entry fee" hint="For your records; the site doesn't collect money.">
@@ -160,7 +162,16 @@ export function NewPoolForm({ defaultSeason, initial, owner = false }: { default
                 <input type="hidden" name="majors_scope" value={majorsScope} />
               </>
             )}
-            {golf ? (
+            {golfSeason ? (
+              <>
+                <input type="hidden" name="golf_format" value="season" />
+                <p className="text-sm text-muted">
+                  Each week, pick one golfer for that week&apos;s tournament; each golfer can be used once all season. Your golfers&apos; prize money is your score. The season&apos;s
+                  tournaments load by themselves (regular PGA Tour events, one a week, through the TOUR Championship), and each week&apos;s picks lock at its first tee time.
+                  The missed-pick rule is on the pool&apos;s Commissioner page.
+                </p>
+              </>
+            ) : golf ? (
               <GolfOptions template={template!} scope={majorsScope} onScope={setMajorsScope} />
             ) : pickX ? (
               <>
