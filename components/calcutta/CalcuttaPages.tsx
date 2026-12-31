@@ -180,6 +180,13 @@ export async function CalcuttaAuctionPage({ ctx, slug }: { ctx: PoolBase; slug: 
               (<Link href={`/p/${slug}/admin/roster`} className="font-semibold text-accent hover:underline">invite link</Link>).
             </p>
           )}
+          <div className="grid grid-cols-[2rem_minmax(0,1fr)_auto] gap-3 border-b border-line pb-2 text-[11px] font-semibold tracking-wide text-muted uppercase sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,14rem)_6rem_6rem]">
+            <span>#</span>
+            <span>Team</span>
+            <span className="hidden sm:block">Owners</span>
+            <span className="text-right">Price</span>
+            <span className="hidden text-right sm:block">Won</span>
+          </div>
           <ul className="divide-y divide-line">
             {d.lots.map((l, i) => (
               <li key={l.id}>
@@ -277,7 +284,7 @@ export async function CalcuttaStandingsPage({ ctx, slug }: { ctx: PoolBase; slug
   const grid = "grid grid-cols-[2rem_minmax(0,1fr)_5.5rem_5.5rem] sm:grid-cols-[2rem_minmax(0,1fr)_6rem_6rem_6rem_4rem] items-center gap-x-3";
   return (
     <div data-wide className="space-y-4">
-      <AutoRefresh active={d.started} seconds={60} />
+      <AutoRefresh active={d.started && !d.over} seconds={60} />
       <PoolPageHeader title="Standings" sub={<>Pot {money(d.pot)} · {d.settings.payout === "per_win" ? "paid per win" : "paid by finish"}</>} now={now} timezone={tzOf(ctx)} />
       {!rows.length ? (
         <Empty>{d.bracket ? "Standings show once teams are sold." : NO_FIELD}</Empty>
@@ -294,7 +301,7 @@ export async function CalcuttaStandingsPage({ ctx, slug }: { ctx: PoolBase; slug
           {rows.map((o) => (
             <details key={o.userId} className={`group border-b border-line ${o.userId === ctx.entryUserId ? "bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]" : ""}`}>
               <summary className={`${grid} cursor-pointer list-none px-2 py-2 text-sm [&::-webkit-details-marker]:hidden`}>
-                <span className="flex tabular-nums text-muted">{d.started && d.lots.every((l) => !l.alive || l.price === null) ? <Medal place={o.rank} className="size-6" /> : o.rank}</span>
+                <span className="flex tabular-nums text-muted">{d.over ? <Medal place={o.rank} className="size-6" /> : o.rank}</span>
                 <FitText min={10} className={`font-semibold ${o.userId === ctx.entryUserId ? "text-accent" : ""}`}>{o.name}</FitText>
                 <span className="hidden text-right tabular-nums sm:block">{money(o.spent)}</span>
                 <span className="text-right tabular-nums">{money(o.won)}</span>

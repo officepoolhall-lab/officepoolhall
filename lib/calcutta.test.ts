@@ -47,7 +47,11 @@ describe("Calcutta payouts", () => {
     expect(r.owners.find((o) => o.userId === "u1")).toMatchObject({ spent: 300, won: 250, net: -50 });
     expect(r.owners.find((o) => o.userId === "u2")).toMatchObject({ spent: 500, won: 450, net: -50 });
     expect(r.owners.find((o) => o.userId === "u3")).toMatchObject({ spent: 100, won: 0, net: -100 });
-    expect(r.owners.find((o) => o.userId === "u4")).toMatchObject({ spent: 0, won: 0, net: 0, rank: 1 });
+    expect(r.owners.find((o) => o.userId === "u4")).toMatchObject({ spent: 0, won: 0, net: 0, rank: 0 });
+    // Level on net: more winnings ranks higher.
+    expect(r.owners.map((o) => [o.userId, o.rank])).toEqual([["u2", 1], ["u1", 2], ["u3", 3], ["u4", 0]]);
+    expect(r.over).toBe(true);
+    expect(r.lots.some((l) => l.alive)).toBe(false);
   });
 
   it("checks owners' shares and builds the lots in order", () => {

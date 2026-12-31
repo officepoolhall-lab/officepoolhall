@@ -124,10 +124,12 @@ export type OwnerRow = { userId: string; name: string; spent: number; won: numbe
 export function calcuttaResults(lots: Lot[], b: CalcuttaBracket, s: CalcuttaSettings, names: Map<string, string>) {
   const pot = lots.reduce((a, l) => a + (l.price ?? 0), 0) + s.addOn;
   const money = (pct: number) => Math.round(((pot * pct) / 100) * 100) / 100;
+  // Once the title game is decided, nobody is still playing (the champion included).
+  const over = Boolean(b.results[gameKey(6, 0)]);
   const results: LotResult[] = lots.map((l) => {
     const per = l.slots.map((sl) => slotResult(sl, b, s));
     const pct = per.reduce((a, x) => a + x.pct, 0);
-    return { ...l, pct, winnings: money(pct), alive: per.some((x) => x.alive), seeds: l.slots.map(seedOf) };
+    return { ...l, pct, winnings: money(pct), alive: !over && per.some((x) => x.alive), seeds: l.slots.map(seedOf) };
   });
   const byUser = new Map<string, OwnerRow>();
   for (const [userId, name] of names) byUser.set(userId, { userId, name, spent: 0, won: 0, net: 0, lots: [], alive: 0, rank: 0 });
@@ -143,9 +145,10 @@ export function calcuttaResults(lots: Lot[], b: CalcuttaBracket, s: CalcuttaSett
   }
   const round2 = (n: number) => Math.round(n * 100) / 100;
   const owners = [...byUser.values()].map((r) => ({ ...r, spent: round2(r.spent), won: round2(r.won), net: round2(r.won - r.spent) }));
-  owners.sort((a, b) => b.net - a.net || b.won - a.won || a.name.localeCompare(b.name));
-  owners.forEach((r, i) => (r.rank = i > 0 && owners[i - 1].net === r.net && owners[i - 1].won === r.won ? owners[i - 1].rank : i + 1));
-  return { pot: round2(pot), sold: lots.filter((l) => l.price !== null).length, lots: results, owners };
+  // Ranked among those who own a team (members who bought nothing come last, unranked).
+  owners.sort((a, b) => Number(!a.lots.length) - Number(!b.lots.length) || b.net - a.net || b.won - a.won || a.name.localeCompare(b.name));
+  owners.forEach((r, i) => (r.rank = !r.lots.length ? 0 : i > 0 && owners[i - 1].net === r.net && owners[i - 1].won === r.won ? owners[i - 1].rank : i + 1));
+  return { pot: round2(pot), sold: lots.filter((l) => l.price !== null).length, lots: results, owners, over };
 }
 
 /** The 64 lots, one per spot, in auction order: by region and seed, by seed across regions, or shuffled. */
@@ -171,4 +174,4 @@ export function ownersError(owners: { userId: string; share: number }[]): string
   return null;
 }
 
-export const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+export const money = (n: number) => `${n < 0 ? "−" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
