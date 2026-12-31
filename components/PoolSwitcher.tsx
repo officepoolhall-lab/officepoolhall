@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, ChevronIcon } from "./ui";
 
-/** past: the pool is final (listed under Past seasons, as on My Pools). */
+/** past: the pool is final (listed under Archived Pools). */
 type Pool = { name: string; slug: string; past?: boolean };
 
 /**
@@ -68,11 +68,12 @@ export function PoolSwitcher({ current, pools, festive = false }: { current: Poo
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-40 mt-1 w-64 rounded-2xl border-2 border-accent bg-bg p-1 shadow-lg">
+          {/* Pools under way, then finished ones under their own heading. */}
+          <div className="mx-3 mt-1.5 mb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">Active Pools</div>
           {pools.filter((p) => !p.past).map(item)}
-          {/* Finished pools, under their own heading, as on My Pools. */}
           {pools.some((p) => p.past) && (
             <>
-              <div className="mx-3 mt-2 mb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">Past seasons</div>
+              <div className="mx-3 mt-2 mb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">Archived Pools</div>
               {pools.filter((p) => p.past).map(item)}
             </>
           )}
