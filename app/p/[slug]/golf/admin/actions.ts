@@ -228,3 +228,28 @@ export async function setEventPurse(slug: string, eventId: string, _: ActionStat
   revalidatePath(`/p/${slug}`, "layout");
   return { ok: value ? `Purse set to $${value.toLocaleString("en-US")}.` : "Purse cleared: ESPN's is used." };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Test entries (site owner only)
+
+/** Site owner: made-up entries with picks or lineups, for rehearsing a golf pool (lib/golfTest.ts). */
+export async function addGolfTestEntries(slug: string): Promise<ActionState> {
+  const ctx = await requirePoolCommissioner(slug);
+  const { isSiteOwner } = await import("@/lib/siteOwner");
+  if (!isSiteOwner(ctx.user.email)) return { error: "Only the site owner can add test entries." };
+  const { seedGolfTestEntries } = await import("@/lib/golfTest");
+  const r = await seedGolfTestEntries(ctx.pool);
+  revalidatePath(`/p/${slug}`, "layout");
+  return r.error ? { error: r.error } : { ok: `Added ${r.members} test entries (${r.picks} picks).` };
+}
+
+/** Site owner: removes every test entry (test-domain accounts) in every pool. */
+export async function removeGolfTestEntries(slug: string): Promise<ActionState> {
+  const ctx = await requirePoolCommissioner(slug);
+  const { isSiteOwner } = await import("@/lib/siteOwner");
+  if (!isSiteOwner(ctx.user.email)) return { error: "Only the site owner can remove test entries." };
+  const { clearPfTestEntries } = await import("@/lib/pfTest");
+  const r = await clearPfTestEntries();
+  revalidatePath(`/p/${slug}`, "layout");
+  return { ok: `Removed ${r.removed} test entries.` };
+}

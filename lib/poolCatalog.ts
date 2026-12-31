@@ -7,7 +7,7 @@ import type { PresetKey } from "./poolSettings";
 // (the landing page shows "Coming soon" for the rest); only types with a template can be started
 // from Start a Pool.
 
-export type GolfTemplate = "golf_tiers" | "golf_salary";
+export type GolfTemplate = "golf_tiers" | "golf_salary" | "golf_season";
 /** NFL pools with their own format (settings.format): Survivor, Super Bowl Squares, Playoff Fantasy. */
 export type FormatTemplate = "nfl_survivor" | "nfl_squares" | "nfl_playoff_fantasy" | "ncaaf_squares" | "nfl_picksmas";
 /** NCAA Pick X (settings.format = "pick_x"). */
@@ -68,7 +68,7 @@ export const ALL_LEAGUES: CatalogLeague[] = [
     kind: "golf",
     types: [
       { live: true, id: "tiers", name: "Tiers", template: "golf_tiers", text: "Golfers are split into tiers by odds and world ranking. Take one from each tier for a major or any tour event." },
-      { live: true, id: "one-and-done", name: "One-and-Done", text: "Pick one golfer each week, using each golfer only once all season. Your golfers' prize money is your score." },
+      { live: true, id: "one-and-done", name: "One-and-Done", template: "golf_season", text: "Pick one golfer each week, using each golfer only once all season. Your golfers' prize money is your score." },
       { live: true, id: "salary", name: "Salary Cap", template: "golf_salary", text: "Build a team of golfers under a salary cap, scored hole by hole like fantasy." },
       { live: false, id: "calcutta", name: "Calcutta", text: "Bid on golfers in an auction before the tournament. Where your golfers finish pays a share of the pot." },
     ],

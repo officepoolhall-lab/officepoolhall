@@ -345,9 +345,18 @@ export async function addPfTestEntries(slug: string): Promise<ActionState> {
   const ctx = await requirePoolCommissioner(slug);
   if (!isSiteOwner(ctx.user.email)) return { error: "Only the site owner can add test entries." };
   if (poolFormat(ctx.pool.settings) !== "playoff_fantasy") return { error: "This isn't a Playoff Fantasy pool." };
-  const r = await seedPfTestEntries(ctx.pool);
+  // Weekly style: each round's teams, from the playoff games (a replayed season has them all).
+  let roundTeams: Set<string>[] = [];
+  if (pfSettings(ctx.pool.settings).style === "weekly") {
+    const { getPf, getPfGames } = await import("@/lib/playoffFantasyData");
+    const pf = await getPf(ctx);
+    const games = await getPfGames(ctx.pool.season, pf.players, pf.teams, pf.settings.demo_sim);
+    const idOf = new Map(pf.teams.map((t) => [t.espnId ?? "", t.id]));
+    roundTeams = [0, 1, 2, 3].map((r) => new Set(games.filter((g) => g.round === r).flatMap((g) => g.teams.map((t) => idOf.get(t.espnId ?? "") ?? "").filter(Boolean))));
+  }
+  const r = await seedPfTestEntries(ctx.pool, roundTeams);
   refresh(slug);
-  return r.error ? { error: r.error } : { ok: `Added ${r.members} test entries, each with a full roster.` };
+  return r.error ? { error: r.error } : { ok: `Added ${r.members} test entries, each with ${roundTeams.length ? "a lineup for every round played" : "a full roster"}.` };
 }
 
 /** Site owner: removes every test entry (test-domain accounts) and their rosters. */
