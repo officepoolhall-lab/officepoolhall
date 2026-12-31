@@ -3,7 +3,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { Empty, Medal, SectionLabel, TeamLogo, chipClass } from "@/components/ui";
 import { savePickXPicks } from "@/app/p/[slug]/pickx/actions";
 import type { PoolBase } from "@/lib/pool";
-import { ROUNDS, gameKey } from "@/lib/bracket";
+import { ROUNDS, gameKey, playInName } from "@/lib/bracket";
 import { pickXScoringGrid, pickXScoringTable, roundPointsOf, roundsStarted, type PickXSettings, type TeamStatus } from "@/lib/pickx";
 import { getPickX, pickXStandings, type PickXEntry, type PickXRow } from "@/lib/pickxData";
 import { PickXPicker } from "./PickXPicker";
@@ -301,12 +301,13 @@ export async function PickXPicksPage({ ctx, slug, forUserId }: { ctx: PoolBase; 
     <>
       <h1 className="sr-only">{behalf && entry ? `Picks for ${entry.name}` : "My Picks"}</h1>
       {behalf && entry && <p className="mb-3 text-lg font-bold">Picks <span className="text-accent">for {entry.name}</span></p>}
-      {filled < 64 && <p className="mb-4 rounded-xl bg-surface px-3 py-2 text-sm text-muted">{64 - filled} spots in the field aren&apos;t set yet: they fill in from ESPN as the First Four games finish.</p>}
+      {filled < 64 && <p className="mb-4 rounded-xl bg-surface px-3 py-2 text-sm text-muted">{64 - filled} spots in the field aren&apos;t set yet: they fill in from ESPN as the {playInName(bracket.firstFour.length)} games finish.</p>}
       {ctx.isGuest ? (
         <Empty>Guests can&apos;t make picks.</Empty>
       ) : (
         <PickXPicker
           field={bracket.field}
+          playInLabel={playInName(bracket.firstFour.length)}
           playIn={bracket.firstFour.filter((g) => !g.winner && g.teams[0] && g.teams[1]).map((g) => ({ slot: g.slot, teams: g.teams as BracketTeam[] }))}
           regions={bracket.regions}
           initial={entry?.teamIds ?? []}

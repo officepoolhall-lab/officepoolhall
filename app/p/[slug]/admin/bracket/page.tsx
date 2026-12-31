@@ -65,7 +65,7 @@ export default async function BracketAdminPage({ params }: PageProps<"/p/[slug]/
       </div>
       <p className="text-xs text-muted">
         Regions in Final Four order: the first two meet in one national semifinal, the last two in the other. Type each team&apos;s name and
-        pick it from the list. For a First Four spot, enter the winner once it&apos;s played (before the lock).
+        pick it from the list. For a play-in spot (First Four, or the Opening Round from 2027), enter the winner once it&apos;s played (before the lock).
       </p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((r) => (
@@ -100,7 +100,7 @@ export default async function BracketAdminPage({ params }: PageProps<"/p/[slug]/
       <div className="space-y-4 lg:max-w-6xl">
         <p className="text-sm text-muted">
           Nothing to do here: the bracket sets itself up from ESPN once the field is announced on Selection Sunday (the 64 teams by region and
-          seed, the First Four and the lock at the first Round of 64 tip), and winners fill in from ESPN as games finish. To set one up early
+          seed, the play-in games and the lock at the first Round of 64 tip), and winners fill in from ESPN as games finish. To set one up early
           or by hand, fill it in below.
         </p>
         <Panel className="p-4 sm:p-5">{setup}</Panel>
@@ -120,7 +120,7 @@ export default async function BracketAdminPage({ params }: PageProps<"/p/[slug]/
           {locked && <> · {entries.length} bracket{entries.length === 1 ? "" : "s"}</>}
         </span>
         <Link href={`/p/${slug}/bracket`} className="text-sm font-medium text-accent">Open my bracket</Link>
-        <span className="w-full text-xs text-muted">Kept up from ESPN: First Four winners and every game&apos;s winner fill in by themselves. Changes here are kept.</span>
+        <span className="w-full text-xs text-muted">Kept up from ESPN: play-in winners and every game&apos;s winner fill in by themselves. Changes here are kept.</span>
         <span className="ml-auto">
           <ActionButton action={deleteBracket.bind(null, slug, bracket.id)} kind="danger" className="!px-3 !text-sm" pendingLabel="Deleting…">
             Delete bracket

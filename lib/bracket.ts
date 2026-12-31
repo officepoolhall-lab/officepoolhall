@@ -128,3 +128,9 @@ export function prunePicks(picks: Picks, field: (string | null)[]): Picks {
   }
   return out;
 }
+
+/**
+ * What the play-in games are called: the First Four (4 games, through 2026) or, from 2027 when the
+ * field grew to 76 teams, the Opening Round (12 games).
+ */
+export const playInName = (games: number) => (games > 4 ? "Opening Round" : "First Four");

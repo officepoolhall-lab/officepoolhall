@@ -5,8 +5,10 @@ import { SEED_ORDER, gameKey, gamesIn, type Picks } from "./bracket";
 // The NCAA Tournament field straight from ESPN, so no commissioner has to type in a bracket:
 // once the bracket is announced (Selection Sunday, mid-March), ESPN's tournament scoreboard
 // (groups=100) lists every First Round game with both teams' seeds and the region in its
-// headline ("Men's Basketball Championship - East Region - 1st Round"), and the First Four
-// games the same way. Read here for every pool with an NCAA Tournament bracket (lib/bracketAuto.ts).
+// headline ("Men's Basketball Championship - East Region - 1st Round"), and the play-in games
+// the same way: the First Four (4 games, through 2026) or, from 2027 (76 teams), the Opening
+// Round (12 games). Each play-in game's two teams share a seed line and its winner takes one
+// First Round spot. Read here for every pool with an NCAA Tournament bracket (lib/bracketAuto.ts).
 //
 // Which regions meet in the national semifinals comes from ESPN's posted bracket page, which
 // lays the regions out top-left, top-right, bottom-left, bottom-right with the left pair meeting
@@ -20,8 +22,8 @@ const HEADERS = { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compat
 /* eslint-disable @typescript-eslint/no-explicit-any -- ESPN's JSON is untyped */
 
 export type EspnTeam = { espnId: string; name: string; abbr: string | null; logo: string | null };
-type Side = EspnTeam & { seed: number | null; winner: boolean; placeholder: boolean };
-type Game = { id: string; startAt: string; status: "pre" | "in" | "post"; headline: string; sides: [Side, Side] };
+export type Side = EspnTeam & { seed: number | null; winner: boolean; placeholder: boolean };
+export type Game = { id: string; startAt: string; status: "pre" | "in" | "post"; headline: string; sides: [Side, Side] };
 
 async function day(date: string): Promise<Game[]> {
   try {
@@ -63,7 +65,7 @@ async function day(date: string): Promise<Game[]> {
 }
 
 const regionIn = (headline: string) => /(?:^|[-–]\s*)([A-Za-z]+(?: [A-Za-z]+)?) Region/i.exec(headline)?.[1]?.trim() ?? null;
-const isFirstRound = (h: string) => /\b(1st|first) round\b/i.test(h) && !/first four/i.test(h);
+const isFirstRound = (h: string) => /\b(1st|first) round\b/i.test(h) && !/first four|opening round/i.test(h);
 const isFirstFour = (h: string) => /first four|opening round/i.test(h);
 const isSemifinal = (h: string) => /final four|national semifinal/i.test(h);
 
@@ -72,7 +74,7 @@ export type EspnField = {
   regions: string[];
   /** 64 slots (region * 16 + bracket position); null where a First Four game hasn't been played. */
   slots: (EspnTeam | null)[];
-  /** The First Four: each game's slot, its two teams and, once played, the winner's ESPN id. */
+  /** The play-in games (First Four, or the Opening Round from 2027): each game's slot, its two teams and, once played, the winner's ESPN id. */
   firstFour: { slot: number; teams: [EspnTeam, EspnTeam]; winner: string | null }[];
   /** The first Round of 64 tip: when picks lock. */
   firstTip: string;
@@ -113,22 +115,35 @@ async function openingGames(year: number): Promise<Game[]> {
 /** The year's field from ESPN, or null until all 32 First Round games are listed with their regions and seeds. */
 export async function getEspnField(year: number): Promise<EspnField | null> {
   const games = await openingGames(year);
+  const regions = regionsOf(games);
+  if (!regions) return null;
+  // The real semifinal pairing, from ESPN's posted bracket.
+  const paired = await bracketPageOrder(year, regions);
+  return fieldFromGames(games, paired ?? regions);
+}
+
+/** The four regions in the order ESPN first lists them (by tip time), or null before the First Round is listed. */
+export function regionsOf(games: Game[]): string[] | null {
   const firstRound = games.filter((g) => isFirstRound(g.headline));
   if (firstRound.length < 32) return null;
-  // Regions in the order ESPN first lists them (by tip time).
   const regions: string[] = [];
   for (const g of [...firstRound].sort((a, b) => a.startAt.localeCompare(b.startAt))) {
     const r = regionIn(g.headline);
     if (r && !regions.some((x) => x.toLowerCase() === r.toLowerCase())) regions.push(r);
   }
-  if (regions.length !== 4) return null;
-  // The real semifinal pairing, from ESPN's posted bracket.
-  const paired = await bracketPageOrder(year, regions);
-  if (paired) regions.splice(0, 4, ...paired);
+  return regions.length === 4 ? regions : null;
+}
+
+/** The field from ESPN's games, with the regions in semifinal order (exported for tests). */
+export function fieldFromGames(games: Game[], regions: string[]): EspnField | null {
+  const firstRound = games.filter((g) => isFirstRound(g.headline));
+  if (firstRound.length < 32 || regions.length !== 4) return null;
   const regionIndex = (h: string) => regions.findIndex((r) => r.toLowerCase() === (regionIn(h) ?? "").toLowerCase());
 
   const slots: (EspnTeam | null)[] = Array.from({ length: 64 }, () => null);
   const filled = new Set<number>();
+  // Spots waiting on a play-in game, with ESPN's placeholder name for them ("TROY/NCST").
+  const waiting = new Map<number, string>();
   for (const g of firstRound) {
     const r = regionIndex(g.headline);
     if (r < 0) return null;
@@ -141,20 +156,30 @@ export async function getEspnField(year: number): Promise<EspnField | null> {
       if (filled.has(slot)) return null;
       filled.add(slot);
       if (!s.placeholder) slots[slot] = { espnId: s.espnId, name: s.name, abbr: s.abbr, logo: s.logo };
+      else waiting.set(slot, `${s.name} ${s.abbr ?? ""}`.toLowerCase());
     }
   }
   if (filled.size !== 64) return null;
 
-  // The First Four: each game's region (headline) and seed, so its winner's slot; a game whose
-  // headline has no region takes the open slot with its seed.
+  // The play-in games: each game's region (headline) and seed, so its winner's slot. A game whose
+  // headline has no region takes the waiting spot with its seed whose placeholder names one of its
+  // teams ("TROY/NCST"), else the first open spot with its seed. (From 2027 there are 12 of them,
+  // so several can share a seed line.)
   const firstFour: EspnField["firstFour"] = [];
-  for (const g of games.filter((x) => isFirstFour(x.headline))) {
+  const open = (slot: number) => !slots[slot] && !firstFour.some((f) => f.slot === slot);
+  const names = (s: Side) => [s.abbr, s.name].filter((x): x is string => !!x && x.length >= 2).map((x) => x.toLowerCase());
+  for (const g of games.filter((x) => isFirstFour(x.headline)).sort((a, b) => Number(!regionIn(a.headline)) - Number(!regionIn(b.headline)))) {
     if (g.sides.some((s) => s.placeholder)) continue;
     const seed = g.sides[0].seed ?? g.sides[1].seed;
     if (seed === null) continue;
     const pos = SEED_ORDER.indexOf(seed as (typeof SEED_ORDER)[number]);
     let r = regionIndex(g.headline);
-    if (r < 0) r = [0, 1, 2, 3].find((i) => !slots[i * 16 + pos] && !firstFour.some((f) => f.slot === i * 16 + pos)) ?? -1;
+    if (r < 0) {
+      // Its winner already in a spot (ESPN lists the First Round game with the team once it's played).
+      const placed = [0, 1, 2, 3].find((i) => g.sides.some((s) => slots[i * 16 + pos]?.espnId === s.espnId) && !firstFour.some((f) => f.slot === i * 16 + pos));
+      const named = [0, 1, 2, 3].find((i) => open(i * 16 + pos) && g.sides.some((s) => names(s).some((n) => (waiting.get(i * 16 + pos) ?? "").includes(n))));
+      r = placed ?? named ?? [0, 1, 2, 3].find((i) => open(i * 16 + pos) && waiting.has(i * 16 + pos)) ?? [0, 1, 2, 3].find((i) => open(i * 16 + pos)) ?? -1;
+    }
     if (r < 0) continue;
     const slot = r * 16 + pos;
     const winner = g.status === "post" ? (g.sides.find((s) => s.winner)?.espnId ?? null) : null;
