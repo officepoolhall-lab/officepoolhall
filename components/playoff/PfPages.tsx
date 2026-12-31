@@ -215,10 +215,15 @@ export async function PfHome({ ctx, slug }: { ctx: PoolBase; slug: string }) {
                     </div>
                   )}
                   <div>
-                    <FitText min={9} className="text-xs text-muted">{locked ? "Still Playing" : weekly ? "Lineups Lock" : "Rosters Lock"}</FitText>
+                    <FitText min={9} className="text-xs text-muted">{locked ? (over && mine ? "Final Place" : "Still Playing") : weekly ? "Lineups Lock" : "Rosters Lock"}</FitText>
                     <FitText min={18} className={stat}>
                       {locked ? (
-                        mine ? (
+                        over && mine ? (
+                          <>
+                            {mine.rank}
+                            <span className="text-muted">/{rows.length}</span>
+                          </>
+                        ) : mine ? (
                           <>
                             {mine.alive}
                             <span className="text-muted">/{mine.playerIds.length}</span>
@@ -626,7 +631,7 @@ export async function PfStandingsPage({ ctx, slug }: { ctx: PoolBase; slug: stri
                     <p className="py-1.5 text-xs text-muted">No lineup set.</p>
                   ) : (
                     <>
-                      <p className="pb-1 text-[11px] tabular-nums text-muted">{r.alive} of {r.playerIds.length} still playing</p>
+                      {!playoffsOver(games) && <p className="pb-1 text-[11px] tabular-nums text-muted">{r.alive} of {r.playerIds.length} still playing</p>}
                       <PfRosterTable rows={rosterRows(r.playerIds, players, teams, pts, own, settings)} roundTotals={r.rounds} started={started} compact />
                     </>
                   )}

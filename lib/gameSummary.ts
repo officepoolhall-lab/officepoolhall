@@ -20,7 +20,7 @@ export type Drive = {
   awayScore: number | null;
   homeScore: number | null;
 };
-export type StatGroup = { name: string; labels: string[]; rows: { id: string | null; name: string; stats: string[]; starter: boolean }[]; totals: string[] | null };
+export type StatGroup = { name: string; /** ESPN's fixed name for the table ("passing", "defensive", "kickReturns"); name is its heading ("New England Defense"). */ key: string; labels: string[]; rows: { id: string | null; name: string; stats: string[]; starter: boolean }[]; totals: string[] | null };
 export type TeamStat = { label: string; away: string; home: string };
 
 export type GameSummary = {
@@ -139,6 +139,7 @@ async function readGameSummary(sport: GameSport, espnId: string, live: boolean):
     groups: (t?.statistics ?? [])
       .map((g: any): StatGroup => ({
         name: str(g?.text) ?? str(g?.name) ?? "",
+        key: str(g?.name) ?? "",
         labels: (g?.labels ?? []).map((l: any) => String(l)),
         rows: (g?.athletes ?? [])
           .map((a: any) => ({
