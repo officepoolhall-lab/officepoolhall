@@ -15,6 +15,8 @@ import { GOLF_TZ, getGolfEvents, getGolfMembers, golfFormat, type GolfContext } 
 import { getGolfStandingsData } from "./golfStandings";
 import { getMajorsScoreboard } from "./golfMajorsData";
 import { majorsSettings } from "./golfMajors";
+import { getPicksmas, getPicksmasLineups } from "./picksmasData";
+import { allDecided, picksmasStandings } from "./picksmasStandings";
 
 // The end of a contest. Every pool format says when its season is over and what its final
 // standings are; the daily finalize job (/api/ops/finalize) waits a few days after that (for
@@ -31,7 +33,7 @@ export type FinalRow = { userId: string | null; name: string; place: number; sco
 /** What's saved on the pool (pools.final_standings) when it goes final. */
 export type FinalSnapshot = {
   version: 1;
-  /** "weekly", "survivor", "pick_x", "playoff_fantasy", "squares", "golf_season", "golf_majors". */
+  /** "weekly", "survivor", "pick_x", "playoff_fantasy", "squares", "golf_season", "golf_majors", "picksmas". */
   kind: string;
   /** What the score column means ("Points", "Earnings", "To par", "Quarter"). */
   scoreLabel: string;
@@ -102,6 +104,16 @@ export async function poolResult(pool: PoolRow): Promise<{ complete: boolean; sn
 
   const c = ctx as PoolContext;
   const format = poolFormat(pool.settings);
+
+  // Picksmas: the Overall standings (points from every contest), as its pages show them. Over
+  // once every game is final; the tiebreaker has already settled level totals.
+  if (format === "picksmas") {
+    const d = await getPicksmas(c);
+    const l = await getPicksmasLineups(c, d.games);
+    const { overall } = picksmasStandings(d, l, pool.settings);
+    const rows = overall.map((r) => ({ userId: r.userId, name: r.name, place: r.place, score: `${Math.round(r.total * 100) / 100}` }));
+    return { complete: allDecided(d.games), snapshot: snapshot("picksmas", "Points", rows) };
+  }
 
   if (format === "survivor") {
     const loaded = await getSurvivor(c);
