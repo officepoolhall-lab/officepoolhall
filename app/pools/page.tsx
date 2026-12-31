@@ -36,7 +36,7 @@ export default async function PoolsPage() {
     supabase.rpc("my_guest_pools"),
   ]);
   const guestPools = (guestOf ?? []) as { slug: string; name: string; sport: string }[];
-  // Pools whose season is over go under Past seasons, newest first, with their champion.
+  // Pools whose season is over go under Archived Pools, newest first, with their champion.
   const current = (memberships ?? []).filter((m) => m.pool.status !== "final");
   const past = (memberships ?? [])
     .filter((m) => m.pool.status === "final")
@@ -113,7 +113,7 @@ export default async function PoolsPage() {
         )}
         {past.length > 0 && (
           <section className="mt-8">
-            <h2 className="mb-1 text-sm font-semibold tracking-wide text-muted uppercase">Past seasons</h2>
+            <h2 className="mb-1 text-sm font-semibold tracking-wide text-muted uppercase">Archived Pools</h2>
             <ul className="divide-y divide-line border-y border-line">
               {past.map((m) => {
                 const champs = ((m.pool.champions ?? []) as { name: string }[]).map((c) => c.name).filter(Boolean);
