@@ -461,7 +461,9 @@ export type PicksmasLineups = {
 
 /** The player pool, everyone's lineups (as the viewer may see them) and the box scores. */
 export async function getPicksmasLineups(ctx: PoolBase, games: PmGame[]): Promise<PicksmasLineups> {
-  await freshenStats(ctx.pool.id);
+  // A final pool's box scores stay as they were when it ended: re-reading them later (with a
+  // fixed reader, or ESPN's stat corrections) would change contest pages behind the saved result.
+  if (ctx.pool.status !== "final") await freshenStats(ctx.pool.id);
   const db = admin();
   const [{ data: playerRows }, { data: lineupRows }, { data: statRows }, { data: dkRows }] = await Promise.all([
     db.from("picksmas_players").select("league, espn_id, name, position, team_id, game_id, headshot, status, fppg, averages").eq("pool_id", ctx.pool.id),
