@@ -2,7 +2,8 @@
 # what's in main instead of a copy pasted into the dashboard.
 #   - On a push to main that changes supabase/functions: deploys the functions that changed
 #     (all of them when _shared changed).
-#   - Run it by hand (Actions → Deploy edge functions → Run workflow) to deploy every function.
+#   - Run it by hand (Actions → Deploy edge functions → Run workflow) to deploy every function,
+#     to live (default) or to the staging project.
 # Needs one repository secret: SUPABASE_ACCESS_TOKEN (Supabase → Account → Access Tokens).
 # JWT verification per function comes from supabase/config.toml: off, since the functions admit
 # only the project's secret keys themselves (the legacy JWT keys are disabled).
@@ -13,9 +14,15 @@ on:
     branches: [main]
     paths: ["supabase/functions/**"]
   workflow_dispatch:
+    inputs:
+      target:
+        description: "Which Supabase project"
+        type: choice
+        options: [live, staging]
+        default: live
 
 concurrency:
-  group: deploy-functions
+  group: deploy-functions-${{ github.event.inputs.target || 'live' }}
   cancel-in-progress: false
 
 jobs:
@@ -23,7 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      PROJECT_REF: rpwdvtyfiyqzzkjhgbvi
+      # Live (rpwdvtyfiyqzzkjhgbvi), or staging (exjarpghncwmqbhwikux) when run by hand for it.
+      PROJECT_REF: ${{ github.event.inputs.target == 'staging' && 'exjarpghncwmqbhwikux' || 'rpwdvtyfiyqzzkjhgbvi' }}
     steps:
       - uses: actions/checkout@v4
         with:
