@@ -6,7 +6,7 @@ import { getActiveMembers } from "./bench";
 import type { PoolBase } from "./pool";
 import { parseEspnSpread, picksmasSettings, pmLocked, poolContests, PICKSMAS_LEAGUES, type PicksmasLeague, type PmEntry, type PmGame, type PmLineup, type PmPick, type PmPlayer, type PmStats } from "./picksmas";
 import { DK_NFL_SCORING, NFL_SKILL, dkMeta, eligibleSlots, estimateSalary, estimateTiers, isDkContest } from "./picksmasDk";
-import { applyExtras, defLine, defPoints, nameKey, playerLines, playerPoints, pointsAgainstDefense, scoringExtras, type BoxTeam } from "./playoffFantasy";
+import { applyExtras, defLine, defPoints, nameKey, playerLines, playerPoints, pointsAgainstDefense, scoringExtras, wholeBox, type BoxTeam } from "./playoffFantasy";
 import { getGameSummary } from "./gameSummary";
 import { applySimToGames, applySimToStats, getPicksmasSim } from "./picksmasSim";
 
@@ -396,6 +396,8 @@ async function nflBox(poolId: string, espnGameId: string, live: boolean): Promis
   const { data: named } = await admin().from("picksmas_players").select("espn_id, name").eq("pool_id", poolId).eq("league", "nfl");
   const byName = new Map(((named ?? []) as Row[]).map((r) => [nameKey(r.name), String(r.espn_id)]));
   const boxes = sum.players as unknown as BoxTeam[];
+  // A finished game's box score missing a team's main tables isn't saved (it's read again next visit).
+  if (!live && !wholeBox(boxes)) throw new Error(`Partial box score for ${espnGameId}`);
   const extras = scoringExtras(sum.scoring ?? []);
   const out = new Map<string, Record<string, number>>();
   for (const box of boxes) {

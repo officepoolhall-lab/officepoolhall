@@ -79,7 +79,11 @@ async function readGameSummary(sport: GameSport, espnId: string, live: boolean):
   } catch {
     return null;
   }
+  return parseGameSummary(sport, data);
+}
 
+/** ESPN's summary JSON, read into the site's shape (exported for tests with saved ESPN answers). */
+export function parseGameSummary(sport: GameSport, data: any): GameSummary {
   const comp = data?.header?.competitions?.[0];
   const teamOf = (side: "home" | "away"): SummaryTeam | null => {
     const c = (comp?.competitors ?? []).find((x: any) => x?.homeAway === side);

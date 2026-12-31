@@ -1,0 +1,731 @@
+{
+ "_note": "Trimmed from ESPN's summary for event 401772978 (AFC Wild Card, LAC at NE, Jan 2026): real table names, headings, labels and the rows the tests use; the shape is ESPN's.",
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "post",
+      "shortDetail": "Final"
+     }
+    },
+    "competitors": [
+     {
+      "homeAway": "away",
+      "team": {
+       "id": "24",
+       "abbreviation": "LAC",
+       "shortDisplayName": "Chargers",
+       "location": "Los Angeles"
+      },
+      "score": "3"
+     },
+     {
+      "homeAway": "home",
+      "team": {
+       "id": "17",
+       "abbreviation": "NE",
+       "shortDisplayName": "Patriots",
+       "location": "New England"
+      },
+      "score": "16"
+     }
+    ]
+   }
+  ]
+ },
+ "boxscore": {
+  "players": [
+   {
+    "team": {
+     "id": "24",
+     "abbreviation": "LAC"
+    },
+    "statistics": [
+     {
+      "name": "passing",
+      "text": "Los Angeles Passing",
+      "labels": [
+       "C/ATT",
+       "YDS",
+       "AVG",
+       "TD",
+       "INT",
+       "SACKS",
+       "QBR",
+       "RTG"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4038941",
+         "displayName": "Justin Herbert",
+         "shortName": "Justin Herbert"
+        },
+        "stats": [
+         "19/31",
+         "159",
+         "5.1",
+         "0",
+         "0",
+         "6-39",
+         "28.0",
+         "74.5"
+        ]
+       }
+      ],
+      "totals": []
+     },
+     {
+      "name": "rushing",
+      "text": "Los Angeles Rushing",
+      "labels": [
+       "CAR",
+       "YDS",
+       "AVG",
+       "TD",
+       "LONG"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4038941",
+         "displayName": "Justin Herbert",
+         "shortName": "Justin Herbert"
+        },
+        "stats": [
+         "10",
+         "57",
+         "5.7",
+         "0",
+         "16"
+        ]
+       },
+       {
+        "athlete": {
+         "id": "4430968",
+         "displayName": "Kimani Vidal",
+         "shortName": "Kimani Vidal"
+        },
+        "stats": [
+         "11",
+         "31",
+         "2.8",
+         "0",
+         "10"
+        ]
+       }
+      ],
+      "totals": []
+     },
+     {
+      "name": "receiving",
+      "text": "Los Angeles Receiving",
+      "labels": [
+       "REC",
+       "YDS",
+       "AVG",
+       "TD",
+       "LONG",
+       "TGTS"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4612826",
+         "displayName": "Ladd McConkey",
+         "shortName": "Ladd McConkey"
+        },
+        "stats": [
+         "3",
+         "32",
+         "10.7",
+         "0",
+         "20",
+         "4"
+        ]
+       }
+      ],
+      "totals": []
+     },
+     {
+      "name": "fumbles",
+      "text": "Los Angeles Fumbles",
+      "labels": [
+       "FUM",
+       "LOST",
+       "REC"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4038941",
+         "displayName": "Justin Herbert",
+         "shortName": "Justin Herbert"
+        },
+        "stats": [
+         "2",
+         "1",
+         "0"
+        ]
+       },
+       {
+        "athlete": {
+         "id": "4430968",
+         "displayName": "Kimani Vidal",
+         "shortName": "Kimani Vidal"
+        },
+        "stats": [
+         "0",
+         "0",
+         "1"
+        ]
+       },
+       {
+        "athlete": {
+         "id": "3126352",
+         "displayName": "Da'Shawn Hand",
+         "shortName": "Da'Shawn Hand"
+        },
+        "stats": [
+         "0",
+         "0",
+         "1"
+        ]
+       }
+      ],
+      "totals": []
+     },
+     {
+      "name": "defensive",
+      "text": "Los Angeles Defense",
+      "labels": [
+       "TOT",
+       "SOLO",
+       "SACKS",
+       "TFL",
+       "PD",
+       "QB HTS",
+       "TD"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4361422",
+         "displayName": "Odafe Oweh",
+         "shortName": "Odafe Oweh"
+        },
+        "stats": [
+         "4",
+         "4",
+         "3",
+         "3",
+         "0",
+         "3",
+         "0"
+        ]
+       },
+       {
+        "athlete": {
+         "id": "4374269",
+         "displayName": "Teair Tart",
+         "shortName": "Teair Tart"
+        },
+        "stats": [
+         "4",
+         "3",
+         "1",
+         "2",
+         "1",
+         "1",
+         "0"
+        ]
+       },
+       {
+        "athlete": {
+         "id": "4431442",
+         "displayName": "Tuli Tuipulotu",
+         "shortName": "Tuli Tuipulotu"
+        },
+        "stats": [
+         "2",
+         "2",
+         "1",
+         "1",
+         "0",
+         "1",
+         "0"
+        ]
+       }
+      ],
+      "totals": [
+       "62",
+       "38",
+       "5",
+       "7",
+       "2",
+       "5",
+       "0"
+      ]
+     },
+     {
+      "name": "interceptions",
+      "text": "Los Angeles Interceptions",
+      "labels": [
+       "INT",
+       "YDS",
+       "TD"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4241597",
+         "displayName": "Daiyan Henley",
+         "shortName": "Daiyan Henley"
+        },
+        "stats": [
+         "1",
+         "2",
+         "0"
+        ]
+       }
+      ],
+      "totals": []
+     },
+     {
+      "name": "kickReturns",
+      "text": "Los Angeles Kick Returns",
+      "labels": [
+       "NO",
+       "YDS",
+       "AVG",
+       "LONG",
+       "TD"
+      ],
+      "athletes": [],
+      "totals": []
+     },
+     {
+      "name": "puntReturns",
+      "text": "Los Angeles Punt Returns",
+      "labels": [
+       "NO",
+       "YDS",
+       "AVG",
+       "LONG",
+       "TD"
+      ],
+      "athletes": [],
+      "totals": []
+     },
+     {
+      "name": "kicking",
+      "text": "Los Angeles Kicking",
+      "labels": [
+       "FG",
+       "PCT",
+       "LONG",
+       "XP",
+       "PTS"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4362081",
+         "displayName": "Cameron Dicker",
+         "shortName": "Cameron Dicker"
+        },
+        "stats": [
+         "1/1",
+         "100.0",
+         "21",
+         "0/0",
+         "3"
+        ]
+       }
+      ],
+      "totals": []
+     }
+    ]
+   },
+   {
+    "team": {
+     "id": "17",
+     "abbreviation": "NE"
+    },
+    "statistics": [
+     {
+      "name": "passing",
+      "text": "New England Passing",
+      "labels": [
+       "C/ATT",
+       "YDS",
+       "AVG",
+       "TD",
+       "INT",
+       "SACKS",
+       "QBR",
+       "RTG"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4431452",
+         "displayName": "Drake Maye",
+         "shortName": "Drake Maye"
+        },
+        "stats": [
+         "17/29",
+         "268",
+         "9.2",
+         "1",
+         "1",
+         "5-33",
+         "68.6",
+         "86.6"
+        ]
+       }
+      ],
+      "totals": []
+     },
+     {
+      "name": "rushing",
+      "text": "New England Rushing",
+      "labels": [
+       "CAR",
+       "YDS",
+       "AVG",
+       "TD",
+       "LONG"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4431452",
+         "displayName": "Drake Maye",
+         "shortName": "Drake Maye"
+        },
+        "stats": [
+         "10",
+         "66",
+         "6.6",
+         "0",
+         "37"
+        ]
+       },
+       {
+        "athlete": {
+         "id": "4569173",
+         "displayName": "Rhamondre Stevenson",
+         "shortName": "Rhamondre Stevenson"
+        },
+        "stats": [
+         "10",
+         "53",
+         "5.3",
+         "0",
+         "13"
+        ]
+       }
+      ],
+      "totals": []
+     },
+     {
+      "name": "receiving",
+      "text": "New England Receiving",
+      "labels": [
+       "REC",
+       "YDS",
+       "AVG",
+       "TD",
+       "LONG",
+       "TGTS"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "3046439",
+         "displayName": "Hunter Henry",
+         "shortName": "Hunter Henry"
+        },
+        "stats": [
+         "3",
+         "64",
+         "21.3",
+         "1",
+         "28",
+         "5"
+        ]
+       }
+      ],
+      "totals": []
+     },
+     {
+      "name": "fumbles",
+      "text": "New England Fumbles",
+      "labels": [
+       "FUM",
+       "LOST",
+       "REC"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4431452",
+         "displayName": "Drake Maye",
+         "shortName": "Drake Maye"
+        },
+        "stats": [
+         "2",
+         "1",
+         "0"
+        ]
+       },
+       {
+        "athlete": {
+         "id": "4245273",
+         "displayName": "Christian Elliss",
+         "shortName": "Christian Elliss"
+        },
+        "stats": [
+         "0",
+         "0",
+         "1"
+        ]
+       },
+       {
+        "athlete": {
+         "id": "4599198",
+         "displayName": "Jared Wilson",
+         "shortName": "Jared Wilson"
+        },
+        "stats": [
+         "0",
+         "0",
+         "1"
+        ]
+       }
+      ],
+      "totals": []
+     },
+     {
+      "name": "defensive",
+      "text": "New England Defense",
+      "labels": [
+       "TOT",
+       "SOLO",
+       "SACKS",
+       "TFL",
+       "PD",
+       "QB HTS",
+       "TD"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4428930",
+         "displayName": "Craig Woodson",
+         "shortName": "Craig Woodson"
+        },
+        "stats": [
+         "11",
+         "7",
+         "0",
+         "1",
+         "0",
+         "0",
+         "0"
+        ]
+       },
+       {
+        "athlete": {
+         "id": "4241720",
+         "displayName": "Marcus Jones",
+         "shortName": "Marcus Jones"
+        },
+        "stats": [
+         "6",
+         "6",
+         "1",
+         "0",
+         "1",
+         "1",
+         "0"
+        ]
+       },
+       {
+        "athlete": {
+         "id": "4239699",
+         "displayName": "Milton Williams",
+         "shortName": "Milton Williams"
+        },
+        "stats": [
+         "3",
+         "2",
+         "2",
+         "2",
+         "0",
+         "2",
+         "0"
+        ]
+       },
+       {
+        "athlete": {
+         "id": "4242205",
+         "displayName": "K'Lavon Chaisson",
+         "shortName": "K'Lavon Chaisson"
+        },
+        "stats": [
+         "3",
+         "2",
+         "2",
+         "2",
+         "0",
+         "3",
+         "0"
+        ]
+       },
+       {
+        "athlete": {
+         "id": "3925350",
+         "displayName": "Anfernee Jennings",
+         "shortName": "Anfernee Jennings"
+        },
+        "stats": [
+         "2",
+         "2",
+         "1",
+         "1",
+         "0",
+         "1",
+         "0"
+        ]
+       }
+      ],
+      "totals": [
+       "70",
+       "36",
+       "6",
+       "6",
+       "5",
+       "11",
+       "0"
+      ]
+     },
+     {
+      "name": "interceptions",
+      "text": "New England Interceptions",
+      "labels": [
+       "INT",
+       "YDS",
+       "TD"
+      ],
+      "athletes": [],
+      "totals": []
+     },
+     {
+      "name": "kickReturns",
+      "text": "New England Kick Returns",
+      "labels": [
+       "NO",
+       "YDS",
+       "AVG",
+       "LONG",
+       "TD"
+      ],
+      "athletes": [],
+      "totals": []
+     },
+     {
+      "name": "puntReturns",
+      "text": "New England Punt Returns",
+      "labels": [
+       "NO",
+       "YDS",
+       "AVG",
+       "LONG",
+       "TD"
+      ],
+      "athletes": [],
+      "totals": []
+     },
+     {
+      "name": "kicking",
+      "text": "New England Kicking",
+      "labels": [
+       "FG",
+       "PCT",
+       "LONG",
+       "XP",
+       "PTS"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4569923",
+         "displayName": "Andy Borregales",
+         "shortName": "Andy Borregales"
+        },
+        "stats": [
+         "3/3",
+         "100.0",
+         "39",
+         "1/1",
+         "10"
+        ]
+       }
+      ],
+      "totals": []
+     }
+    ]
+   }
+  ]
+ },
+ "scoringPlays": [
+  {
+   "team": {
+    "id": "17"
+   },
+   "type": {
+    "text": "Field Goal Good"
+   },
+   "text": "Andy Borregales 23 Yd Field Goal"
+  },
+  {
+   "team": {
+    "id": "24"
+   },
+   "type": {
+    "text": "Field Goal Good"
+   },
+   "text": "Cameron Dicker 21 Yd Field Goal"
+  },
+  {
+   "team": {
+    "id": "17"
+   },
+   "type": {
+    "text": "Field Goal Good"
+   },
+   "text": "Andy Borregales 35 Yd Field Goal"
+  },
+  {
+   "team": {
+    "id": "17"
+   },
+   "type": {
+    "text": "Field Goal Good"
+   },
+   "text": "Andy Borregales 39 Yd Field Goal"
+  },
+  {
+   "team": {
+    "id": "17"
+   },
+   "type": {
+    "text": "Passing Touchdown"
+   },
+   "text": "Hunter Henry 28 Yd pass from Drake Maye (Andy Borregales Kick)"
+  }
+ ]
+}
