@@ -12,7 +12,7 @@ export function createClient() {
   const value = typeof document === "undefined" ? undefined : document.cookie.match(new RegExp(`(?:^|; )${REMEMBER_COOKIE}=([^;]*)`))?.[1];
   return createBrowserClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     forgetsSession(value) ? { cookieOptions: { maxAge: undefined } } : undefined,
   );
 }

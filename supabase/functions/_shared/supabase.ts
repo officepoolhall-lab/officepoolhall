@@ -1,35 +1,32 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 /**
- * The project's server keys: the new secret keys (SUPABASE_SECRET_KEYS, a JSON object by name,
- * added by Supabase) and the legacy service_role key while it's still on.
+ * The project's secret keys (SUPABASE_SECRET_KEYS, a JSON object by name, set by Supabase). The
+ * legacy service_role key is off and is never accepted, even though Supabase still sets it.
  */
 function secretKeys(): string[] {
-  const keys: string[] = [];
   try {
     const all = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}") as Record<string, string>;
-    for (const k of Object.values(all)) if (typeof k === "string" && k) keys.push(k);
+    return Object.values(all).filter((k): k is string => typeof k === "string" && k.length > 0);
   } catch {
-    // Not set yet: the legacy key below.
+    return [];
   }
-  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (legacy) keys.push(legacy);
-  return keys;
 }
 
 /**
- * The key these functions use for the database: a new secret key ("default" if there is one,
- * else whichever the project has, as when "default" was replaced), else the legacy one.
+ * The key these functions use for the database: the "default" secret key, else whichever secret
+ * key the project has (as when "default" was replaced).
  */
 export function serviceKey(): string {
+  let all: Record<string, string> = {};
   try {
-    const all = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}") as Record<string, string>;
-    const key = all.default ?? Object.values(all).find((k) => typeof k === "string" && k);
-    if (key) return key;
+    all = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}") as Record<string, string>;
   } catch {
-    // fall through
+    // reported below
   }
-  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const key = all.default ?? secretKeys()[0];
+  if (!key) throw new Error("SUPABASE_SECRET_KEYS has no secret key");
+  return key;
 }
 
 export function adminClient() {

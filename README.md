@@ -16,7 +16,7 @@ Needs Node 22+ and Docker.
 ```sh
 npm install
 npx supabase start              # local Postgres/Auth/Storage; prints URL + keys
-cp .env.example .env.local      # paste the anon + service_role keys from `supabase start`
+cp .env.example .env.local      # paste the publishable + secret keys from `supabase start`
 npx supabase db reset           # applies migrations + seed (fake pool, 5 users, 3 weeks of games)
 npx supabase functions serve --env-file .env.local   # ESPN/odds sync functions (separate terminal)
 npm run dev                     # http://localhost:3000
