@@ -28,7 +28,12 @@ export async function finalizeNow(slug: string, _: ActionState, form: FormData):
   const pool = asPool(ctx.pool);
   if (pool.status === "final") return { error: "This pool is already final." };
   if (form.get("confirm") !== "on") return { error: "Tick the box to confirm." };
-  const { snapshot } = await poolResult(pool);
+  let snapshot;
+  try {
+    ({ snapshot } = await poolResult(pool));
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Couldn't read the standings. Try again in a moment." };
+  }
   const r = await finalizePool(pool, snapshot, ctx.user.id);
   if (!r.ok) return { error: "Couldn't finalize the pool. Try again in a moment." };
   refresh(slug);

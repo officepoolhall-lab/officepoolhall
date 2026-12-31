@@ -335,7 +335,7 @@ export function defPoints(d: DefLine, sc: PfScoring): number {
 // ---------------------------------------------------------------------------------------------
 
 /** One team's box-score tables from a game summary (lib/gameSummary.ts). */
-export type BoxTeam = { teamId: string; groups: { name: string; labels: string[]; rows: { id: string | null; name: string; stats: string[] }[] }[] };
+export type BoxTeam = { teamId: string; groups: { name: string; key?: string; labels: string[]; rows: { id: string | null; name: string; stats: string[] }[] }[] };
 
 const toNum = (v: string | undefined) => {
   // "2/3" (made/attempted) reads as its first number.
@@ -344,8 +344,12 @@ const toNum = (v: string | undefined) => {
 };
 
 /** A table by what its name says ("Kansas City Passing"), and a reader for its columns by label. */
-function table(team: BoxTeam, match: RegExp) {
-  const g = team.groups.find((x) => match.test(x.name));
+/**
+ * One of ESPN's box-score tables by its fixed name ("passing", "defensive", "kickReturns"). Its
+ * heading can't be used: the defense's reads "New England Defense", not "defensive".
+ */
+function table(team: BoxTeam, key: string) {
+  const g = team.groups.find((x) => (x.key ?? "").toLowerCase() === key.toLowerCase());
   if (!g) return null;
   const col = (label: string) => g.labels.findIndex((l) => l.toUpperCase() === label);
   return { rows: g.rows, get: (row: { stats: string[] }, label: string) => toNum(row.stats[col(label)]) };
@@ -359,37 +363,36 @@ export function playerLines(team: BoxTeam): Map<string, PlayerLine> {
     if (!out.has(id)) out.set(id, emptyLine());
     return out.get(id)!;
   };
-  const pass = table(team, /passing/i);
+  const pass = table(team, "passing");
   for (const r of pass?.rows ?? []) {
     const l = line(r.id);
     l.passYds += pass!.get(r, "YDS");
     l.passTd += pass!.get(r, "TD");
     l.passInt += pass!.get(r, "INT");
   }
-  const rush = table(team, /rushing/i);
+  const rush = table(team, "rushing");
   for (const r of rush?.rows ?? []) {
     const l = line(r.id);
     l.rushYds += rush!.get(r, "YDS");
     l.rushTd += rush!.get(r, "TD");
   }
-  const rec = table(team, /receiving/i);
+  const rec = table(team, "receiving");
   for (const r of rec?.rows ?? []) {
     const l = line(r.id);
     l.rec += rec!.get(r, "REC");
     l.recYds += rec!.get(r, "YDS");
     l.recTd += rec!.get(r, "TD");
   }
-  const fum = table(team, /fumbles/i);
+  const fum = table(team, "fumbles");
   for (const r of fum?.rows ?? []) line(r.id).fumLost += fum!.get(r, "LOST");
   // A returner's own touchdowns (the team's defense is credited with them too).
-  for (const t of [table(team, /kick returns/i), table(team, /punt returns/i)]) {
+  for (const t of [table(team, "kickReturns"), table(team, "puntReturns")]) {
     for (const r of t?.rows ?? []) {
       const td = t!.get(r, "TD");
       if (td) line(r.id).retTd += td;
     }
   }
-  // "Kicking", not "Kick Returns".
-  const kick = table(team, /kicking/i);
+  const kick = table(team, "kicking");
   for (const r of kick?.rows ?? []) {
     const l = line(r.id);
     l.fg += kick!.get(r, "FG");
@@ -401,11 +404,11 @@ export function playerLines(team: BoxTeam): Map<string, PlayerLine> {
 /** A team defense's line: its own sacks, interceptions and return touchdowns, the other side's lost fumbles and points. */
 export function defLine(team: BoxTeam, opponent: BoxTeam | undefined, opponentScore: number, safeties = 0): DefLine {
   const sum = (t: ReturnType<typeof table>, label: string) => (t ? t.rows.reduce((a, r) => a + t.get(r, label), 0) : 0);
-  const def = table(team, /defensive/i);
-  const ints = table(team, /interceptions/i);
-  const kr = table(team, /kick returns/i);
-  const pr = table(team, /punt returns/i);
-  const oppFum = opponent ? table(opponent, /fumbles/i) : null;
+  const def = table(team, "defensive");
+  const ints = table(team, "interceptions");
+  const kr = table(team, "kickReturns");
+  const pr = table(team, "puntReturns");
+  const oppFum = opponent ? table(opponent, "fumbles") : null;
   return {
     sacks: sum(def, "SACKS"),
     ints: sum(ints, "INT"),
@@ -516,7 +519,7 @@ export function applyExtras(team: BoxTeam, lines: Map<string, PlayerLine>, extra
     return lines.get(id)!;
   };
 
-  const kickers = (team.groups.find((g) => /kicking/i.test(g.name))?.rows ?? []).filter((r) => r.id && lines.get(r.id)?.fg);
+  const kickers = (team.groups.find((g) => g.key === "kicking")?.rows ?? []).filter((r) => r.id && lines.get(r.id)?.fg);
   for (const fg of extras.fieldGoals.filter((f) => f.teamId === team.teamId)) {
     // One kicker made this team's field goals (nearly always): they're his. Otherwise by name.
     const id = kickers.length === 1 ? kickers[0].id! : find(fg.kicker);

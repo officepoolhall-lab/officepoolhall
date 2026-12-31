@@ -144,6 +144,8 @@ export async function poolResult(pool: PoolRow): Promise<{ complete: boolean; sn
     const games = await getPfGames(pool.season, players, teams, settings.demo_sim);
     const complete = locked && games.some((g) => g.round === 3 && g.state === "post");
     const pts = await getPfPoints(pool.season, settings.scoring, players, teams, settings.demo_sim);
+    // A finished game's box score came back only in part: standings saved now would be short.
+    if (pts.unread?.length) throw new Error(`ESPN's box score didn't load in full (game ${pts.unread.join(", ")}). Try again in a few minutes.`);
     const ranked =
       settings.style === "weekly"
         ? weeklyView(entries, players, teams, pts, games, { now, mode: settings.weekly_lock, full: () => true })
