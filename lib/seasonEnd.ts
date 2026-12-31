@@ -105,6 +105,15 @@ export async function poolResult(pool: PoolRow): Promise<{ complete: boolean; sn
   const c = ctx as PoolContext;
   const format = poolFormat(pool.settings);
 
+  // Calcutta: each owner's net (winnings less spend). Over once the title game has a winner.
+  if (format === "calcutta") {
+    const { getCalcutta } = await import("./calcuttaData");
+    const d = await getCalcutta(c);
+    const money = (n: number) => `${n < 0 ? "-" : n > 0 ? "+" : ""}$${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+    const rows = d.owners.filter((o) => o.lots.length).map((o) => ({ userId: o.userId, name: o.name, place: o.rank, score: money(o.net) }));
+    return { complete: Boolean(d.bracket?.results[gameKey(6, 0)]), snapshot: snapshot("calcutta", "Net", rows) };
+  }
+
   // Picksmas: the Overall standings (points from every contest), as its pages show them. Over
   // once every game is final; the tiebreaker has already settled level totals.
   if (format === "picksmas") {

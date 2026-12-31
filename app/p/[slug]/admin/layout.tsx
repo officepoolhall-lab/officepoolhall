@@ -28,6 +28,10 @@ export default async function AdminLayout({ children, params }: LayoutProps<"/p/
           ["roster", "Roster"],
           ["board", "Board"],
           ["settings", "Settings"],
+        ] : format === "calcutta" ? [
+          // Calcutta: sales are recorded on the pool's Auction page; the rules here.
+          ["roster", "Roster"],
+          ["settings", "Settings"],
         ] : format === "picksmas" ? [
           // Picksmas: the day's games and their lines (Games) and the name and fee.
           ["roster", "Roster"],

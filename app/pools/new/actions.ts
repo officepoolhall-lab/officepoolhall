@@ -62,7 +62,7 @@ export async function createPool(_: ActionState, form: FormData): Promise<Action
   // Survivor, Squares and Playoff Fantasy: an NFL pool with its own format and rules.
   const format = String(form.get("format") ?? "");
   if (format) {
-    if (sport !== "nfl" && !(sport === "ncaaf" && format === "squares")) return { error: "That's an NFL pool." };
+    if (sport !== "nfl" && !(sport === "ncaaf" && format === "squares") && !(sport === "ncaab" && format === "calcutta")) return { error: "That's an NFL pool." };
     let rules: unknown;
     try {
       rules = JSON.parse(String(form.get("rules")));
@@ -84,6 +84,10 @@ export async function createPool(_: ActionState, form: FormData): Promise<Action
       const problem = pfSettingsError(r);
       if (problem) return { error: problem };
       settings = { ...parsed.data, format, playoff_fantasy: r };
+    } else if (format === "calcutta") {
+      if (!isSiteOwner(user.email)) return { error: "Calcutta pools aren't open to everyone yet." };
+      const { calcuttaBlock, calcuttaSettings } = await import("@/lib/calcutta");
+      settings = { ...parsed.data, format, calcutta: calcuttaBlock(calcuttaSettings({})) };
     } else if (format === "picksmas") {
       if (!isSiteOwner(user.email)) return { error: "Picksmas pools aren't open to everyone yet." };
       settings = { ...parsed.data, format, picksmas: { ...picksmasSettings({ picksmas: rules }), tiebreak_game_id: null } };

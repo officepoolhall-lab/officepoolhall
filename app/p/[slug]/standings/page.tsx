@@ -7,6 +7,7 @@ import { poolFormat } from "@/lib/formats";
 import { SurvivorStandingsPage } from "@/components/survivor/SurvivorPages";
 import { PfStandingsPage } from "@/components/playoff/PfPages";
 import { PmStandingsPage } from "@/components/picksmas/PicksmasPages";
+import { CalcuttaStandingsPage } from "@/components/calcutta/CalcuttaPages";
 import { getPoolContext } from "@/lib/pool";
 
 export const metadata: Metadata = { title: "Standings" };
@@ -18,6 +19,7 @@ export default async function StandingsPage({ params, searchParams }: PageProps<
   if (isPickX(ctx.pool.settings)) return <PickXStandingsPage ctx={ctx} slug={slug} />;
   const format = poolFormat(ctx.pool.settings);
   if (format === "survivor") return <SurvivorStandingsPage ctx={ctx} slug={slug} />;
+  if (format === "calcutta") return <CalcuttaStandingsPage ctx={ctx} slug={slug} />;
   if (format === "playoff_fantasy") return <PfStandingsPage ctx={ctx} slug={slug} />;
   if (format === "picksmas") return <PmStandingsPage ctx={ctx} slug={slug} tab={typeof query.c === "string" ? query.c : undefined} />;
   // A Squares pool's winners are on its board.

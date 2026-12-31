@@ -38,6 +38,7 @@ export default async function PicksPage({ params, searchParams }: PageProps<"/p/
   if (format === "picksmas") return <PmPicksPage ctx={ctx} slug={slug} tab={typeof contestParam === "string" ? contestParam : undefined} contest={typeof dkParam === "string" ? dkParam : undefined} />;
   // Squares are taken on the board itself.
   if (format === "squares") redirect(`/p/${slug}`);
+  if (format === "calcutta") redirect(`/p/${slug}/auction`);
   const [slates, current, upcoming] = await Promise.all([getPublishedSlates(ctx), getCurrentSlate(ctx), getUpcomingSlate(ctx)]);
 
   if (!current) {

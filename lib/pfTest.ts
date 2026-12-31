@@ -148,6 +148,7 @@ export async function clearPfTestEntries(): Promise<{ removed: number }> {
       await db.from("pf_weekly_lineups").delete().eq("user_id", u.id);
       await db.from("golf_picks").delete().eq("user_id", u.id);
       await db.from("golf_lineups").delete().eq("user_id", u.id);
+      await db.from("calcutta_owners").delete().eq("user_id", u.id);
       await db.from("pool_members").delete().eq("user_id", u.id);
       const r = await db.auth.admin.deleteUser(u.id);
       if (!r.error) removed++;

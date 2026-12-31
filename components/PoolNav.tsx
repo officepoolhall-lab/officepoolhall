@@ -30,7 +30,11 @@ export function PoolNav({ slug, sport, isCommissioner, week, majors = false, for
     : [
         // A Squares pool is its board: no picks or standings pages.
         { href: base, label: format === "squares" ? "Board" : "Home", phone: "main", match: (p) => p === base },
-        ...(format === "squares" ? [] : [
+        // A Calcutta: the auction (every team, its owners and price) instead of picks.
+        ...(format === "calcutta" ? [
+          { href: `${base}/auction`, label: "Auction", phone: "main" as const, match: (p: string) => p.startsWith(`${base}/auction`) },
+        ] : []),
+        ...(format === "squares" || format === "calcutta" ? [] : [
           { href: `${base}/picks`, label: format === "survivor" ? "My Pick" : format === "playoff_fantasy" ? "My Team" : "My Picks", short: format === "survivor" ? "Pick" : format === "playoff_fantasy" ? "Team" : "Picks", phone: "main" as const, match: (p: string) => p.startsWith(`${base}/picks`) },
           // Survivor's standings are its grid of everyone's weekly picks: named like the other pools' grid.
           format === "survivor"
@@ -38,7 +42,10 @@ export function PoolNav({ slug, sport, isCommissioner, week, majors = false, for
             : { href: `${base}/standings`, label: "Standings", phone: "main" as const, match: (p: string) => p.startsWith(`${base}/standings`) },
         ]),
         // Pick X: the tournament bracket, live.
-        ...(format === "pick_x" ? [
+        ...(format === "calcutta" ? [
+          { href: `${base}/standings`, label: "Standings", phone: "main" as const, match: (p: string) => p.startsWith(`${base}/standings`) },
+        ] : []),
+        ...(format === "pick_x" || format === "calcutta" ? [
           { href: `${base}/bracket`, label: "Bracket", phone: "main" as const, match: (p: string) => p.startsWith(`${base}/bracket`) },
         ] : []),
         // Playoff Fantasy: ownership and the pool's numbers on a page of their own.

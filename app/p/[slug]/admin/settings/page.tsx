@@ -7,6 +7,7 @@ import { requireCommissioner } from "@/lib/pool";
 import { saveSettings } from "../actions";
 import { savePickXSettings } from "../../pickx/actions";
 import { PickXRulesFields } from "@/components/pickx/PickXRulesFields";
+import { CalcuttaSettingsForm } from "@/components/calcutta/CalcuttaPages";
 import { getBracket } from "@/lib/brackets";
 import { isPickX, pickXSettings } from "@/lib/pickx";
 import { formatInTimeZone } from "date-fns-tz";
@@ -38,6 +39,8 @@ export default async function SettingsPage({ params }: PageProps<"/p/[slug]/admi
       <fieldset disabled={ctx.pool.status === "final"} className="min-w-0 disabled:opacity-60">
         {isPickX(ctx.pool.settings) ? (
           <PickXSettingsPage slug={slug} ctx={ctx} />
+        ) : format === "calcutta" ? (
+          <CalcuttaSettingsForm slug={slug} ctx={ctx} />
         ) : format ? (
           <FormatSettingsPage slug={slug} ctx={ctx} format={format} />
         ) : (
