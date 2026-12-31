@@ -84,14 +84,22 @@ export async function runItBack(slug: string, _: ActionState, form: FormData): P
   await db.from("pools").update({ previous_pool_id: pool.id }).eq("id", newId);
   await db.from("audit_log").insert({ pool_id: newId, actor_id: ctx.user.id, action: "pool_run_it_back", detail: { from: pool.slug } as never });
 
-  // Golf majors: next year's majors, when their ESPN ids are known (as a new pool does).
+  // Golf: a One-and-Done gets next season's tournaments; a majors pool next year's majors, when
+  // their ESPN ids are known (as a new pool does). A single-tournament pool starts empty.
   if (pool.sport === "pga") {
-    const { MAJORS, MAJOR_ESPN_IDS, majorsSettings } = await import("@/lib/golfMajors");
-    const s = majorsSettings(pool.settings) as { scope?: string };
-    const ids = MAJOR_ESPN_IDS[season];
-    const majors = s.scope === "all" || !s.scope ? MAJORS : MAJORS.filter((m) => m.id === s.scope);
-    if (ids && s.scope !== "event") {
-      for (const m of majors) await ctx.supabase.rpc("golf_admin_add_major", { p_pool_id: newId, p_major: m.id, p_espn_id: ids[m.id], p_name: m.name });
+    const { golfFormat } = await import("@/lib/golf");
+    if (golfFormat(pool) === "season") {
+      const { seasonEventRows } = await import("@/lib/golfSeasons");
+      const rows = seasonEventRows(season);
+      if (rows.length) await db.rpc("ingest_golf_events", { p_pool_id: newId, p_events: rows as unknown as Json });
+    } else {
+      const { MAJORS, MAJOR_ESPN_IDS } = await import("@/lib/golfMajors");
+      const scope = ((pool.settings as Record<string, any> | null)?.majors?.scope ?? "all") as string; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const ids = MAJOR_ESPN_IDS[season];
+      const majors = scope === "all" ? MAJORS : MAJORS.filter((m) => m.id === scope);
+      if (ids && scope !== "event") {
+        for (const m of majors) await ctx.supabase.rpc("golf_admin_add_major", { p_pool_id: newId, p_major: m.id, p_espn_id: ids[m.id], p_name: m.name });
+      }
     }
   }
   if (pool.sport === "nfl") {
